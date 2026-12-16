@@ -138,15 +138,18 @@
   .topbar-row {
     min-height: var(--topbar-h);
   }
-  /* Lists of document cards: one column, two side by side on very wide screens. */
+  /* Lists of document cards. Columns follow the space the list actually has
+     (not the window), so closing a side panel reflows the cards: one column,
+     two once there is room for two cards of at least 36rem. */
   .doc-grid {
     display: grid;
     gap: 0.75rem;
     align-items: start;
+    grid-template-columns: repeat(auto-fill, minmax(min(100%, 36rem), 1fr));
   }
-  @media (min-width: 1600px) {
-    .doc-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-    /* Cards in two columns are narrow again, so the progress tracker uses its short labels. */
+  .doc-grid > div { container-type: inline-size; }
+  /* A narrow card uses the progress tracker's short labels. */
+  @container (max-width: 40rem) {
     .doc-grid .tracker-short { display: inline; }
     .doc-grid .tracker-long { display: none; }
   }

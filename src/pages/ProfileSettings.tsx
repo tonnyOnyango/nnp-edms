@@ -12,12 +12,17 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { toast } from '@/hooks/use-toast';
 import { Loader2, Save, Upload, CheckCircle2, AlertCircle, Trash2 } from 'lucide-react';
 import { SignatureCreator } from '@/components/common/SignatureCreator';
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
+import { DEPARTMENTS } from '@/lib/sessions';
 
 export default function ProfileSettings() {
   const { currentUser, activeRole } = useAuth();
   const [fullName, setFullName] = useState('');
   const [pfNumber, setPfNumber] = useState('');
   const [department, setDepartment] = useState('');
+  // Department as stored; once set, only a system admin may change it (Drive
+  // folders are created per department, so a change misfiles documents).
+  const [savedDepartment, setSavedDepartment] = useState('');
   const [signatureUrl, setSignatureUrl] = useState<string | null>(null);
   const [stampUrl, setStampUrl] = useState<string | null>(null);
   const [stampRequired, setStampRequired] = useState(true);
@@ -56,6 +61,7 @@ export default function ProfileSettings() {
         setFullName((d.full_name as string) || '');
         setPfNumber((d.pf_number as string) || '');
         setDepartment((d.department as string) || '');
+        setSavedDepartment((d.department as string) || '');
         setSignatureUrl(await resolvePreview((d.signature_url as string) || null));
         setStampUrl(await resolvePreview((d.stamp_url as string) || null));
         setStampRequired(d.stamp_required !== false);
@@ -131,16 +137,24 @@ export default function ProfileSettings() {
     toast({ title: val ? 'Stamp now required' : 'Stamp now optional', description: val ? 'Approvals will need both signature and stamp.' : 'You can approve with just your signature.' });
   };
 
+  const isSuperAdmin = !!currentUser?.roles.includes('SUPER_ADMIN');
+  const departmentLocked = !isSuperAdmin && !!savedDepartment.trim();
+
   const handleSave = async () => {
     if (!currentUser) return;
     setLoading(true);
     const { error } = await supabase
       .from('profiles')
-      .update({ full_name: fullName, pf_number: pfNumber, department })
+      .update(departmentLocked
+        ? { full_name: fullName, pf_number: pfNumber }
+        : { full_name: fullName, pf_number: pfNumber, department })
       .eq('user_id', currentUser.id);
     setLoading(false);
     if (error) toast({ title: 'Error', description: error.message, variant: 'destructive' });
-    else toast({ title: 'Profile updated successfully' });
+    else {
+      if (!departmentLocked) setSavedDepartment(department);
+      toast({ title: 'Profile updated successfully' });
+    }
   };
 
   if (initialLoading) {
@@ -173,7 +187,30 @@ export default function ProfileSettings() {
           </div>
           <div>
             <Label>Department</Label>
-            <Input value={department} onChange={e => setDepartment(e.target.value)} placeholder="Computer Science" className="mt-1" />
+            {departmentLocked ? (
+              <>
+                <Input value={department} disabled className="mt-1 bg-muted" />
+                <p className="text-xs text-muted-foreground mt-1">
+                  Only the system administrator can change your department, because your Google Drive folders are organised by it.
+                </p>
+              </>
+            ) : (
+              <>
+                <Select value={department || undefined} onValueChange={setDepartment}>
+                  <SelectTrigger className="mt-1"><SelectValue placeholder="Choose your department" /></SelectTrigger>
+                  <SelectContent>
+                    {/* Keep a legacy value visible if it isn't in the official list. */}
+                    {department && !DEPARTMENTS.includes(department) && <SelectItem value={department}>{department}</SelectItem>}
+                    {DEPARTMENTS.map((d) => <SelectItem key={d} value={d}>{d}</SelectItem>)}
+                  </SelectContent>
+                </Select>
+                {!isSuperAdmin && (
+                  <p className="text-xs text-amber-700 dark:text-amber-400 mt-1">
+                    Choose carefully: once saved, only the system administrator can change it.
+                  </p>
+                )}
+              </>
+            )}
           </div>
           <div>
             <Label>Roles</Label>

@@ -7,6 +7,7 @@ import { Progress } from '@/components/ui/progress';
 import { useAuth, UserRole } from '@/contexts/AuthContext';
 import { useProfileCompleteness } from '@/hooks/useProfileCompleteness';
 import { CheckCircle2, ArrowRight, ListChecks, AlertTriangle } from 'lucide-react';
+import { useGuideHidden, checklistHiddenKey } from '@/lib/guidePrefs';
 
 interface Step {
   id: string;
@@ -79,7 +80,8 @@ export function OnboardingChecklist() {
   const { activeRole, currentUser } = useAuth();
   const profile = useProfileCompleteness();
   const [done, setDone] = useState<Record<string, boolean>>({});
-  const [hidden, setHidden] = useState(false);
+  // "Hide for now" is remembered; "Show guides" on the dashboard brings it back.
+  const [hidden, setHidden] = useGuideHidden(currentUser ? checklistHiddenKey(activeRole, currentUser.id) : null);
   const [showDone, setShowDone] = useState(false);
 
   useEffect(() => {

@@ -7,7 +7,7 @@ import { DocumentCard } from '@/components/common/DocumentCard';
 import { FileText, Clock, CheckCircle2, XCircle, Archive, Users, BookOpen, Loader2, Shield, Upload, AlertTriangle } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import { HodBlock, DpBlock, IqaBlock, SuperAdminBlock } from '@/components/dashboard/RoleDashboardBlocks';
-import { RoleGuideCard } from '@/components/common/RoleGuideCard';
+import { RoleGuideCard, ShowGuidesButton } from '@/components/common/RoleGuideCard';
 import { OnboardingChecklist } from '@/components/common/OnboardingChecklist';
 
 
@@ -37,16 +37,18 @@ export default function Dashboard() {
 
   return (
     <div>
-      <PageHeader title={`Welcome, ${currentUser.name.split(' ')[0]}`} subtitle={`${currentUser.department || ''} • ${currentUser.pfNumber || ''}`} />
+      <PageHeader title={`Welcome, ${currentUser.name.split(' ')[0]}`} subtitle={`${currentUser.department || ''} • ${currentUser.pfNumber || ''}`} action={<ShowGuidesButton />} />
 
-      <div className="grid gap-6 xl:grid-cols-[minmax(0,1fr)_22rem] 2xl:grid-cols-[minmax(0,1fr)_26rem] xl:items-start">
-      {/* Guidance column: first on phones, a sticky side column on wide screens */}
-      <aside className="space-y-4 xl:order-last [&>*]:mb-0 empty:hidden">
+      {/* Flex, not a fixed grid: when the guides are hidden or finished the
+          aside is empty and hidden, and the main column takes the full width. */}
+      <div className="flex flex-col gap-6 xl:flex-row xl:items-start">
+      {/* Guidance column: first on phones, a side column on wide screens */}
+      <aside className="space-y-4 xl:order-last xl:w-[22rem] 2xl:w-[26rem] xl:shrink-0 [&>*]:mb-0 empty:hidden">
         <OnboardingChecklist />
         <RoleGuideCard />
       </aside>
 
-      <div className="min-w-0">
+      <div className="min-w-0 flex-1">
       <Card className="mb-4">
         <CardContent className="p-4 flex items-center gap-3">
           <div className="w-10 h-10 rounded-lg bg-primary/10 flex items-center justify-center text-primary">

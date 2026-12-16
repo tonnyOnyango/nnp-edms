@@ -1,9 +1,9 @@
-import { useState, useEffect } from 'react';
 import { Card, CardContent } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Link } from 'react-router-dom';
 import { useAuth, UserRole } from '@/contexts/AuthContext';
 import { X, Compass, ArrowRight } from 'lucide-react';
+import { useGuideHidden, roleGuideHiddenKey, checklistHiddenKey, setGuideHidden } from '@/lib/guidePrefs';
 
 interface GuideStep {
   title: string;
@@ -59,25 +59,15 @@ const GUIDES: Record<UserRole, { headline: string; steps: GuideStep[] }> = {
   },
 };
 
-const key = (role: UserRole, userId?: string) => `edms_guide_dismissed_${userId || 'anon'}_${role}`;
-
 export function RoleGuideCard() {
   const { activeRole, currentUser } = useAuth();
-  const [dismissed, setDismissed] = useState(true);
-
-  useEffect(() => {
-    if (!currentUser) return;
-    setDismissed(localStorage.getItem(key(activeRole, currentUser.id)) === '1');
-  }, [activeRole, currentUser]);
+  const [dismissed, setDismissed] = useGuideHidden(currentUser ? roleGuideHiddenKey(activeRole, currentUser.id) : null);
 
   if (!currentUser || dismissed) return null;
   const guide = GUIDES[activeRole];
   if (!guide) return null;
 
-  const dismiss = () => {
-    localStorage.setItem(key(activeRole, currentUser.id), '1');
-    setDismissed(true);
-  };
+  const dismiss = () => setDismissed(true);
 
   return (
     <Card className="mb-4 border-primary/40 bg-primary/5">
@@ -118,21 +108,23 @@ export function RoleGuideCard() {
   );
 }
 
-/** Small link that lets a user bring the guide back. */
-export function ReplayGuideButton() {
+/** Shown on the dashboard when a guide has been hidden, to bring the guides back. */
+export function ShowGuidesButton() {
   const { activeRole, currentUser } = useAuth();
-  if (!currentUser) return null;
+  const [guideHidden] = useGuideHidden(currentUser ? roleGuideHiddenKey(activeRole, currentUser.id) : null);
+  const [checklistHidden] = useGuideHidden(currentUser ? checklistHiddenKey(activeRole, currentUser.id) : null);
+  if (!currentUser || (!guideHidden && !checklistHidden)) return null;
   return (
     <Button
       size="sm"
       variant="ghost"
-      className="h-7 text-xs"
+      className="h-8 text-xs text-muted-foreground"
       onClick={() => {
-        localStorage.removeItem(key(activeRole, currentUser.id));
-        window.location.reload();
+        setGuideHidden(roleGuideHiddenKey(activeRole, currentUser.id), false);
+        setGuideHidden(checklistHiddenKey(activeRole, currentUser.id), false);
       }}
     >
-      <Compass className="w-3.5 h-3.5 mr-1" /> Show role guide
+      <Compass className="w-3.5 h-3.5 mr-1" /> Show guides
     </Button>
   );
 }
