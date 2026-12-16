@@ -175,7 +175,7 @@ export default function ApprovalQueue() {
           You are viewing as <strong>{activeRole}</strong>. Switch to <strong>DP Academics</strong> in the top bar to approve documents.
         </div>
       )}
-      <div className="mb-3 flex justify-end gap-2">
+      <div className="mb-3 flex flex-wrap gap-2 sm:justify-end">
         <GroupByControl value={groupBy} onChange={setGroupBy} />
         <TermFilter value={termFilter} onChange={(v) => { setTermFilter(v); setTermInitialized(true); }} counts={counts} />
       </div>

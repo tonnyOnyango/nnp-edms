@@ -44,7 +44,7 @@ export function QueueFilterBar({ value, onChange, docs, showStatus = true }: Que
 
   return (
     <div className="flex flex-wrap gap-2 items-center mb-3">
-      <div className="relative flex-1 min-w-[180px]">
+      <div className="relative basis-full sm:basis-auto sm:flex-1 sm:min-w-[180px]">
         <Search className="w-3.5 h-3.5 absolute left-2 top-1/2 -translate-y-1/2 text-muted-foreground" />
         <Input
           value={value.search}
@@ -55,11 +55,12 @@ export function QueueFilterBar({ value, onChange, docs, showStatus = true }: Que
       </div>
       {showStatus && (
         <Select value={value.status} onValueChange={(v) => onChange({ ...value, status: v })}>
-          <SelectTrigger className="h-8 w-[140px] text-xs"><SelectValue placeholder="Status" /></SelectTrigger>
+          <SelectTrigger className="h-8 flex-1 min-w-[8rem] sm:flex-none sm:w-[160px] text-xs"><SelectValue placeholder="Status" /></SelectTrigger>
           <SelectContent>
             <SelectItem value="ALL">All statuses</SelectItem>
             <SelectItem value="SUBMITTED">Submitted</SelectItem>
             <SelectItem value="HOD_APPROVED">HOD Approved</SelectItem>
+            <SelectItem value="IQA_REVIEWED">IQAO Reviewed</SelectItem>
             <SelectItem value="DP_APPROVED">DP Approved</SelectItem>
             <SelectItem value="ARCHIVED">Archived</SelectItem>
             <SelectItem value="REJECTED">Rejected</SelectItem>
@@ -67,14 +68,14 @@ export function QueueFilterBar({ value, onChange, docs, showStatus = true }: Que
         </Select>
       )}
       <Select value={value.unitCode} onValueChange={(v) => onChange({ ...value, unitCode: v })}>
-        <SelectTrigger className="h-8 w-[140px] text-xs"><SelectValue placeholder="Unit" /></SelectTrigger>
+        <SelectTrigger className="h-8 flex-1 min-w-[8rem] sm:flex-none sm:w-[140px] text-xs"><SelectValue placeholder="Unit" /></SelectTrigger>
         <SelectContent>
           <SelectItem value="ALL">All units</SelectItem>
           {units.map((u) => <SelectItem key={u} value={u}>{u}</SelectItem>)}
         </SelectContent>
       </Select>
       <Select value={value.documentType} onValueChange={(v) => onChange({ ...value, documentType: v })}>
-        <SelectTrigger className="h-8 w-[160px] text-xs"><SelectValue placeholder="Document type" /></SelectTrigger>
+        <SelectTrigger className="h-8 flex-1 min-w-[8rem] sm:flex-none sm:w-[160px] text-xs"><SelectValue placeholder="Document type" /></SelectTrigger>
         <SelectContent>
           <SelectItem value="ALL">All types</SelectItem>
           {types.map((t) => <SelectItem key={t} value={t}>{t}</SelectItem>)}

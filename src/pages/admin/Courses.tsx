@@ -94,7 +94,7 @@ export default function Courses() {
       {!isHodScoped && (
         <div className="mb-3 flex justify-end">
           <Select value={filterDept} onValueChange={setFilterDept}>
-            <SelectTrigger className="w-[260px] h-8 text-xs"><SelectValue /></SelectTrigger>
+            <SelectTrigger className="w-full sm:w-[260px] h-8 text-xs"><SelectValue /></SelectTrigger>
             <SelectContent>
               <SelectItem value="ALL">All departments</SelectItem>
               {DEPARTMENTS.map((d) => <SelectItem key={d} value={d}>{d}</SelectItem>)}

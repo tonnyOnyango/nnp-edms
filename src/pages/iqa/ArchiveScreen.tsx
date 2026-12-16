@@ -304,14 +304,14 @@ export default function ArchiveScreen() {
   return (
     <div>
       <PageHeader title="IQAO Archive" subtitle={`Final document repository${termFilter !== 'ALL' ? ` • ${termFilter.startsWith('M') ? 'Module ' + termFilter.slice(1) : 'Term ' + termFilter.slice(1)}` : ''}`} />
-      <div className="mb-3 flex flex-wrap items-center gap-2 justify-end">
-        <Link to="/iqa/verifier-packs" className="text-xs underline text-primary flex items-center gap-1">
+      <div className="mb-2 flex flex-wrap items-center gap-2 sm:justify-end">
+        <Link to="/iqa/verifier-packs" className="basis-full sm:basis-auto text-xs underline text-primary flex items-center gap-1">
           <ExternalLink className="w-3 h-3" /> Verifier packs
         </Link>
         <select
           value={deptFilter}
           onChange={(e) => setDeptFilter(e.target.value)}
-          className="h-8 rounded border bg-background px-2 text-xs"
+          className="h-8 flex-1 min-w-0 sm:flex-none rounded border bg-background px-2 text-xs"
           aria-label="Department for bulk Drive retry"
         >
           <option value="">Dept for Drive retry…</option>
@@ -340,6 +340,8 @@ export default function ArchiveScreen() {
           {downloadingZip ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Download className="w-3.5 h-3.5" />}
           Download archived ZIP
         </ActionGuardButton>
+      </div>
+      <div className="mb-3 flex flex-wrap items-center gap-2 sm:justify-end">
         <GroupByControl value={groupBy} onChange={setGroupBy} />
         <TermFilter value={termFilter} onChange={(v) => { setTermFilter(v); setTermInitialized(true); }} counts={counts} />
       </div>

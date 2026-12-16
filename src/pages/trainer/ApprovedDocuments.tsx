@@ -87,7 +87,7 @@ export default function ApprovedDocuments() {
       <div className="mb-4 flex items-center gap-2">
         <Label className="text-xs text-muted-foreground whitespace-nowrap">Training session</Label>
         <Select value={session} onValueChange={setSession}>
-          <SelectTrigger className="h-8 w-[240px] text-xs"><SelectValue /></SelectTrigger>
+          <SelectTrigger className="h-8 flex-1 sm:flex-none sm:w-[240px] text-xs"><SelectValue /></SelectTrigger>
           <SelectContent>
             <SelectItem value={ALL}>All sessions ({approved.length})</SelectItem>
             {sessions.map((s) => <SelectItem key={s.key} value={s.key}>{s.label} ({s.count}){s.key === defaultKey ? ' • current' : ''}</SelectItem>)}

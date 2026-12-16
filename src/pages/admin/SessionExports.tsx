@@ -198,20 +198,23 @@ export default function SessionExports() {
     <div className="space-y-4">
       <PageHeader title="Session Exports" subtitle="Download approved documents per training session" />
 
-      <div className="flex flex-wrap items-center gap-3">
+      <div className="flex flex-wrap items-end gap-3">
+        <div className="flex flex-col gap-1 w-full sm:w-auto">
         <span className="text-sm text-muted-foreground">Academic Year</span>
         <Select value={String(year)} onValueChange={(v) => setYear(Number(v))}>
-          <SelectTrigger className="w-28"><SelectValue /></SelectTrigger>
+          <SelectTrigger className="w-full sm:w-28"><SelectValue /></SelectTrigger>
           <SelectContent>
             {yearOptions.map((y) => (
               <SelectItem key={y} value={String(y)}>{y}</SelectItem>
             ))}
           </SelectContent>
         </Select>
+        </div>
 
+        <div className="flex flex-col gap-1 w-full sm:w-auto">
         <span className="text-sm text-muted-foreground">Department</span>
         <Select value={department} onValueChange={(v) => { setDepartment(v); setTrainerId('ALL'); }}>
-          <SelectTrigger className="w-56"><SelectValue /></SelectTrigger>
+          <SelectTrigger className="w-full sm:w-56"><SelectValue /></SelectTrigger>
           <SelectContent>
             <SelectItem value="ALL">All departments</SelectItem>
             {(departments || []).map((d) => (
@@ -219,10 +222,12 @@ export default function SessionExports() {
             ))}
           </SelectContent>
         </Select>
+        </div>
 
+        <div className="flex flex-col gap-1 w-full sm:w-auto">
         <span className="text-sm text-muted-foreground">Trainer</span>
         <Select value={trainerId} onValueChange={setTrainerId} disabled={department === 'ALL'}>
-          <SelectTrigger className="w-56"><SelectValue placeholder="All trainers" /></SelectTrigger>
+          <SelectTrigger className="w-full sm:w-56"><SelectValue placeholder="All trainers" /></SelectTrigger>
           <SelectContent>
             <SelectItem value="ALL">All trainers</SelectItem>
             {(trainers || []).map((t) => (
@@ -230,23 +235,27 @@ export default function SessionExports() {
             ))}
           </SelectContent>
         </Select>
+        </div>
 
         <ActionGuardButton
           action="export"
           variant="outline"
           disabled={department === 'ALL' || busyKey === 'offload'}
           onClick={offloadToDrive}
+          className="w-full sm:w-auto"
         >
           {busyKey === 'offload' ? <Loader2 className="w-4 h-4 animate-spin" /> : <Archive className="w-4 h-4" />}
           Offload dept. to Google Drive
         </ActionGuardButton>
 
-        <Button asChild variant="ghost" size="sm" className="ml-auto">
-          <Link to="/admin/offload-schedules">Auto-offload settings</Link>
-        </Button>
-        <Button asChild variant="ghost" size="sm">
-          <Link to="/admin/storage-audit">Storage audit</Link>
-        </Button>
+        <div className="flex gap-1 sm:ml-auto">
+          <Button asChild variant="ghost" size="sm">
+            <Link to="/admin/offload-schedules">Auto-offload settings</Link>
+          </Button>
+          <Button asChild variant="ghost" size="sm">
+            <Link to="/admin/storage-audit">Storage audit</Link>
+          </Button>
+        </div>
       </div>
 
       <ExportProgressPanel jobIds={jobIds} />

@@ -157,7 +157,7 @@ export default function ReviewQueue() {
         </div>
       )}
 
-      <div className="mb-3 flex justify-end">
+      <div className="mb-3 flex flex-wrap gap-2 sm:justify-end">
         <GroupByControl value={groupBy} onChange={setGroupBy} />
       </div>
       <QueueFilterBar value={filter} onChange={setFilter} docs={baseDocs} />

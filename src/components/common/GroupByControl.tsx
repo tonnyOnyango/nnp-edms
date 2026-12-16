@@ -40,10 +40,10 @@ const OPTIONS: { key: GroupByKey; label: string }[] = [
 
 export function GroupByControl({ value, onChange, className }: GroupByControlProps) {
   return (
-    <div className={`flex items-center gap-2 ${className || ''}`}>
-      <Label className="text-xs text-muted-foreground whitespace-nowrap">Group by</Label>
+    <div className={`flex w-full sm:w-auto items-center gap-2 ${className || ''}`}>
+      <Label className="w-28 shrink-0 sm:w-auto text-xs text-muted-foreground whitespace-nowrap">Group by</Label>
       <Select value={value} onValueChange={(v) => onChange(v as GroupByKey)}>
-        <SelectTrigger className="h-8 w-[150px] text-xs"><SelectValue /></SelectTrigger>
+        <SelectTrigger className="h-8 flex-1 sm:flex-none sm:w-[190px] text-xs"><SelectValue /></SelectTrigger>
         <SelectContent>
           {OPTIONS.map((o) => <SelectItem key={o.key} value={o.key}>{o.label}</SelectItem>)}
         </SelectContent>

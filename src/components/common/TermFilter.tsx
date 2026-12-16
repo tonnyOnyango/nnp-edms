@@ -25,10 +25,10 @@ function label(v: TermFilterValue): string {
 export function TermFilter({ value, onChange, counts, className }: TermFilterProps) {
   const fmt = (k: TermFilterValue) => `${label(k)}${counts ? ` (${counts[k] ?? 0})` : ''}`;
   return (
-    <div className={`flex items-center gap-2 ${className || ''}`}>
-      <Label className="text-xs text-muted-foreground whitespace-nowrap">Filter by stage</Label>
+    <div className={`flex w-full sm:w-auto items-center gap-2 ${className || ''}`}>
+      <Label className="w-28 shrink-0 sm:w-auto text-xs text-muted-foreground whitespace-nowrap">Filter by stage</Label>
       <Select value={value} onValueChange={(v) => onChange(v as TermFilterValue)}>
-        <SelectTrigger className="h-8 w-[160px] text-xs">
+        <SelectTrigger className="h-8 flex-1 sm:flex-none sm:w-[160px] text-xs">
           <SelectValue />
         </SelectTrigger>
         <SelectContent>

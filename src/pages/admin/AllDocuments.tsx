@@ -61,7 +61,7 @@ export default function AllDocuments() {
   return (
     <div>
       <PageHeader title="All Documents" subtitle={`${docs.length} document(s) across the institution`} />
-      <div className="mb-3 flex flex-wrap justify-end gap-2">
+      <div className="mb-3 flex flex-wrap gap-2 sm:justify-end">
         <Button size="sm" variant="outline" onClick={exportCsv} disabled={exporting || docs.length === 0}>
           {exporting ? <Loader2 className="w-3.5 h-3.5 mr-1 animate-spin" /> : <Sheet className="w-3.5 h-3.5 mr-1" />}
           Audit CSV ({docs.length})

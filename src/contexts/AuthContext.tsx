@@ -68,10 +68,13 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
   useEffect(() => {
     // Get initial session
-    supabase.auth.getSession().then(({ data: { session } }) => {
+    // Stay in the loading state until the profile and roles are known, so
+    // role-guarded pages opened directly (refresh, shared link) don't
+    // redirect before the roles arrive.
+    supabase.auth.getSession().then(async ({ data: { session } }) => {
       setUser(session?.user ?? null);
       if (session?.user) {
-        loadProfile(session.user);
+        try { await loadProfile(session.user); } catch { /* fall through */ }
       }
       setLoading(false);
     });
@@ -80,11 +83,12 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     const { data: { subscription } } = supabase.auth.onAuthStateChange((_event, session) => {
       setUser(session?.user ?? null);
       if (session?.user) {
-        loadProfile(session.user);
+        // Not awaited: Supabase calls must not be awaited inside this callback.
+        loadProfile(session.user).catch(() => {}).finally(() => setLoading(false));
       } else {
         setCurrentUser(null);
+        setLoading(false);
       }
-      setLoading(false);
     });
 
     return () => subscription.unsubscribe();
