@@ -5,6 +5,7 @@
 
 import { corsHeaders } from "npm:@supabase/supabase-js@2.95.0/cors";
 import { createClient } from "npm:@supabase/supabase-js@2.95.0";
+import { sameDemoSide } from "../_shared/demo.ts";
 
 function json(payload: unknown, status = 200) {
   return new Response(JSON.stringify(payload), {
@@ -54,6 +55,9 @@ Deno.serve(async (req) => {
 
     if (!department || !session_year || !["JAN_APR", "MAY_AUG", "SEP_DEC"].includes(session_term)) {
       return json({ error: "Invalid department / session_year / session_term" }, 400);
+    }
+    if (!(await sameDemoSide(admin, u.user.id, department))) {
+      return json({ error: "Forbidden — demo and real departments are kept apart" }, 403);
     }
 
     const token = randomToken(32);

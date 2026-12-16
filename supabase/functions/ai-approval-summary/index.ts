@@ -6,6 +6,7 @@ import { createClient } from "npm:@supabase/supabase-js@2.95.0";
 import { extractText, getDocumentProxy } from "https://esm.sh/unpdf@0.11.0";
 
 import { AI_URL, AI_KEY as LOVABLE_API_KEY, aiHeaders, aiModel } from "../_shared/ai.ts";
+import { sameDemoSide } from "../_shared/demo.ts";
 
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: corsHeaders });
@@ -44,6 +45,7 @@ Deno.serve(async (req) => {
       .select("id,document_type,file_url,signed_file_url,unit_code,unit_name,department,file_name")
       .eq("id", documentId).single();
     if (docErr || !doc) return json({ error: "Document not found" }, 404);
+    if (!(await sameDemoSide(supabase, userData.user.id, doc.department))) return json({ error: "Forbidden" }, 403);
 
     // Parse storage path
     const src = doc.signed_file_url || doc.file_url || "";

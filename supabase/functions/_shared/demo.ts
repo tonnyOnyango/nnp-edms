@@ -1,0 +1,25 @@
+// Demo accounts live in the "Demo" department and must never touch real data
+// (and real users must never touch demo data). Row-level security enforces
+// this for normal queries; server functions that use the service role call
+// these helpers before acting on a document or a department.
+
+export const DEMO_DEPARTMENT = "Demo";
+
+/** The demo Shared Drive. Set DEMO_DRIVE_ROOT_FOLDER_ID to override. */
+export const DEMO_DRIVE_ROOT_FOLDER_ID = Deno.env.get("DEMO_DRIVE_ROOT_FOLDER_ID") || "0AGZhMUN2ZEOSUk9PVA";
+
+export function isDemoDepartment(department: unknown): boolean {
+  return String(department ?? "").trim() === DEMO_DEPARTMENT;
+}
+
+// deno-lint-ignore no-explicit-any
+export async function isDemoUser(admin: any, userId: string): Promise<boolean> {
+  const { data } = await admin.from("profiles").select("department").eq("user_id", userId).maybeSingle();
+  return isDemoDepartment(data?.department);
+}
+
+/** True when the caller and the department are on the same side (both demo or both real). */
+// deno-lint-ignore no-explicit-any
+export async function sameDemoSide(admin: any, userId: string, department: unknown): Promise<boolean> {
+  return (await isDemoUser(admin, userId)) === isDemoDepartment(department);
+}

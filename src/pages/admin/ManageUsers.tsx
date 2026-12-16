@@ -17,6 +17,8 @@ import { Search, X, Loader2, Trash2 } from 'lucide-react';
 import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { Link } from 'react-router-dom';
 import { DEPARTMENTS } from '@/lib/sessions';
+import { DEMO_DEPARTMENT, isDemoDepartment } from '@/lib/demo';
+import { ClearDemoDataCard } from '@/components/admin/ClearDemoDataCard';
 
 const ALL_ROLES: UserRole[] = ['TRAINER', 'HOD', 'DP_ACADEMICS', 'IQA', 'SUPER_ADMIN'];
 
@@ -37,6 +39,7 @@ export default function ManageUsers() {
   const [addingRole, setAddingRole] = useState<string | null>(null);
   const [pendingRemoval, setPendingRemoval] = useState<UserWithRoles | null>(null);
   const [removing, setRemoving] = useState(false);
+  const [demoMove, setDemoMove] = useState<{ user: UserWithRoles; department: string } | null>(null);
   const isSuperAdmin = activeRole === 'SUPER_ADMIN';
 
 
@@ -81,6 +84,12 @@ export default function ManageUsers() {
       toast({ title: 'Role removed' });
       fetchUsers();
     }
+  };
+
+  // Moving someone into or out of Demo changes what they can see, so confirm first.
+  const requestDepartment = (user: UserWithRoles, department: string) => {
+    if (isDemoDepartment(department) !== isDemoDepartment(user.department)) setDemoMove({ user, department });
+    else updateDepartment(user.userId, department);
   };
 
   const updateDepartment = async (userId: string, department: string) => {
@@ -169,15 +178,19 @@ export default function ManageUsers() {
                   <TableRow key={user.userId}>
                     <TableCell>
                       <div>
-                        <div className="font-medium text-sm">{user.fullName}</div>
+                        <div className="font-medium text-sm">
+                          {user.fullName}
+                          {isDemoDepartment(user.department) && <Badge variant="outline" className="ml-2 text-xs border-amber-400 text-amber-700">Demo</Badge>}
+                        </div>
                         <div className="text-xs text-muted-foreground">{user.email}</div>
                       </div>
                     </TableCell>
                     <TableCell className="text-sm">
-                      <Select value={user.department || ''} onValueChange={(v) => updateDepartment(user.userId, v)}>
+                      <Select value={user.department || ''} onValueChange={(v) => requestDepartment(user, v)}>
                         <SelectTrigger className="w-[200px] h-8 text-xs"><SelectValue placeholder="Set department" /></SelectTrigger>
                         <SelectContent>
                           {DEPARTMENTS.map((d) => <SelectItem key={d} value={d}>{d}</SelectItem>)}
+                          {isSuperAdmin && <SelectItem value={DEMO_DEPARTMENT}>Demo (demo accounts)</SelectItem>}
                         </SelectContent>
                       </Select>
                     </TableCell>
@@ -235,6 +248,31 @@ export default function ManageUsers() {
           </Table>
         </div>
       )}
+
+      {isSuperAdmin && <ClearDemoDataCard />}
+
+      <AlertDialog open={!!demoMove} onOpenChange={(open) => !open && setDemoMove(null)}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>
+              {demoMove && isDemoDepartment(demoMove.department)
+                ? `Make ${demoMove.user.fullName} a demo account?`
+                : `Move ${demoMove?.user.fullName} out of Demo?`}
+            </AlertDialogTitle>
+            <AlertDialogDescription>
+              {demoMove && isDemoDepartment(demoMove.department)
+                ? 'A demo account sees only demo data, and its uploads go to the demo Shared Drive. It will no longer see any real documents, including its own. Use this only for practice accounts.'
+                : `This account will become a real ${demoMove?.department} account and will no longer see demo data.`}
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>Cancel</AlertDialogCancel>
+            <AlertDialogAction onClick={() => { if (demoMove) updateDepartment(demoMove.user.userId, demoMove.department); setDemoMove(null); }}>
+              Change department
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
 
       <AlertDialog open={!!pendingRemoval} onOpenChange={(open) => !open && setPendingRemoval(null)}>
         <AlertDialogContent>

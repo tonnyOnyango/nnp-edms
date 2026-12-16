@@ -5,6 +5,7 @@ import { Footer } from './Footer';
 import { SystemLockBanner } from '@/components/common/SystemLockBanner';
 import { IdleLogout } from './IdleLogout';
 import { NotificationPopups } from './NotificationPopups';
+import { DemoBanner } from '@/components/common/DemoBanner';
 
 /**
  * Layout:
@@ -16,6 +17,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     <div className="min-h-[100dvh] bg-background flex flex-col">
       <TopBar />
       <SystemLockBanner />
+      <DemoBanner />
       <div className="flex flex-1 min-h-0">
         <SideNav />
         <div className="flex flex-col flex-1 min-w-0">

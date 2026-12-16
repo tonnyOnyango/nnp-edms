@@ -2,6 +2,7 @@ import { corsHeaders } from "npm:@supabase/supabase-js@2.95.0/cors";
 import { createClient } from "npm:@supabase/supabase-js@2.95.0";
 
 import { DRIVE_BASE as GATEWAY, driveCredentials } from "../_shared/drive.ts";
+import { sameDemoSide } from "../_shared/demo.ts";
 
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: corsHeaders });
@@ -48,6 +49,7 @@ Deno.serve(async (req) => {
         allowed = profile?.department === doc.department;
       }
     }
+    if (allowed && !(await sameDemoSide(admin, callerId, doc.department))) allowed = false;
     if (!allowed) return json({ error: "Forbidden" }, 403);
 
     const { lovableKey, gdriveKey } = await driveCredentials();

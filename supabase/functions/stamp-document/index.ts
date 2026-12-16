@@ -43,6 +43,7 @@ const NEXT_STAGE_NOTE: Record<string, string> = {
 
 const STAMP_VERSION = "3.0.0";
 import { DRIVE_BASE as GATEWAY, driveCredentials } from "../_shared/drive.ts";
+import { sameDemoSide } from "../_shared/demo.ts";
 
 /** A single signing slot on the approval sheet. */
 interface StageLayout {
@@ -377,10 +378,16 @@ Deno.serve(async (req) => {
       HOD: "SUBMITTED", IQA_REVIEW: "HOD_APPROVED", DP: "IQA_REVIEWED", IQA: "DP_APPROVED",
     };
     const { data: docStatus } = await supabase
-      .from("documents").select("status,trainer_id").eq("id", documentId).single();
+      .from("documents").select("status,trainer_id,department").eq("id", documentId).single();
     if (!docStatus) {
       return new Response(JSON.stringify({ error: "Document not found" }), {
         status: 404, headers: { ...corsHeaders, "Content-Type": "application/json" },
+      });
+    }
+    // Demo approvers act only on demo documents, real approvers only on real ones.
+    if (!(await sameDemoSide(supabase, callerId, docStatus.department))) {
+      return new Response(JSON.stringify({ error: "Forbidden" }), {
+        status: 403, headers: { ...corsHeaders, "Content-Type": "application/json" },
       });
     }
     // Trainers may never stamp their own docs even if they somehow hold a role.

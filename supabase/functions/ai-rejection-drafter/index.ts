@@ -2,6 +2,7 @@ import { corsHeaders } from "npm:@supabase/supabase-js@2.95.0/cors";
 import { createClient } from "npm:@supabase/supabase-js@2.95.0";
 
 import { AI_URL, AI_KEY as LOVABLE_API_KEY, aiHeaders, aiModel } from "../_shared/ai.ts";
+import { sameDemoSide } from "../_shared/demo.ts";
 
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: corsHeaders });
@@ -33,6 +34,7 @@ Deno.serve(async (req) => {
       .from("documents")
       .select("document_type,unit_code,department,file_name")
       .eq("id", documentId).single();
+    if (doc && !(await sameDemoSide(supabase, userData.user.id, doc.department))) return json({ error: "Forbidden" }, 403);
 
     const prompt = `Write a concise, professional rejection reason (2-3 sentences) for a ${doc?.document_type || "document"} submitted for ${doc?.unit_code || "-"} in the ${doc?.department || "-"} department. Consider CDACC/CBET requirements. Approver notes: "${notes || "unspecified"}". Return ONLY the rejection reason text, no preamble.`;
 

@@ -174,6 +174,7 @@ back up the database first.
 | `GOOGLE_SERVICE_ACCOUNT_JSON` | Lovable connector gateway | Service-account key; switches Drive to direct Google API calls |
 | `GOOGLE_DRIVE_IMPERSONATE` | none | Workspace user to act as (domain-wide delegation only) |
 | `DRIVE_ROOT_FOLDER_ID` | `0AOij6d_FfJPzUk9PVA` | EDMS Shared Drive / root folder |
+| `DEMO_DRIVE_ROOT_FOLDER_ID` | `0AGZhMUN2ZEOSUk9PVA` | Shared Drive for the Demo department (demo accounts) |
 | `AI_API_KEY` | Lovable AI gateway | Key for an OpenAI-compatible endpoint; empty = AI buttons off |
 | `AI_GATEWAY_URL` | `https://api.openai.com/v1/chat/completions` | Chat-completions URL |
 | `AI_MODEL` | model each function asks for | Model name at that endpoint |

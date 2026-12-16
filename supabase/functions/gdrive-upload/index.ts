@@ -11,6 +11,7 @@ import { corsHeaders } from "npm:@supabase/supabase-js@2.95.0/cors";
 import { createClient } from "npm:@supabase/supabase-js@2.95.0";
 
 import { DRIVE_BASE as GATEWAY, DRIVE_ROOT_FOLDER_ID, driveCredentials } from "../_shared/drive.ts";
+import { DEMO_DRIVE_ROOT_FOLDER_ID, isDemoDepartment, sameDemoSide } from "../_shared/demo.ts";
 const MAX_ATTEMPTS = 4;
 // Existing institutional Google Drive root folder.
 // This is the NNP EDMS shared Drive folder, not a folder to be created.
@@ -80,6 +81,7 @@ Deno.serve(async (req) => {
       const roles = new Set((rolesRows || []).map((r) => r.role));
       allowed = ["HOD", "DP_ACADEMICS", "IQA", "SUPER_ADMIN"].some((r) => roles.has(r));
     }
+    if (allowed && !(await sameDemoSide(admin, callerId, doc.department))) allowed = false;
     if (!allowed) return json({ error: "Forbidden" }, 403);
 
     const primaryMode = !!primaryFile;
@@ -169,9 +171,12 @@ Deno.serve(async (req) => {
 
 
     let parentId: string | null = null;
-    let folderPath = "EDMS";
+    let folderPath = isDemoDepartment(doc.department) ? "EDMS Demo" : "EDMS";
     try {
-      parentId = await resolveRootFolder(admin, lovableKey, gdriveKey);
+      // Demo documents go to the separate demo Shared Drive, never the real one.
+      parentId = isDemoDepartment(doc.department)
+        ? DEMO_DRIVE_ROOT_FOLDER_ID
+        : await resolveRootFolder(admin, lovableKey, gdriveKey);
       for (const seg of segments) {
         parentId = await ensureFolder(lovableKey, gdriveKey, seg, parentId);
         folderPath += `/${seg}`;

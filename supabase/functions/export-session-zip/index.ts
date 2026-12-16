@@ -25,6 +25,7 @@ interface ExportRequest {
 }
 
 import { DRIVE_BASE as GDRIVE_GATEWAY, driveCredentials } from "../_shared/drive.ts";
+import { DEMO_DEPARTMENT, isDemoUser } from "../_shared/demo.ts";
 
 
 const SESSION_LABEL: Record<Session, string> = {
@@ -139,6 +140,9 @@ Deno.serve(async (req) => {
       .order("department", { ascending: true });
     if (department) q = q.eq("department", department);
     if (trainerId) q = q.eq("trainer_id", trainerId);
+    // Demo accounts export only demo documents; real users never get demo ones.
+    if (await isDemoUser(admin, userId)) q = q.eq("department", DEMO_DEPARTMENT);
+    else q = q.or(`department.is.null,department.neq.${DEMO_DEPARTMENT}`);
     const { data: docs, error: docErr } = await q;
 
 

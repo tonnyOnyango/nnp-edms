@@ -24,13 +24,17 @@ import {
   type ReportProfile,
 } from '@/lib/reportMetrics';
 import { exportReportPdf } from '@/lib/reportPdf';
+import { isDemoDepartment } from '@/lib/demo';
 
 const ALL_ONE_TIME = [...ONE_TIME_DOC_TYPES] as string[];
 
 
 export default function Reports() {
   const { currentUser, activeRole } = useAuth();
-  const scopeDept = activeRole === 'HOD' ? currentUser?.department || '' : null;
+  // HODs see their department; demo accounts see only the Demo department.
+  const scopeDept = activeRole === 'HOD' || isDemoDepartment(currentUser?.department)
+    ? currentUser?.department || ''
+    : null;
   const scopeTrainer = activeRole === 'TRAINER' ? currentUser?.id || '' : null;
 
   const current = getCurrentSession();
