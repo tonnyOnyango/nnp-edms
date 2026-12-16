@@ -1,7 +1,7 @@
 import { corsHeaders } from "npm:@supabase/supabase-js@2.95.0/cors";
 import { createClient } from "npm:@supabase/supabase-js@2.95.0";
 
-const LOVABLE_API_KEY = Deno.env.get("LOVABLE_API_KEY");
+import { AI_URL, AI_KEY as LOVABLE_API_KEY, aiHeaders, aiModel } from "../_shared/ai.ts";
 
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: corsHeaders });
@@ -33,11 +33,11 @@ Deno.serve(async (req) => {
 
     const system = `You are an operations analyst for a Kenyan TVET (CDACC) institution using a document approval workflow (Trainer -> HOD -> DP Academics -> IQA). You will receive an aggregated JSON snapshot of queue depths, average cycle times, oldest waiting items, SLA breaches, and top rejection/return reasons per stage. Identify likely root causes of delays and propose concrete, actionable process improvements. Be specific: mention departments, stages, and reason categories from the data. Return STRICT JSON with keys: rootCauses (array of {stage, cause, evidence}), improvements (array of {action, expectedImpact, owner}), summary (2-3 sentence executive summary). No prose outside JSON.`;
 
-    const res = await fetch("https://ai.gateway.lovable.dev/v1/chat/completions", {
+    const res = await fetch(AI_URL, {
       method: "POST",
-      headers: { "Content-Type": "application/json", "Lovable-API-Key": LOVABLE_API_KEY },
+      headers: { "Content-Type": "application/json", ...aiHeaders() },
       body: JSON.stringify({
-        model: "google/gemini-3.6-flash",
+        model: aiModel("google/gemini-3.6-flash"),
         messages: [
           { role: "system", content: system },
           { role: "user", content: JSON.stringify(snapshot).slice(0, 12000) },

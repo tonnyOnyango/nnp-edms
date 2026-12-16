@@ -42,7 +42,7 @@ const NEXT_STAGE_NOTE: Record<string, string> = {
 };
 
 const STAMP_VERSION = "3.0.0";
-const GATEWAY = "https://connector-gateway.lovable.dev/google_drive";
+import { DRIVE_BASE as GATEWAY, driveCredentials } from "../_shared/drive.ts";
 
 /** A single signing slot on the approval sheet. */
 interface StageLayout {
@@ -432,8 +432,7 @@ Deno.serve(async (req) => {
 
     // NNP ADMS primary storage: download the PDF from Google Drive. Legacy
     // documents can still be stamped from the old Supabase Storage bucket.
-    const lovableKey = Deno.env.get("LOVABLE_API_KEY");
-    const gdriveKey = Deno.env.get("GOOGLE_DRIVE_API_KEY");
+    const { lovableKey, gdriveKey } = await driveCredentials();
     if (drivePrimary && (!lovableKey || !gdriveKey)) {
       throw new Error("Google Drive connector is not configured");
     }

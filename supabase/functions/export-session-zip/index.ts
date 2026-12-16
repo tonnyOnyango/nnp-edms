@@ -24,7 +24,7 @@ interface ExportRequest {
   nested?: boolean;      // wrap each trainer's files in a per-trainer sub-ZIP
 }
 
-const GDRIVE_GATEWAY = "https://connector-gateway.lovable.dev/google_drive";
+import { DRIVE_BASE as GDRIVE_GATEWAY, driveCredentials } from "../_shared/drive.ts";
 
 
 const SESSION_LABEL: Record<Session, string> = {
@@ -124,8 +124,7 @@ Deno.serve(async (req) => {
       });
     }
 
-    const lovableKey = Deno.env.get("LOVABLE_API_KEY");
-    const gdriveKey = Deno.env.get("GOOGLE_DRIVE_API_KEY");
+    const { lovableKey, gdriveKey } = await driveCredentials();
 
     // Query by session_year + session_term (new) — falls back to archived_at window for legacy rows
     const { start, end } = sessionWindow(Number(year), session);

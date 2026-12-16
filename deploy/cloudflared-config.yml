@@ -1,0 +1,19 @@
+# Cloudflare Tunnel: publish both hostnames without opening any inbound port.
+# Setup on the Supabase server:
+#   cloudflared tunnel login
+#   cloudflared tunnel create nnp-edms
+#   cloudflared tunnel route dns nnp-edms edms.example.ac.ke
+#   cloudflared tunnel route dns nnp-edms api.edms.example.ac.ke
+#   sudo cp deploy/cloudflared-config.yml /etc/cloudflared/config.yml   (edit it first)
+#   sudo cloudflared service install
+tunnel: nnp-edms
+credentials-file: /etc/cloudflared/<TUNNEL-ID>.json
+
+ingress:
+  # Supabase API gateway (auth, REST, storage, realtime, functions)
+  - hostname: api.edms.example.ac.ke
+    service: http://localhost:8000
+  # Frontend on the website server (use its campus IP or hostname)
+  - hostname: edms.example.ac.ke
+    service: http://10.0.0.20:80
+  - service: http_status:404

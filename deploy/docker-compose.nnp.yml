@@ -1,0 +1,13 @@
+# NNP EDMS additions to Supabase's docker-compose.yml.
+# deploy/sync-functions.sh copies this next to docker-compose.yml and adds it
+# to COMPOSE_FILE in .env, so `docker compose` always merges it in.
+services:
+  functions:
+    env_file:
+      - ./.env.functions
+    environment:
+      # Check the caller's JWT in the router for every function...
+      VERIFY_JWT: "true"
+      # ...except these, which check access themselves (they were
+      # verify_jwt = false in supabase/config.toml on Lovable Cloud).
+      NNP_PUBLIC_FUNCTIONS: "download-verification-pack,verifier-review-submit,send-verifier-reminders"

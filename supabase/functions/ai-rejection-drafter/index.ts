@@ -1,7 +1,7 @@
 import { corsHeaders } from "npm:@supabase/supabase-js@2.95.0/cors";
 import { createClient } from "npm:@supabase/supabase-js@2.95.0";
 
-const LOVABLE_API_KEY = Deno.env.get("LOVABLE_API_KEY");
+import { AI_URL, AI_KEY as LOVABLE_API_KEY, aiHeaders, aiModel } from "../_shared/ai.ts";
 
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: corsHeaders });
@@ -36,11 +36,11 @@ Deno.serve(async (req) => {
 
     const prompt = `Write a concise, professional rejection reason (2-3 sentences) for a ${doc?.document_type || "document"} submitted for ${doc?.unit_code || "-"} in the ${doc?.department || "-"} department. Consider CDACC/CBET requirements. Approver notes: "${notes || "unspecified"}". Return ONLY the rejection reason text, no preamble.`;
 
-    const res = await fetch("https://ai.gateway.lovable.dev/v1/chat/completions", {
+    const res = await fetch(AI_URL, {
       method: "POST",
-      headers: { "Content-Type": "application/json", "Lovable-API-Key": LOVABLE_API_KEY },
+      headers: { "Content-Type": "application/json", ...aiHeaders() },
       body: JSON.stringify({
-        model: "google/gemini-3.6-flash",
+        model: aiModel("google/gemini-3.6-flash"),
         messages: [
           { role: "system", content: "You draft brief, professional document rejection reasons for a TVET/CDACC quality assurance system." },
           { role: "user", content: prompt },

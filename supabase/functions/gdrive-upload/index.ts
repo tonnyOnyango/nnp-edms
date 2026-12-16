@@ -10,11 +10,12 @@
 import { corsHeaders } from "npm:@supabase/supabase-js@2.95.0/cors";
 import { createClient } from "npm:@supabase/supabase-js@2.95.0";
 
-const GATEWAY = "https://connector-gateway.lovable.dev/google_drive";
+import { DRIVE_BASE as GATEWAY, DRIVE_ROOT_FOLDER_ID, driveCredentials } from "../_shared/drive.ts";
 const MAX_ATTEMPTS = 4;
 // Existing institutional Google Drive root folder.
 // This is the NNP EDMS shared Drive folder, not a folder to be created.
-const NNP_EDMS_ROOT_FOLDER_ID = "0AOij6d_FfJPzUk9PVA";
+// Set DRIVE_ROOT_FOLDER_ID to override (defaults to the NNP Shared Drive).
+const NNP_EDMS_ROOT_FOLDER_ID = DRIVE_ROOT_FOLDER_ID;
 
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: corsHeaders });
@@ -41,8 +42,7 @@ Deno.serve(async (req) => {
 
     if (!documentId) return json({ error: "documentId is required" }, 400);
 
-    const lovableKey = Deno.env.get("LOVABLE_API_KEY");
-    const gdriveKey = Deno.env.get("GOOGLE_DRIVE_API_KEY");
+    const { lovableKey, gdriveKey } = await driveCredentials();
     if (!lovableKey || !gdriveKey) {
       return json({ error: "Google Drive connector not configured" }, 500);
     }

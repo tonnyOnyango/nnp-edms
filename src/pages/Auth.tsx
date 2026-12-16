@@ -89,6 +89,19 @@ export default function Auth() {
 
   const handleGoogleSignIn = async () => {
     setGoogleLoading(true);
+    // Self-hosted builds set VITE_AUTH_MODE=supabase to use Supabase's own
+    // Google OAuth; Lovable Cloud keeps using the Lovable auth bridge.
+    if (import.meta.env.VITE_AUTH_MODE === 'supabase') {
+      const { error } = await supabase.auth.signInWithOAuth({
+        provider: 'google',
+        options: { redirectTo: window.location.origin },
+      });
+      if (error) {
+        toast({ title: 'Google sign-in failed', description: error.message, variant: 'destructive' });
+        setGoogleLoading(false);
+      }
+      return;
+    }
     const result = await lovable.auth.signInWithOAuth("google", {
       redirect_uri: window.location.origin,
     });

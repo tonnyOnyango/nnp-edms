@@ -14,6 +14,12 @@ function json(payload: unknown, status = 200) {
 
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: corsHeaders });
+  // Scheduled job: when CRON_SECRET is set, only callers that send it in the
+  // x-cron-secret header may trigger a run (the function is public otherwise).
+  const cronSecret = Deno.env.get("CRON_SECRET");
+  if (cronSecret && req.headers.get("x-cron-secret") !== cronSecret) {
+    return json({ error: "Forbidden" }, 403);
+  }
   try {
     const admin = createClient(
       Deno.env.get("SUPABASE_URL")!,

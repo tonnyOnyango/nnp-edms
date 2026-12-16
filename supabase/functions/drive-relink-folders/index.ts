@@ -6,7 +6,7 @@ const corsHeaders = {
   "Access-Control-Allow-Methods": "POST, OPTIONS",
 };
 
-const GATEWAY = "https://connector-gateway.lovable.dev/google_drive";
+import { DRIVE_BASE as GATEWAY, driveCredentials } from "../_shared/drive.ts";
 const FOLDER_MIME = "application/vnd.google-apps.folder";
 
 async function driveList(lovableKey: string, gdriveKey: string, q: string) {
@@ -41,8 +41,7 @@ Deno.serve(async (req) => {
     const supabaseUrl = Deno.env.get("SUPABASE_URL")!;
     const anonKey = Deno.env.get("SUPABASE_ANON_KEY")!;
     const serviceKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
-    const lovableKey = Deno.env.get("LOVABLE_API_KEY")!;
-    const gdriveKey = Deno.env.get("GOOGLE_DRIVE_API_KEY")!;
+    const { lovableKey, gdriveKey } = await driveCredentials();
 
     const authHeader = req.headers.get("Authorization") || "";
     const userClient = createClient(supabaseUrl, anonKey, { global: { headers: { Authorization: authHeader } } });

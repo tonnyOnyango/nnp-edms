@@ -7,7 +7,7 @@
 import { corsHeaders } from "npm:@supabase/supabase-js@2.95.0/cors";
 import { createClient } from "npm:@supabase/supabase-js@2.95.0";
 
-const GATEWAY = "https://connector-gateway.lovable.dev/google_drive";
+import { DRIVE_BASE as GATEWAY, driveCredentials } from "../_shared/drive.ts";
 
 function json(payload: unknown, status = 200) {
   return new Response(JSON.stringify(payload), {
@@ -34,8 +34,7 @@ Deno.serve(async (req) => {
     const authHeader = req.headers.get("Authorization");
     if (!authHeader) return json({ error: "Unauthorized" }, 401);
 
-    const lovableKey = Deno.env.get("LOVABLE_API_KEY");
-    const gdriveKey = Deno.env.get("GOOGLE_DRIVE_API_KEY");
+    const { lovableKey, gdriveKey } = await driveCredentials();
     if (!lovableKey || !gdriveKey) return json({ error: "Google Drive not configured" }, 500);
 
     const admin = createClient(

@@ -5,7 +5,7 @@ import { createClient } from "npm:@supabase/supabase-js@2.95.0";
 // deno-lint-ignore no-explicit-any
 import { extractText, getDocumentProxy } from "https://esm.sh/unpdf@0.11.0";
 
-const LOVABLE_API_KEY = Deno.env.get("LOVABLE_API_KEY");
+import { AI_URL, AI_KEY as LOVABLE_API_KEY, aiHeaders, aiModel } from "../_shared/ai.ts";
 
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: corsHeaders });
@@ -94,14 +94,14 @@ File: ${doc.file_name || "-"}
 EXTRACTED CONTENT (first pages):
 ${text}`;
 
-    const res = await fetch("https://ai.gateway.lovable.dev/v1/chat/completions", {
+    const res = await fetch(AI_URL, {
       method: "POST",
       headers: {
         "Content-Type": "application/json",
-        "Lovable-API-Key": LOVABLE_API_KEY,
+        ...aiHeaders(),
       },
       body: JSON.stringify({
-        model: "google/gemini-3.6-flash",
+        model: aiModel("google/gemini-3.6-flash"),
         messages: [
           { role: "system", content: system },
           { role: "user", content: user },
