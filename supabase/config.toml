@@ -9,3 +9,6 @@ verify_jwt = false
 [functions.send-verifier-reminders]
 verify_jwt = false
 
+
+[functions.archive-download]
+verify_jwt = false

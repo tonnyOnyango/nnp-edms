@@ -118,6 +118,7 @@ export const ROLE_GUIDES: Record<UserRole, RoleGuide> = {
       'If you also teach, switch to the Trainer role at the top of the screen to upload your own documents.',
       'If you head more than one department, a Department selector appears on your queue and Trainers pages. Each department\'s reports stay separate.',
       'Where your department has sections, you can set each trainer\'s section on the Trainers page.',
+      'When auditors ask, open Approved documents: view each trainer\'s final stamped documents, or download one trainer or the whole department as a ZIP.',
     ],
   },
   IQA: {
@@ -144,7 +145,7 @@ export const ROLE_GUIDES: Record<UserRole, RoleGuide> = {
     ],
     tips: [
       'Review comes before the Deputy Principal: only documents you have reviewed reach the approval queue.',
-      'From the archive you can download a ZIP organised by department and trainer.',
+      'On Approved documents you can download final stamped copies for auditors: one trainer, one department, or the whole institution (large downloads come in parts).',
       'Verifier packs bundle a department\'s documents for external verifiers, who open them through a secure link. Assign verifiers to many packs at once with Bulk assign.',
       'Downloading archived files before the session ends needs a recorded reason.',
     ],
@@ -167,6 +168,7 @@ export const ROLE_GUIDES: Record<UserRole, RoleGuide> = {
     tips: [
       'Only documents the IQAO has reviewed reach your queue.',
       'Group the queue by department or stage, and approve several documents at once when they are in order.',
+      'Approved documents (Archive) lets you download final stamped copies per trainer, per department or for the whole institution.',
       'After your approval the IQAO archives the document and the trainer is notified.',
       'Reports show how many documents each department has submitted and approved.',
     ],

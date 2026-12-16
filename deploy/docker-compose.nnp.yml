@@ -10,4 +10,4 @@ services:
       VERIFY_JWT: "true"
       # ...except these, which check access themselves (they were
       # verify_jwt = false in supabase/config.toml on Lovable Cloud).
-      NNP_PUBLIC_FUNCTIONS: "download-verification-pack,verifier-review-submit,send-verifier-reminders"
+      NNP_PUBLIC_FUNCTIONS: "download-verification-pack,verifier-review-submit,send-verifier-reminders,archive-download"

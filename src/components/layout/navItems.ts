@@ -28,6 +28,7 @@ const dpItems: NavItem[] = [
   { to: '/', icon: Home, label: 'Home' },
   { to: '/dp/queue', icon: Shield, label: 'Approvals' },
   { to: '/reports', icon: BarChart3, label: 'Reports' },
+  { to: '/archive', icon: FileArchive, label: 'Archive' },
 ];
 
 const iqaItems: NavItem[] = [
@@ -64,12 +65,17 @@ export const navMap: Record<UserRole, NavItem[]> = {
  * room to list them, so they no longer need to be found through other pages.
  */
 export const moreNavMap: Partial<Record<UserRole, NavItem[]>> = {
+  HOD: [
+    { to: '/archive', icon: FileArchive, label: 'Approved documents' },
+  ],
   IQA: [
+    { to: '/archive', icon: FileArchive, label: 'Approved documents' },
     { to: '/iqa/pack-capacity', icon: Gauge, label: 'Pack capacity' },
     { to: '/iqa/bulk-assign', icon: UsersRound, label: 'Bulk assign' },
   ],
   SUPER_ADMIN: [
     { to: '/admin/departments', icon: Building2, label: 'Departments' },
+    { to: '/archive', icon: FileArchive, label: 'Approved documents' },
     { to: '/admin/assignments', icon: ListChecks, label: 'Assignments' },
     { to: '/admin/policies', icon: Shield, label: 'Approval policies' },
     { to: '/admin/stamp-layouts', icon: Stamp, label: 'Stamp layouts' },

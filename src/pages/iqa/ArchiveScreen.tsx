@@ -22,7 +22,7 @@ import { toast } from '@/hooks/use-toast';
 import { supabase } from '@/integrations/supabase/client';
 import { getCachedSignedUrl, resolveSignatureUrl } from '@/hooks/useSignedDocUrl';
 import { Archive, Loader2, Download, ShieldAlert, RotateCw, ExternalLink } from 'lucide-react';
-import { Link } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { StatusBadge } from '@/components/common/StatusBadge';
 
@@ -45,7 +45,6 @@ export default function ArchiveScreen() {
   const [bulkRetrying, setBulkRetrying] = useState(false);
   const [returnDocId, setReturnDocId] = useState<string | null>(null);
   const [groupBy, setGroupBy] = useState<GroupByKey>('HIERARCHY');
-  const [downloadingZip, setDownloadingZip] = useState(false);
 
 
   const allPending = useMemo(() => pendingDocs || [], [pendingDocs]);
@@ -182,11 +181,6 @@ export default function ArchiveScreen() {
       description: `${res.succeeded} succeeded, ${res.failed} failed${res.firstErrorMessage ? ` — ${res.firstErrorMessage}` : ''}`,
       variant: res.failed > 0 ? 'destructive' : 'default',
     });
-    // Resilient archival: even on partial failure, still hand over the nested
-    // Department/Trainer ZIP for whatever did archive successfully.
-    if (status === 'ARCHIVED' && res.succeeded > 0) {
-      await handleDownloadArchivedZip();
-    }
   };
 
 
@@ -243,40 +237,11 @@ export default function ArchiveScreen() {
     }
   };
 
-  // Download an archived-set ZIP nested per Department/Trainer, matching verification pack layout.
-  const handleDownloadArchivedZip = async () => {
-    setDownloadingZip(true);
-    try {
-      // Derive year+session from currently visible archived docs (fall back to newest)
-      const source = archived.length ? archived : allArchived;
-      if (!source.length) {
-        toast({ title: 'Nothing to download', description: 'No archived documents match the current filter.', variant: 'destructive' });
-        return;
-      }
-      const sample = source[0];
-      const year = sample.session_year || new Date().getFullYear();
-      const session = (sample.session_term as string) || 'JAN_APR';
-      const { data, error } = await supabase.functions.invoke('export-session-zip', {
-        body: {
-          year,
-          session,
-          nested: true,
-          department: deptFilter || undefined,
-        },
-      });
-      if (error) throw error;
-      const zipUrl = (data as { zipUrl?: string })?.zipUrl;
-      if (!zipUrl) throw new Error('Export did not return a download URL');
-      const a = document.createElement('a');
-      a.href = zipUrl; a.download = `archived_${year}_${session}${deptFilter ? '_' + deptFilter : ''}.zip`;
-      document.body.appendChild(a); a.click(); a.remove();
-      toast({ title: 'Download started', description: 'ZIP is organised per Department / Trainer.' });
-    } catch (e) {
-      toast({ title: 'Download failed', description: e instanceof Error ? e.message : 'Unknown error', variant: 'destructive' });
-    } finally {
-      setDownloadingZip(false);
-    }
-  };
+  // Approved-documents ZIPs are downloaded on the Approved documents page:
+  // streamed straight to disk, split into parts for big departments.
+  const navigate = useNavigate();
+  const openArchiveDownloads = () =>
+    navigate(`/archive${deptFilter ? `?department=${encodeURIComponent(deptFilter)}` : ''}`);
 
   const renderPendingDoc = (doc: (typeof pending)[number]) => (
     <DocumentCard
@@ -332,13 +297,12 @@ export default function ArchiveScreen() {
           action="export"
           size="sm"
           variant="outline"
-          onClick={handleDownloadArchivedZip}
-          disabled={downloadingZip}
+          onClick={openArchiveDownloads}
           className="gap-1 h-8"
-          title="Download archived ZIP, nested per Department / Trainer"
+          title="Download approved documents as ZIPs, per department or trainer"
         >
-          {downloadingZip ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Download className="w-3.5 h-3.5" />}
-          Download archived ZIP
+          <Download className="w-3.5 h-3.5" />
+          Download approved ZIPs
         </ActionGuardButton>
       </div>
       <div className="mb-3 flex flex-wrap items-center gap-2 sm:justify-end">
@@ -371,7 +335,7 @@ export default function ArchiveScreen() {
                 status="ARCHIVED"
                 stage="IQA"
                 label="Sign & archive selected"
-                onDone={async () => { setSelected(new Set()); await handleDownloadArchivedZip(); }}
+                onDone={async () => { setSelected(new Set()); }}
               />
             </div>
           )}
