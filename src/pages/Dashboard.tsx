@@ -112,7 +112,7 @@ export default function Dashboard() {
           {recentDocs.length > 0 && (
             <>
               <h2 className="text-sm font-semibold mb-3">Recent Documents</h2>
-              <div className="space-y-3">
+              <div className="doc-grid">
                 {recentDocs.map(doc => <DocumentCard key={doc.id} doc={doc} />)}
               </div>
             </>

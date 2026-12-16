@@ -199,7 +199,7 @@ function NodeView<T extends HierarchyDoc>({
             ? node.children.map((c) => (
                 <NodeView key={c.key} node={c} depth={depth + 1} renderDoc={renderDoc} pendingOf={pendingOf} />
               ))
-            : node.docs.map((d) => <div key={d.id}>{renderDoc(d)}</div>)}
+            : <div className="doc-grid">{node.docs.map((d) => <div key={d.id}>{renderDoc(d)}</div>)}</div>}
         </div>
       )}
     </div>

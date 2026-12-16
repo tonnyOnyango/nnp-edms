@@ -88,13 +88,13 @@ export default function MySubmissions() {
           <TabsTrigger value="completed" className="flex-1">Completed ({completed.length})</TabsTrigger>
           <TabsTrigger value="rejected" className="flex-1">Rejected ({rejected.length})</TabsTrigger>
         </TabsList>
-        <TabsContent value="pending" className="space-y-3">
+        <TabsContent value="pending" className="doc-grid">
           {pending.length > 0 ? pending.map(d => <DocumentCard key={d.id} doc={d} />) : <EmptyState text="No pending documents" />}
         </TabsContent>
-        <TabsContent value="completed" className="space-y-3">
+        <TabsContent value="completed" className="doc-grid">
           {completed.length > 0 ? completed.map(d => <DocumentCard key={d.id} doc={d} />) : <EmptyState text="No completed documents" />}
         </TabsContent>
-        <TabsContent value="rejected" className="space-y-3">
+        <TabsContent value="rejected" className="doc-grid">
           {rejected.map(d => (
             <div key={d.id} className="rounded-lg border border-destructive/40 bg-destructive/5 p-2">
               <DocumentCard doc={d} />

@@ -4,7 +4,8 @@ import { StatusBadge } from './StatusBadge';
 import { Card, CardContent } from '@/components/ui/card';
 import { Checkbox } from '@/components/ui/checkbox';
 import { Button } from '@/components/ui/button';
-import { FileText, Calendar, ShieldCheck, ChevronDown, ChevronUp, RotateCcw } from 'lucide-react';
+import { FileText, Calendar, ShieldCheck, ChevronDown, ChevronUp, RotateCcw, MoreHorizontal } from 'lucide-react';
+import { cn } from '@/lib/utils';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import { Link } from 'react-router-dom';
 import { DocPreviewLink } from './DocPreviewLink';
@@ -56,7 +57,7 @@ function ApprovalThumb({ label, sig, stamp }: { label: string; sig?: string | nu
   return (
     <Popover>
       <PopoverTrigger asChild>
-        <button className="flex items-center gap-0.5 px-1.5 py-0.5 rounded bg-muted hover:bg-muted/70 transition-colors text-[0.6875rem] font-medium">
+        <button className="flex items-center gap-0.5 px-2 py-1 sm:px-1.5 sm:py-0.5 rounded bg-muted hover:bg-muted/70 transition-colors text-[0.6875rem] font-medium">
           {label}
           {sig && <img src={sig} alt={`${label} signature`} className="w-4 h-3 object-contain" />}
           {stamp && <img src={stamp} alt={`${label} stamp`} className="w-3 h-3 object-contain" />}
@@ -83,6 +84,8 @@ function ApprovalThumb({ label, sig, stamp }: { label: string; sig?: string | nu
 
 export function DocumentCard({ doc, showTrainer = false, actions, selectable, selected, onSelectChange, showAiReview, onReturnRequest, hideProgress }: DocumentCardProps) {
   const [showTimeline, setShowTimeline] = useState(false);
+  /** Phones only: Verify, audit exports, Timeline and Drive fold behind one More button. */
+  const [showMore, setShowMore] = useState(false);
   const unitCode = doc.unit_code || doc.teaching_assignments?.unit_code || '';
   const className = doc.class_code || doc.teaching_assignments?.class_code || '';
   const fileRef = doc.signed_file_url || doc.file_url;
@@ -106,7 +109,7 @@ export function DocumentCard({ doc, showTrainer = false, actions, selectable, se
             </div>
             <div className="min-w-0 flex-1">
               <p className="font-semibold text-sm truncate">{doc.document_type}</p>
-              <p className="text-xs text-muted-foreground truncate">
+              <p className="text-xs text-muted-foreground line-clamp-2 sm:line-clamp-none sm:truncate">
                 {unitCode}{className ? ` • ${className}` : ''}
                 {doc.unit_name ? ` — ${doc.unit_name}` : ''}
                 {doc.course_type === 'MODULAR' && doc.module_number ? ` • Module ${doc.module_number}` : doc.term_number ? ` • Term ${doc.term_number}` : ''}
@@ -125,9 +128,19 @@ export function DocumentCard({ doc, showTrainer = false, actions, selectable, se
                 <ApprovalThumb label="DP" sig={doc.dp_signature_url} stamp={doc.dp_stamp_url} />
                 <ApprovalThumb label="IQA" sig={doc.iqa_signature_url} stamp={doc.iqa_stamp_url} />
                 <DocPreviewLink fileRef={fileRef} />
+                <button
+                  type="button"
+                  onClick={() => setShowMore((v) => !v)}
+                  className="sm:hidden flex items-center gap-0.5 px-2 py-1 rounded bg-muted hover:bg-muted/70 transition-colors text-[0.6875rem] font-medium"
+                  aria-expanded={showMore}
+                  aria-label={showMore ? 'Fewer document actions' : 'More document actions'}
+                >
+                  <MoreHorizontal className="w-3 h-3" /> {showMore ? 'Less' : 'More'}
+                </button>
+                <div className={cn(showMore ? 'contents' : 'hidden', 'sm:contents')}>
                 <Link
                   to={`/verify/${doc.id}`}
-                  className="flex items-center gap-0.5 px-1.5 py-0.5 rounded bg-muted hover:bg-muted/70 transition-colors text-[0.6875rem] font-medium"
+                  className="flex items-center gap-0.5 px-2 py-1 sm:px-1.5 sm:py-0.5 rounded bg-muted hover:bg-muted/70 transition-colors text-[0.6875rem] font-medium"
                 >
                   <ShieldCheck className="w-2.5 h-2.5" /> Verify
                 </Link>
@@ -136,26 +149,27 @@ export function DocumentCard({ doc, showTrainer = false, actions, selectable, se
                 <button
                   type="button"
                   onClick={() => setShowTimeline((v) => !v)}
-                  className="flex items-center gap-0.5 px-1.5 py-0.5 rounded bg-muted hover:bg-muted/70 transition-colors text-[0.6875rem] font-medium"
+                  className="flex items-center gap-0.5 px-2 py-1 sm:px-1.5 sm:py-0.5 rounded bg-muted hover:bg-muted/70 transition-colors text-[0.6875rem] font-medium"
                   aria-expanded={showTimeline}
                 >
                   Timeline {showTimeline ? <ChevronUp className="w-2.5 h-2.5" /> : <ChevronDown className="w-2.5 h-2.5" />}
                 </button>
-                <RetryDriveSyncButton
-                  documentId={doc.id}
-                  syncStatus={(doc as { gdrive_sync_status?: string | null }).gdrive_sync_status}
-                  lastError={(doc as { gdrive_last_error?: string | null }).gdrive_last_error}
-                />
                 {(doc as { gdrive_web_view_link?: string | null }).gdrive_web_view_link && (
                   <a
                     href={(doc as { gdrive_web_view_link?: string }).gdrive_web_view_link}
                     target="_blank"
                     rel="noreferrer"
-                    className="flex items-center gap-0.5 px-1.5 py-0.5 rounded bg-muted hover:bg-muted/70 transition-colors text-[0.6875rem] font-medium text-emerald-700 dark:text-emerald-300"
+                    className="flex items-center gap-0.5 px-2 py-1 sm:px-1.5 sm:py-0.5 rounded bg-muted hover:bg-muted/70 transition-colors text-[0.6875rem] font-medium text-emerald-700 dark:text-emerald-300"
                   >
                     Drive
                   </a>
                 )}
+                </div>
+                <RetryDriveSyncButton
+                  documentId={doc.id}
+                  syncStatus={(doc as { gdrive_sync_status?: string | null }).gdrive_sync_status}
+                  lastError={(doc as { gdrive_last_error?: string | null }).gdrive_last_error}
+                />
               </div>
               {doc.status === 'REJECTED' && doc.rejection_reason && (
                 <p className="mt-2 text-xs px-2 py-1 rounded bg-destructive/10 text-destructive border border-destructive/20">

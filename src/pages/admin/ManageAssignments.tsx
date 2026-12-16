@@ -121,7 +121,7 @@ export default function ManageAssignments() {
         </div>
       ) : (
         <div className="rounded-md border">
-          <Table>
+          <Table stack>
             <TableHeader>
               <TableRow>
                 <TableHead>Trainer</TableHead>

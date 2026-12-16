@@ -2,13 +2,47 @@ import * as React from "react";
 
 import { cn } from "@/lib/utils";
 
-const Table = React.forwardRef<HTMLTableElement, React.HTMLAttributes<HTMLTableElement>>(
-  ({ className, ...props }, ref) => (
+type TableProps = React.HTMLAttributes<HTMLTableElement> & {
+  /** On phones (below 640px) show each row as a card, every cell labelled with its column header. */
+  stack?: boolean;
+};
+
+/** Copies each column header's text onto its body cells as data-label, for the stacked phone layout. */
+function useStackLabels(table: React.RefObject<HTMLTableElement>, enabled: boolean) {
+  React.useLayoutEffect(() => {
+    const el = table.current;
+    if (!enabled || !el) return;
+    const label = () => {
+      const heads = Array.from(el.tHead?.rows[0]?.cells ?? []).map((c) => c.textContent?.trim() ?? "");
+      for (const body of Array.from(el.tBodies)) {
+        for (const row of Array.from(body.rows)) {
+          let col = 0;
+          for (const cell of Array.from(row.cells)) {
+            // A cell spanning several columns (an empty-state row, say) gets no label.
+            const text = (cell.colSpan || 1) > 1 ? "" : heads[col] ?? "";
+            if (cell.dataset.label !== text) cell.dataset.label = text;
+            col += cell.colSpan || 1;
+          }
+        }
+      }
+    };
+    label();
+    const observer = new MutationObserver(label);
+    observer.observe(el, { childList: true, subtree: true });
+    return () => observer.disconnect();
+  }, [table, enabled]);
+}
+
+const Table = React.forwardRef<HTMLTableElement, TableProps>(({ className, stack = false, ...props }, ref) => {
+  const inner = React.useRef<HTMLTableElement>(null);
+  React.useImperativeHandle(ref, () => inner.current as HTMLTableElement);
+  useStackLabels(inner, stack);
+  return (
     <div className="relative w-full overflow-auto">
-      <table ref={ref} className={cn("w-full caption-bottom text-sm", className)} {...props} />
+      <table ref={inner} className={cn("w-full caption-bottom text-sm", stack && "table-stack", className)} {...props} />
     </div>
-  ),
-);
+  );
+});
 Table.displayName = "Table";
 
 const TableHeader = React.forwardRef<HTMLTableSectionElement, React.HTMLAttributes<HTMLTableSectionElement>>(

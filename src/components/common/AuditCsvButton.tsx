@@ -34,7 +34,7 @@ export function AuditCsvButton({ documentId, fileNameHint }: Props) {
       type="button"
       onClick={run}
       disabled={loading}
-      className="flex items-center gap-0.5 px-1.5 py-0.5 rounded bg-muted hover:bg-muted/70 transition-colors text-[0.6875rem] font-medium disabled:opacity-50"
+      className="flex items-center gap-0.5 px-2 py-1 sm:px-1.5 sm:py-0.5 rounded bg-muted hover:bg-muted/70 transition-colors text-[0.6875rem] font-medium disabled:opacity-50"
       title="Export stamping & audit trail as CSV"
     >
       {loading ? <Loader2 className="w-2.5 h-2.5 animate-spin" /> : <Sheet className="w-2.5 h-2.5" />}

@@ -108,7 +108,7 @@ interface GroupSectionProps {
 }
 export function GroupSection({ label, count, defaultOpen = true, children }: GroupSectionProps) {
   const [open, setOpen] = useState(defaultOpen);
-  if (!label) return <>{children}</>;
+  if (!label) return <div className="doc-grid">{children}</div>;
   return (
     <div className="border rounded-md">
       <button
@@ -120,7 +120,7 @@ export function GroupSection({ label, count, defaultOpen = true, children }: Gro
         <span>{label}</span>
         <span className="ml-auto text-muted-foreground">{count} document{count === 1 ? '' : 's'}</span>
       </button>
-      {open && <div className="p-2 space-y-3">{children}</div>}
+      {open && <div className="p-2 doc-grid">{children}</div>}
     </div>
   );
 }

@@ -341,7 +341,7 @@ export default function DepartmentQueue() {
 
         <TabsContent value="mine">
           <QueueFilterBar value={filter} onChange={setFilter} docs={myActioned} showStatus={false} />
-          <div className="space-y-3 mt-3">
+          <div className="doc-grid mt-3">
             {myFiltered.length > 0
               ? myFiltered.map((doc) => <DocumentCard key={doc.id} doc={doc} showTrainer />)
               : <p className="text-sm text-muted-foreground text-center py-8">You have not approved any documents yet</p>}

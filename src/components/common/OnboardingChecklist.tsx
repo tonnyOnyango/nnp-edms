@@ -80,6 +80,7 @@ export function OnboardingChecklist() {
   const profile = useProfileCompleteness();
   const [done, setDone] = useState<Record<string, boolean>>({});
   const [hidden, setHidden] = useState(false);
+  const [showDone, setShowDone] = useState(false);
 
   useEffect(() => {
     if (!currentUser) return;
@@ -135,7 +136,8 @@ export function OnboardingChecklist() {
         )}
 
         <ol className="mt-3 space-y-2">
-          {steps.map((s) => {
+          {/* Finished steps fold away so the card stays short; the next step is what matters. */}
+          {steps.filter((s) => showDone || !isDone(s)).map((s) => {
             const complete = isDone(s);
             return (
               <li key={s.id} className="rounded-md border bg-card p-2.5 flex items-start gap-2">
@@ -158,9 +160,16 @@ export function OnboardingChecklist() {
           })}
         </ol>
 
-        <Button size="sm" variant="ghost" className="mt-3 h-7 text-xs" onClick={() => setHidden(true)}>
-          Hide for now
-        </Button>
+        <div className="mt-3 flex flex-wrap gap-1">
+          {completed > 0 && (
+            <Button size="sm" variant="ghost" className="h-7 text-xs" onClick={() => setShowDone((v) => !v)}>
+              {showDone ? 'Hide finished steps' : `Show finished steps (${completed})`}
+            </Button>
+          )}
+          <Button size="sm" variant="ghost" className="h-7 text-xs" onClick={() => setHidden(true)}>
+            Hide for now
+          </Button>
+        </div>
       </CardContent>
     </Card>
   );

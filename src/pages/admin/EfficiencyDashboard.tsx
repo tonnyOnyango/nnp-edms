@@ -541,7 +541,7 @@ export default function EfficiencyDashboard() {
           <Card>
             <CardHeader className="pb-2"><CardTitle className="text-sm">Per-approver cycle time</CardTitle></CardHeader>
             <CardContent className="p-0">
-              <Table>
+              <Table stack>
                 <TableHeader>
                   <TableRow>
                     <TableHead>Approver</TableHead>

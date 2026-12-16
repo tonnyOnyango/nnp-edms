@@ -51,8 +51,8 @@ export function ProgressTracker({ doc }: { doc: Doc }) {
               'ml-1 text-[0.6875rem] truncate',
               done || active ? 'text-foreground' : 'text-muted-foreground/60'
             )}>
-              <span className="sm:hidden">{s.short}</span>
-              <span className="hidden sm:inline">{s.label}</span>
+              <span className="tracker-short sm:hidden">{s.short}</span>
+              <span className="tracker-long hidden sm:inline">{s.label}</span>
             </span>
             {i < STAGES.length - 1 && (
               <div className={cn(
