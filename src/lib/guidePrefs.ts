@@ -7,8 +7,6 @@ import type { UserRole } from '@/contexts/AuthContext';
 const EVENT = 'edms-guide-prefs';
 
 export const checklistHiddenKey = (role: UserRole, userId?: string) => `edms_checklist_hidden_${userId || 'anon'}_${role}`;
-/** Same key the role guide has always used, so earlier dismissals still count. */
-export const roleGuideHiddenKey = (role: UserRole, userId?: string) => `edms_guide_dismissed_${userId || 'anon'}_${role}`;
 
 function read(key: string): boolean {
   try { return localStorage.getItem(key) === '1'; } catch { return false; }

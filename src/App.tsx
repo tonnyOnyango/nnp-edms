@@ -37,6 +37,7 @@ import StampLayouts from "./pages/admin/StampLayouts";
 import Reports from "./pages/Reports";
 import ProfileSettings from "./pages/ProfileSettings";
 import Notifications from "./pages/Notifications";
+import Help from "./pages/Help";
 import VerifyDocument from "./pages/VerifyDocument";
 import VerifyPack from "./pages/VerifyPack";
 import VerifierPacks from "./pages/iqa/VerifierPacks";
@@ -103,6 +104,7 @@ function ProtectedRoutes() {
         <Route path="/reports" element={<Reports />} />
         <Route path="/profile" element={<ProfileSettings />} />
         <Route path="/notifications" element={<Notifications />} />
+        <Route path="/help" element={<Help />} />
         <Route path="/verify/:documentId" element={<VerifyDocument />} />
         <Route path="*" element={<NotFound />} />
       </Routes>
@@ -114,7 +116,8 @@ const App = () => (
   <QueryClientProvider client={queryClient}>
     <TooltipProvider>
       <Toaster />
-      <Sonner />
+      {/* On phones, keep pop-ups above the bottom navigation bar. */}
+      <Sonner mobileOffset={{ bottom: '5rem' }} />
       <BrowserRouter>
         <AuthProvider>
           <Routes>

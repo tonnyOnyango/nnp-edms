@@ -1,6 +1,6 @@
 import { useAuth } from '@/contexts/AuthContext';
 import { useLocation, Link } from 'react-router-dom';
-import { Bell, UserCircle } from 'lucide-react';
+import { Bell, UserCircle, LifeBuoy } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { navMap, moreNavMap, isNavActive, type NavItem } from './navItems';
 
@@ -16,6 +16,7 @@ export function SideNav() {
   const account: NavItem[] = [
     { to: '/notifications', icon: Bell, label: 'Notifications' },
     { to: '/profile', icon: UserCircle, label: 'Profile & signature' },
+    { to: '/help', icon: LifeBuoy, label: 'Help & guides' },
   ];
 
   return (

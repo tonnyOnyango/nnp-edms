@@ -1,6 +1,6 @@
 import { useAuth, UserRole } from '@/contexts/AuthContext';
 import { Link } from 'react-router-dom';
-import { Bell, LogOut, UserCircle, ChevronDown } from 'lucide-react';
+import { Bell, LogOut, UserCircle, ChevronDown, LifeBuoy } from 'lucide-react';
 import {
   DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
@@ -96,6 +96,9 @@ export function TopBar() {
               <DropdownMenuSeparator />
               <DropdownMenuItem asChild>
                 <Link to="/profile"><UserCircle className="w-4 h-4 mr-2" /> Profile &amp; signature</Link>
+              </DropdownMenuItem>
+              <DropdownMenuItem asChild>
+                <Link to="/help"><LifeBuoy className="w-4 h-4 mr-2" /> Help &amp; guides</Link>
               </DropdownMenuItem>
               <DropdownMenuItem onSelect={() => signOut()} className="text-destructive focus:text-destructive">
                 <LogOut className="w-4 h-4 mr-2" /> Sign out

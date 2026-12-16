@@ -4,6 +4,7 @@ import { SideNav } from './SideNav';
 import { Footer } from './Footer';
 import { SystemLockBanner } from '@/components/common/SystemLockBanner';
 import { IdleLogout } from './IdleLogout';
+import { NotificationPopups } from './NotificationPopups';
 
 /**
  * Layout:
@@ -26,6 +27,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
       </div>
       <BottomNav />
       <IdleLogout />
+      <NotificationPopups />
     </div>
   );
 }

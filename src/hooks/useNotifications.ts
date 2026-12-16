@@ -33,7 +33,10 @@ export function useNotifications() {
       return (data || []) as unknown as NotificationRow[];
     },
     enabled: !!user,
-    refetchInterval: 60_000,
+    // Checked every 30 s while the page is open, and on returning to the tab,
+    // so pop-ups appear soon after an approver acts.
+    refetchInterval: 30_000,
+    refetchOnWindowFocus: true,
   });
 }
 

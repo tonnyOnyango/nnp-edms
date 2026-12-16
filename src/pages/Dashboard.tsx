@@ -7,8 +7,7 @@ import { DocumentCard } from '@/components/common/DocumentCard';
 import { FileText, Clock, CheckCircle2, XCircle, Archive, Users, BookOpen, Loader2, Shield, Upload, AlertTriangle } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import { HodBlock, DpBlock, IqaBlock, SuperAdminBlock } from '@/components/dashboard/RoleDashboardBlocks';
-import { RoleGuideCard, ShowGuidesButton } from '@/components/common/RoleGuideCard';
-import { OnboardingChecklist } from '@/components/common/OnboardingChecklist';
+import { GettingStarted, ShowGuidesButton } from '@/components/common/GettingStarted';
 
 
 const roleInfo: Record<UserRole, { label: string; desc: string; icon: React.ReactNode }> = {
@@ -44,8 +43,7 @@ export default function Dashboard() {
       <div className="flex flex-col gap-6 xl:flex-row xl:items-start">
       {/* Guidance column: first on phones, a side column on wide screens */}
       <aside className="space-y-4 xl:order-last xl:w-[22rem] 2xl:w-[26rem] xl:shrink-0 [&>*]:mb-0 empty:hidden">
-        <OnboardingChecklist />
-        <RoleGuideCard />
+        <GettingStarted />
       </aside>
 
       <div className="min-w-0 flex-1">
