@@ -179,7 +179,7 @@ function NodeView<T extends HierarchyDoc>({
               <div className="flex flex-wrap items-center gap-2">
                 <ClipboardList className="w-3.5 h-3.5 text-primary" />
                 <span className="text-xs font-semibold">Workload allocation</span>
-                <span className="text-[11px] text-muted-foreground">
+                <span className="text-xs text-muted-foreground">
                   {node.units.length
                     ? `Units registered this session: ${node.units.join(', ')}`
                     : 'No units registered yet'}
@@ -188,7 +188,7 @@ function NodeView<T extends HierarchyDoc>({
               {node.pinned.length
                 ? node.pinned.map((d) => <div key={d.id}>{renderDoc(d)}</div>)
                 : (
-                  <p className="flex items-center gap-1.5 text-[11px] text-amber-700 dark:text-amber-400">
+                  <p className="flex items-center gap-1.5 text-xs text-amber-700 dark:text-amber-400">
                     <AlertTriangle className="w-3.5 h-3.5" />
                     No workload allocation submitted — you cannot confirm every allocated unit was registered.
                   </p>

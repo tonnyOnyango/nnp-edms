@@ -242,8 +242,8 @@ export default function AuditLog() {
                   <TableRow key={r.id} className={r.denied ? 'bg-destructive/5' : undefined}>
                     <TableCell className="text-xs whitespace-nowrap">{new Date(r.when).toLocaleString()}</TableCell>
                     <TableCell className="space-x-1">
-                      {r.denied && <Badge variant="destructive" className="text-[10px]">DENIED</Badge>}
-                      <Badge variant="secondary" className="text-[10px]">{r.action}</Badge>
+                      {r.denied && <Badge variant="destructive" className="text-[0.6875rem]">DENIED</Badge>}
+                      <Badge variant="secondary" className="text-[0.6875rem]">{r.action}</Badge>
                     </TableCell>
                     <TableCell className="text-xs">
                       {r.affected_email || r.affected_user_id || <span className="text-muted-foreground">—</span>}

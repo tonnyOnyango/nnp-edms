@@ -56,7 +56,7 @@ export function TemplateLibraryPanel({ department, documentType }: Props) {
               <div key={t.id} className="flex items-center gap-2 p-2 rounded border hover:bg-muted/30">
                 <div className="min-w-0 flex-1">
                   <p className="text-xs font-semibold truncate">{t.title}</p>
-                  <p className="text-[10px] text-muted-foreground truncate">
+                  <p className="text-[0.6875rem] text-muted-foreground truncate">
                     {t.document_type} • {t.department || 'All'} • v{t.version}
                   </p>
                 </div>

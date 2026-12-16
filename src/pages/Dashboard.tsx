@@ -39,10 +39,14 @@ export default function Dashboard() {
     <div>
       <PageHeader title={`Welcome, ${currentUser.name.split(' ')[0]}`} subtitle={`${currentUser.department || ''} • ${currentUser.pfNumber || ''}`} />
 
-      <OnboardingChecklist />
-      <RoleGuideCard />
+      <div className="grid gap-6 xl:grid-cols-[minmax(0,1fr)_22rem] 2xl:grid-cols-[minmax(0,1fr)_26rem] xl:items-start">
+      {/* Guidance column: first on phones, a sticky side column on wide screens */}
+      <aside className="space-y-4 xl:order-last [&>*]:mb-0 empty:hidden">
+        <OnboardingChecklist />
+        <RoleGuideCard />
+      </aside>
 
-
+      <div className="min-w-0">
       <Card className="mb-4">
         <CardContent className="p-4 flex items-center gap-3">
           <div className="w-10 h-10 rounded-lg bg-primary/10 flex items-center justify-center text-primary">
@@ -59,7 +63,7 @@ export default function Dashboard() {
         <div className="flex justify-center py-8"><Loader2 className="w-6 h-6 animate-spin text-primary" /></div>
       ) : (
         <>
-          <div className="grid grid-cols-3 gap-3 mb-6">
+          <div className="grid grid-cols-3 gap-3 sm:gap-4 mb-6">
             <StatCard icon={<Clock className="w-4 h-4 text-primary" />} label="My Pending" value={submitted} />
             <StatCard icon={<CheckCircle2 className="w-4 h-4 text-primary" />} label="My Approved" value={approved} />
             <StatCard icon={<XCircle className="w-4 h-4 text-destructive" />} label="My Rejected" value={rejected} />
@@ -119,6 +123,8 @@ export default function Dashboard() {
           )}
         </>
       )}
+      </div>
+      </div>
     </div>
   );
 }
@@ -129,7 +135,7 @@ function StatCard({ icon, label, value }: { icon: React.ReactNode; label: string
       <CardContent className="p-3 text-center">
         <div className="flex justify-center mb-1">{icon}</div>
         <p className="text-xl font-bold">{value}</p>
-        <p className="text-[10px] text-muted-foreground">{label}</p>
+        <p className="text-xs text-muted-foreground">{label}</p>
       </CardContent>
     </Card>
   );
@@ -143,7 +149,7 @@ function QuickLink({ to, icon, label, value }: { to: string; icon: React.ReactNo
         <CardContent className="p-3">
           <div className="w-8 h-8 rounded-lg bg-primary/10 text-primary flex items-center justify-center mb-2">{icon}</div>
           <p className="text-xs font-semibold">{label}</p>
-          <p className="text-[10px] text-muted-foreground mt-0.5">{value}</p>
+          <p className="text-[0.6875rem] text-muted-foreground mt-0.5">{value}</p>
         </CardContent>
       </Card>
     </Link>

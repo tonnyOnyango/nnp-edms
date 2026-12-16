@@ -60,7 +60,7 @@ export function AuditTrailButton({ documentId, fileNameHint }: AuditTrailButtonP
       type="button"
       onClick={handleDownload}
       disabled={loading}
-      className="flex items-center gap-0.5 px-1.5 py-0.5 rounded bg-muted hover:bg-muted/70 transition-colors text-[10px] font-medium disabled:opacity-50"
+      className="flex items-center gap-0.5 px-1.5 py-0.5 rounded bg-muted hover:bg-muted/70 transition-colors text-[0.6875rem] font-medium disabled:opacity-50"
       title="Download audit trail PDF"
     >
       {loading ? <Loader2 className="w-2.5 h-2.5 animate-spin" /> : <FileDown className="w-2.5 h-2.5" />}

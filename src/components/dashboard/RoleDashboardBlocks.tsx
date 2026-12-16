@@ -20,7 +20,7 @@ function Stat({ label, value, tone = 'default' }: { label: string; value: string
   return (
     <div className="text-center">
       <p className={`text-xl font-bold ${cls}`}>{value}</p>
-      <p className="text-[10px] text-muted-foreground">{label}</p>
+      <p className="text-[0.6875rem] text-muted-foreground">{label}</p>
     </div>
   );
 }

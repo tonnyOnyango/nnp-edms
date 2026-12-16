@@ -433,15 +433,15 @@ export default function EfficiencyDashboard() {
       <Card>
         <CardContent className="p-3 flex flex-wrap items-end gap-3">
           <div className="space-y-1">
-            <Label className="text-[11px]">From</Label>
+            <Label className="text-xs">From</Label>
             <Input type="date" value={dateFrom} onChange={(e) => setDateFrom(e.target.value)} className="h-8 w-[150px]" />
           </div>
           <div className="space-y-1">
-            <Label className="text-[11px]">To</Label>
+            <Label className="text-xs">To</Label>
             <Input type="date" value={dateTo} onChange={(e) => setDateTo(e.target.value)} className="h-8 w-[150px]" />
           </div>
           <div className="space-y-1">
-            <Label className="text-[11px]">Department</Label>
+            <Label className="text-xs">Department</Label>
             <Select value={deptFilter} onValueChange={setDeptFilter}>
               <SelectTrigger className="h-8 w-[200px]"><SelectValue /></SelectTrigger>
               <SelectContent>
@@ -574,7 +574,7 @@ export default function EfficiencyDashboard() {
           <Card>
             <CardHeader className="pb-2">
               <CardTitle className="text-sm">Rejection / return reason breakdown</CardTitle>
-              <p className="text-[11px] text-muted-foreground">
+              <p className="text-xs text-muted-foreground">
                 Reasons are auto-classified into a fixed taxonomy from the rejection reason or return note text.
               </p>
             </CardHeader>
@@ -653,7 +653,7 @@ export default function EfficiencyDashboard() {
             <CardHeader className="pb-2 flex-row items-center justify-between space-y-0">
               <div>
                 <CardTitle className="text-sm">AI bottleneck insights</CardTitle>
-                <p className="text-[11px] text-muted-foreground">Summarises likely root causes and proposes process improvements based on the current filters.</p>
+                <p className="text-xs text-muted-foreground">Summarises likely root causes and proposes process improvements based on the current filters.</p>
               </div>
               <Button size="sm" onClick={runAiInsights} disabled={aiLoading}>
                 {aiLoading ? <Loader2 className="w-3.5 h-3.5 mr-1 animate-spin" /> : <Sparkles className="w-3.5 h-3.5 mr-1" />}
@@ -693,7 +693,7 @@ export default function EfficiencyDashboard() {
                   </ul>
                 </div>
               ) : null}
-              {aiResult?.raw && <pre className="text-[11px] whitespace-pre-wrap bg-muted p-2 rounded">{aiResult.raw}</pre>}
+              {aiResult?.raw && <pre className="text-xs whitespace-pre-wrap bg-muted p-2 rounded">{aiResult.raw}</pre>}
             </CardContent>
           </Card>
         </TabsContent>
@@ -702,13 +702,13 @@ export default function EfficiencyDashboard() {
           <Card>
             <CardHeader className="pb-2">
               <CardTitle className="text-sm">SLA targets per document type &amp; stage</CardTitle>
-              <p className="text-[11px] text-muted-foreground">Documents pending or completed at each stage are flagged when their time exceeds the target hours.</p>
+              <p className="text-xs text-muted-foreground">Documents pending or completed at each stage are flagged when their time exceeds the target hours.</p>
             </CardHeader>
             <CardContent className="space-y-3">
               {isSuperAdmin && (
                 <div className="flex flex-wrap items-end gap-2 p-2 rounded border border-border">
                   <div className="space-y-1">
-                    <Label className="text-[11px]">Document type</Label>
+                    <Label className="text-xs">Document type</Label>
                     <Select value={newSla.document_type} onValueChange={(v) => setNewSla({ ...newSla, document_type: v })}>
                       <SelectTrigger className="h-8 w-[220px]"><SelectValue /></SelectTrigger>
                       <SelectContent>
@@ -719,14 +719,14 @@ export default function EfficiencyDashboard() {
                     </Select>
                   </div>
                   <div className="space-y-1">
-                    <Label className="text-[11px]">Stage</Label>
+                    <Label className="text-xs">Stage</Label>
                     <Select value={newSla.stage} onValueChange={(v: Stage) => setNewSla({ ...newSla, stage: v })}>
                       <SelectTrigger className="h-8 w-[100px]"><SelectValue /></SelectTrigger>
                       <SelectContent>{STAGES.map((s) => <SelectItem key={s} value={s}>{s}</SelectItem>)}</SelectContent>
                     </Select>
                   </div>
                   <div className="space-y-1">
-                    <Label className="text-[11px]">Target (hours)</Label>
+                    <Label className="text-xs">Target (hours)</Label>
                     <Input type="number" min={1} className="h-8 w-[120px]" value={newSla.target_hours}
                       onChange={(e) => setNewSla({ ...newSla, target_hours: Number(e.target.value) })} />
                   </div>
@@ -767,7 +767,7 @@ export default function EfficiencyDashboard() {
         </TabsContent>
       </Tabs>
 
-      <p className="text-[11px] text-muted-foreground">
+      <p className="text-xs text-muted-foreground">
         Bottleneck = highest queue-depth × oldest-age score with an SLA-breach boost. Reason taxonomy is derived by pattern-matching rejection reasons and return notes. CSV exports respect the active filters. PDF export can be produced by printing this page to PDF from your browser.
       </p>
     </div>
@@ -792,10 +792,10 @@ function StageBox({ stage, m, highlight }: { stage: Stage; m: StageMetrics; high
         <p className="font-semibold text-sm">{stage}</p>
         {highlight && <AlertTriangle className="w-3.5 h-3.5 text-amber-600" />}
       </div>
-      <p className="text-[11px] text-muted-foreground">Queue: <span className="text-foreground font-medium">{m.queue}</span></p>
-      <p className="text-[11px] text-muted-foreground">Avg cycle: <span className="text-foreground font-medium">{fmtHours(m.avgHours)}</span> <span className="opacity-60">(n={m.sample})</span></p>
-      <p className="text-[11px] text-muted-foreground">Oldest waiting: <span className="text-foreground font-medium">{fmtHours(m.oldestHours)}</span></p>
-      <p className="text-[11px] text-muted-foreground">SLA breaches: <span className={m.slaBreaches ? 'text-amber-600 dark:text-amber-400 font-semibold' : 'text-foreground font-medium'}>{m.slaBreaches}</span></p>
+      <p className="text-xs text-muted-foreground">Queue: <span className="text-foreground font-medium">{m.queue}</span></p>
+      <p className="text-xs text-muted-foreground">Avg cycle: <span className="text-foreground font-medium">{fmtHours(m.avgHours)}</span> <span className="opacity-60">(n={m.sample})</span></p>
+      <p className="text-xs text-muted-foreground">Oldest waiting: <span className="text-foreground font-medium">{fmtHours(m.oldestHours)}</span></p>
+      <p className="text-xs text-muted-foreground">SLA breaches: <span className={m.slaBreaches ? 'text-amber-600 dark:text-amber-400 font-semibold' : 'text-foreground font-medium'}>{m.slaBreaches}</span></p>
     </div>
   );
 }

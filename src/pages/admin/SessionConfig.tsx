@@ -113,7 +113,7 @@ export default function SessionConfig() {
             {bulkBusy ? <Loader2 className="w-4 h-4 mr-2 animate-spin" /> : <CalendarPlus className="w-4 h-4 mr-2" />}
             Create all three sessions for {bulkYear || '—'}
           </Button>
-          <p className="text-[11px] text-muted-foreground basis-full">
+          <p className="text-xs text-muted-foreground basis-full">
             Creates January – April, May – August and September – December as planned sessions you can then open.
           </p>
         </CardContent>
@@ -166,7 +166,7 @@ export default function SessionConfig() {
               <Input type="number" min={0} value={graceDays} onChange={(e) => setGraceDays(Number(e.target.value))} />
             </div>
           </div>
-          <p className="text-[11px] text-muted-foreground">
+          <p className="text-xs text-muted-foreground">
             Saving {yearValid ? sessionLabel(yearNum, term) : 'this session'} updates it if it already exists.
             Leave the dates empty to allow submissions for as long as the status is Open.
           </p>

@@ -149,7 +149,7 @@ export default function Verifiers() {
                     <p className="text-muted-foreground">{v.email}{v.organisation ? ` · ${v.organisation}` : ''}{v.phone ? ` · ${v.phone}` : ''}</p>
                     {v.departments.length > 0 && (
                       <div className="flex flex-wrap gap-1 mt-1">
-                        {v.departments.map((d) => <Badge key={d} variant="secondary" className="text-[10px]">{d}</Badge>)}
+                        {v.departments.map((d) => <Badge key={d} variant="secondary" className="text-[0.6875rem]">{d}</Badge>)}
                       </div>
                     )}
                     {v.notes && <p className="text-muted-foreground mt-1 italic">{v.notes}</p>}

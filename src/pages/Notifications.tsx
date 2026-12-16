@@ -53,18 +53,18 @@ export default function Notifications() {
                       {n.message && <p className="text-xs text-muted-foreground mt-0.5">{n.message}</p>}
                       {n.note && <p className="text-xs italic mt-1">"{n.note}"</p>}
                       <div className="flex flex-wrap gap-1 mt-2">
-                        <Badge variant="secondary" className="text-[10px]">{meta.label}</Badge>
+                        <Badge variant="secondary" className="text-[0.6875rem]">{meta.label}</Badge>
                         {n.stage_order != null && (
-                          <Badge variant="outline" className="text-[10px]">
+                          <Badge variant="outline" className="text-[0.6875rem]">
                             Stage {n.stage_order}{n.stage_total ? ` of ${n.stage_total}` : ''}
                             {n.stage ? ` · ${n.stage.replace('_', ' ')}` : ''}
                           </Badge>
                         )}
-                        {n.stamp_version && <Badge variant="outline" className="text-[10px]">Stamp v{n.stamp_version}</Badge>}
-                        {n.layout_version && <Badge variant="outline" className="text-[10px]">Layout {n.layout_version}</Badge>}
+                        {n.stamp_version && <Badge variant="outline" className="text-[0.6875rem]">Stamp v{n.stamp_version}</Badge>}
+                        {n.layout_version && <Badge variant="outline" className="text-[0.6875rem]">Layout {n.layout_version}</Badge>}
                       </div>
                     </div>
-                    <div className="text-[10px] text-muted-foreground whitespace-nowrap">
+                    <div className="text-[0.6875rem] text-muted-foreground whitespace-nowrap">
                       {new Date(n.created_at).toLocaleString()}
                     </div>
                   </div>

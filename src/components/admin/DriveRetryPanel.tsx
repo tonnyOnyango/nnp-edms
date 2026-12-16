@@ -246,7 +246,7 @@ export function DriveRetryPanel() {
                 <div className="flex items-center justify-between">
                   <span className="text-xs font-semibold flex items-center gap-1">
                     <AlertTriangle className="w-3.5 h-3.5 text-destructive" /> Failed mirrors
-                    <Badge variant="destructive" className="text-[10px]">{failed.length}</Badge>
+                    <Badge variant="destructive" className="text-[0.6875rem]">{failed.length}</Badge>
                   </span>
                   <Button size="sm" className="gap-1" disabled={!!bulk} onClick={() => retryMany(failed, 'Retry all')}>
                     {bulk ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <RotateCw className="w-3.5 h-3.5" />}
@@ -262,7 +262,7 @@ export function DriveRetryPanel() {
                 <div className="flex items-center justify-between">
                   <span className="text-xs font-semibold">
                     Approved but not yet in Drive{' '}
-                    <Badge variant="secondary" className="text-[10px]">{pendingApproved.length}</Badge>
+                    <Badge variant="secondary" className="text-[0.6875rem]">{pendingApproved.length}</Badge>
                   </span>
                   <Button size="sm" variant="secondary" className="gap-1" disabled={!!bulk}
                     onClick={() => retryMany(pendingApproved, 'Sync all approved')}>
@@ -270,7 +270,7 @@ export function DriveRetryPanel() {
                     Sync all approved documents
                   </Button>
                 </div>
-                <p className="text-[11px] text-muted-foreground">
+                <p className="text-xs text-muted-foreground">
                   Final approved copies are filed under <span className="font-mono">EDMS / Session / Department / Trainer</span>.
                 </p>
                 <div className="space-y-1">{pendingApproved.map((d) => row(d, 'pending'))}</div>
@@ -280,7 +280,7 @@ export function DriveRetryPanel() {
             {jobs.length > 0 && (
               <div className="space-y-2">
                 <span className="text-xs font-semibold">
-                  Failed ZIP exports <Badge variant="destructive" className="text-[10px]">{jobs.length}</Badge>
+                  Failed ZIP exports <Badge variant="destructive" className="text-[0.6875rem]">{jobs.length}</Badge>
                 </span>
                 <div className="space-y-1">
                   {jobs.map((j) => (

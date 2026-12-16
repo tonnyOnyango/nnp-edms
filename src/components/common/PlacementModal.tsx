@@ -219,17 +219,17 @@ export function PlacementModal({
       <div className="space-y-1.5 border rounded p-2 text-xs">
         <div className="flex items-center justify-between">
           <span className="font-medium">{label}</span>
-          <Button size="sm" variant="ghost" onClick={() => rotateOne(which)} className="h-6 px-1.5 text-[10px] gap-1">
+          <Button size="sm" variant="ghost" onClick={() => rotateOne(which)} className="h-6 px-1.5 text-[0.6875rem] gap-1">
             <RotateCw className="w-3 h-3" /> {box.rot}°
           </Button>
         </div>
         <div>
-          <div className="flex justify-between text-[10px] text-muted-foreground"><span>Size</span><span>{Math.round(box.w * 100)}%</span></div>
+          <div className="flex justify-between text-[0.6875rem] text-muted-foreground"><span>Size</span><span>{Math.round(box.w * 100)}%</span></div>
           <Slider min={4} max={60} step={1} value={[Math.round(box.w * 100)]}
             onValueChange={(v) => setter((b) => ({ ...b, w: v[0] / 100 }))} />
         </div>
         <div>
-          <div className="flex justify-between text-[10px] text-muted-foreground"><span>Opacity</span><span>{Math.round(box.opacity * 100)}%</span></div>
+          <div className="flex justify-between text-[0.6875rem] text-muted-foreground"><span>Opacity</span><span>{Math.round(box.opacity * 100)}%</span></div>
           <Slider min={20} max={100} step={5} value={[Math.round(box.opacity * 100)]}
             onValueChange={(v) => setter((b) => ({ ...b, opacity: v[0] / 100 }))} />
         </div>
@@ -251,9 +251,9 @@ export function PlacementModal({
             <p className="text-xs text-destructive">Stamp is required for this document type — add one in Profile Settings before approving.</p>
           )}
           {signatureOnlyAllowed && !stampMandatory && (
-            <p className="text-[11px] text-muted-foreground">Signature-only approval is allowed for this document type.</p>
+            <p className="text-xs text-muted-foreground">Signature-only approval is allowed for this document type.</p>
           )}
-          {policyNote && <p className="text-[11px] text-muted-foreground italic">{policyNote}</p>}
+          {policyNote && <p className="text-xs text-muted-foreground italic">{policyNote}</p>}
         </DialogHeader>
 
         <div className="flex items-center justify-between gap-2 text-xs">
@@ -337,7 +337,7 @@ export function PlacementModal({
           </div>
           <div className="w-52 shrink-0 space-y-2 overflow-auto">
             {useLayout ? (
-              <div className="border rounded p-2 text-[11px] text-muted-foreground space-y-1">
+              <div className="border rounded p-2 text-xs text-muted-foreground space-y-1">
                 <p className="font-medium text-foreground text-xs">Approval sheet layout</p>
                 <p>Your signature and stamp go into the ordered slot for this stage:</p>
                 <ol className="list-decimal pl-4">

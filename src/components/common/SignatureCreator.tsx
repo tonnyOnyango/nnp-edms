@@ -124,7 +124,7 @@ export function SignatureCreator({ defaultName = '', onSave, saving }: Signature
             <Button size="sm" variant="ghost" onClick={clearCanvas} className="gap-1 h-7 text-xs">
               <Eraser className="w-3 h-3" /> Clear
             </Button>
-            <p className="text-[10px] text-muted-foreground">Use mouse, stylus or finger</p>
+            <p className="text-[0.6875rem] text-muted-foreground">Use mouse, stylus or finger</p>
           </div>
         </TabsContent>
         <TabsContent value="type" className="p-3 space-y-2">

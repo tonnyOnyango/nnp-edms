@@ -219,7 +219,7 @@ export default function ProfileSettings() {
                       {signatureUrl ? (
                         <img src={signatureUrl} alt="signature" className="max-h-full max-w-full object-contain" />
                       ) : (
-                        <span className="text-[10px] text-muted-foreground">No signature</span>
+                        <span className="text-[0.6875rem] text-muted-foreground">No signature</span>
                       )}
                     </div>
                     <input
@@ -234,7 +234,7 @@ export default function ProfileSettings() {
                       {signatureUrl ? 'Replace' : 'Upload'}
                     </Button>
                   </div>
-                  <p className="text-[10px] text-muted-foreground mt-2">Transparent PNG recommended for cleanest embedding.</p>
+                  <p className="text-[0.6875rem] text-muted-foreground mt-2">Transparent PNG recommended for cleanest embedding.</p>
                 </TabsContent>
                 <TabsContent value="create" className="pt-3">
                   <SignatureCreator defaultName={fullName} onSave={handleCreatedSignature} saving={uploadingSig} />
@@ -242,7 +242,7 @@ export default function ProfileSettings() {
               </Tabs>
               {signatureUrl && (
                 <div className="flex items-center gap-2 pt-1">
-                  <span className="text-[10px] text-muted-foreground">Current preview:</span>
+                  <span className="text-[0.6875rem] text-muted-foreground">Current preview:</span>
                   <img src={signatureUrl} alt="current sig" className="h-8 max-w-[140px] object-contain bg-white rounded border" />
                 </div>
               )}
@@ -254,7 +254,7 @@ export default function ProfileSettings() {
               <div className="flex items-center justify-between gap-2">
                 <Label className="flex flex-col">
                   <span>Use signature-only when policy allows</span>
-                  <span className="text-[10px] font-normal text-muted-foreground">
+                  <span className="text-[0.6875rem] font-normal text-muted-foreground">
                     Super Admin sets per-document-type rules. When a document type allows it and this is on, your approvals skip the stamp.
                   </span>
                 </Label>
@@ -266,7 +266,7 @@ export default function ProfileSettings() {
                   {stampUrl ? (
                     <img src={stampUrl} alt="stamp" className="max-h-full max-w-full object-contain" />
                   ) : (
-                    <span className="text-[10px] text-muted-foreground">No stamp</span>
+                    <span className="text-[0.6875rem] text-muted-foreground">No stamp</span>
                   )}
                 </div>
                 <input
@@ -286,7 +286,7 @@ export default function ProfileSettings() {
                   </Button>
                 )}
               </div>
-              <p className="text-[10px] text-muted-foreground">
+              <p className="text-[0.6875rem] text-muted-foreground">
                 Document types that require a stamp will still need one regardless of this toggle.
               </p>
             </div>

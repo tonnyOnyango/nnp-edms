@@ -67,7 +67,7 @@ export function RejectDialog({ open, onOpenChange, docLabel, stage, onConfirm, i
                   <Badge
                     key={c}
                     variant={active ? 'default' : 'outline'}
-                    className="cursor-pointer text-[11px] px-2 py-1"
+                    className="cursor-pointer text-xs px-2 py-1"
                     onClick={() => toggle(c)}
                   >
                     {c}
@@ -86,7 +86,7 @@ export function RejectDialog({ open, onOpenChange, docLabel, stage, onConfirm, i
               rows={4}
               className="mt-1.5"
             />
-            <p className="text-[11px] text-muted-foreground mt-1">Rejecting as <strong>{stage}</strong>. The trainer will see this text on their rejected card and can resubmit an updated version.</p>
+            <p className="text-xs text-muted-foreground mt-1">Rejecting as <strong>{stage}</strong>. The trainer will see this text on their rejected card and can resubmit an updated version.</p>
           </div>
         </div>
         <DialogFooter>

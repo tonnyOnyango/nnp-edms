@@ -1,19 +1,29 @@
 import { TopBar } from './TopBar';
 import { BottomNav } from './BottomNav';
+import { SideNav } from './SideNav';
 import { Footer } from './Footer';
 import { SystemLockBanner } from '@/components/common/SystemLockBanner';
 
+/**
+ * Layout:
+ *  - phones/tablets: top bar, full-width content, compact footer, fixed bottom bar
+ *  - desktops (lg+): top bar, sticky sidebar on the left, content uses the remaining width
+ */
 export function AppShell({ children }: { children: React.ReactNode }) {
   return (
-    <div className="min-h-screen bg-background flex flex-col">
+    <div className="min-h-[100dvh] bg-background flex flex-col">
       <TopBar />
       <SystemLockBanner />
-      <main className="flex-1 px-4 py-4 pb-24 max-w-screen-lg mx-auto w-full">
-        {children}
-      </main>
-      <Footer />
+      <div className="flex flex-1 min-h-0">
+        <SideNav />
+        <div className="flex flex-col flex-1 min-w-0">
+          <main className="page-container flex-1 py-4 sm:py-6 lg:py-8">
+            {children}
+          </main>
+          <Footer variant="compact" />
+        </div>
+      </div>
       <BottomNav />
     </div>
   );
 }
-

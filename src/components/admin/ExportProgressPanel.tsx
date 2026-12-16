@@ -81,14 +81,14 @@ export function ExportProgressPanel({ jobIds }: { jobIds: string[] }) {
                     {r.kind === 'session_export' ? 'Session ZIP' : r.kind}
                     {r.department ? ` · ${r.department}` : ''}
                   </span>
-                  <Badge variant="outline" className="text-[10px]">{r.phase}</Badge>
+                  <Badge variant="outline" className="text-[0.6875rem]">{r.phase}</Badge>
                 </div>
                 <span className="text-muted-foreground">
                   {r.processed}/{r.total} · {r.skipped} skipped · {r.retries} retries
                 </span>
               </div>
               <Progress value={pct} className="h-1.5" />
-              {r.message && <p className="text-[11px] text-muted-foreground truncate">{r.message}</p>}
+              {r.message && <p className="text-xs text-muted-foreground truncate">{r.message}</p>}
             </div>
           );
         })}

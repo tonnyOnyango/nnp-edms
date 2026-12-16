@@ -260,7 +260,7 @@ export default function Reports() {
             </CardContent>
           </Card>
 
-          <p className="text-[11px] text-muted-foreground mb-3">
+          <p className="text-xs text-muted-foreground mb-3">
             Coverage counts each required document type once per unit. Repeat uploads and rejected
             versions of the same type never inflate the figure.
           </p>
@@ -287,16 +287,16 @@ export default function Reports() {
                     <div className="flex justify-between items-start gap-2">
                       <div className="min-w-0">
                         <p className="text-sm font-semibold truncate">{r.name}</p>
-                        <p className="text-[11px] text-muted-foreground truncate">{r.department}</p>
+                        <p className="text-xs text-muted-foreground truncate">{r.department}</p>
                       </div>
-                      <Badge variant="secondary" className="text-[10px] shrink-0">{r.units} unit(s)</Badge>
+                      <Badge variant="secondary" className="text-[0.6875rem] shrink-0">{r.units} unit(s)</Badge>
                     </div>
                     <Progress value={r.pct} className="h-2" />
-                    <div className="flex justify-between text-[11px] text-muted-foreground">
+                    <div className="flex justify-between text-xs text-muted-foreground">
                       <span>{r.covered}/{r.expected} required documents on file</span>
                       <span>{r.pct}%</span>
                     </div>
-                    <div className="flex flex-wrap gap-1 text-[10px]">
+                    <div className="flex flex-wrap gap-1 text-[0.6875rem]">
                       <Badge variant="outline">Awaiting review {r.pending}</Badge>
                       <Badge variant="outline">Approved {r.approved}</Badge>
                       <Badge variant="outline">Needs correction {r.rejectedTypes}</Badge>
@@ -314,9 +314,9 @@ export default function Reports() {
                 <Card key={`${m.unit}-${i}`}>
                   <CardContent className="p-4">
                     <p className="text-sm font-semibold break-words">{m.unit}</p>
-                    <p className="text-[11px] text-muted-foreground mb-2">{m.trainer} • {m.department}</p>
+                    <p className="text-xs text-muted-foreground mb-2">{m.trainer} • {m.department}</p>
                     <div className="flex flex-wrap gap-1">
-                      {m.missing.map((d) => <Badge key={d} variant="destructive" className="text-[10px]">{d}</Badge>)}
+                      {m.missing.map((d) => <Badge key={d} variant="destructive" className="text-[0.6875rem]">{d}</Badge>)}
                     </div>
                   </CardContent>
                 </Card>
@@ -338,7 +338,7 @@ export default function Reports() {
                       <span className="text-xs font-medium shrink-0">{d.pct}%</span>
                     </div>
                     <Progress value={d.pct} className="h-2" />
-                    <p className="text-[11px] text-muted-foreground mt-1">
+                    <p className="text-xs text-muted-foreground mt-1">
                       {d.covered}/{d.expected} required documents • {d.trainers} trainer(s) • {d.units} unit(s)
                     </p>
                   </CardContent>
@@ -362,7 +362,7 @@ export default function Reports() {
                       <span className="text-xs font-medium shrink-0">{t.pct}%</span>
                     </div>
                     <Progress value={t.pct} className="h-2" />
-                    <p className="text-[11px] text-muted-foreground mt-1">
+                    <p className="text-xs text-muted-foreground mt-1">
                       {t.covered}/{t.expected} on file
                       {(SESSION_LEVEL_DOC_TYPES as readonly string[]).includes(t.type)
                         ? ' • once per trainer per session'
@@ -380,7 +380,7 @@ export default function Reports() {
                 {(['submitted', 'hod', 'iqa', 'dp', 'archived', 'rejected'] as const).map((k) => (
                   <div key={k}>
                     <p className="text-lg font-bold">{flow.counts[k]}</p>
-                    <p className="text-[10px] text-muted-foreground uppercase">{k}</p>
+                    <p className="text-[0.6875rem] text-muted-foreground uppercase">{k}</p>
                   </div>
                 ))}
               </CardContent></Card>
@@ -394,7 +394,7 @@ export default function Reports() {
                   </div>
                 ))}
               </CardContent></Card>
-              <p className="text-[11px] text-muted-foreground">
+              <p className="text-xs text-muted-foreground">
                 Required one-time document types: {ONE_TIME_DOC_TYPES.join(', ')}.
               </p>
             </TabsContent>
@@ -409,7 +409,7 @@ function Metric({ value, label }: { value: string; label: string }) {
   return (
     <div>
       <p className="text-xl font-bold">{value}</p>
-      <p className="text-[10px] text-muted-foreground uppercase tracking-wide">{label}</p>
+      <p className="text-[0.6875rem] text-muted-foreground uppercase tracking-wide">{label}</p>
     </div>
   );
 }

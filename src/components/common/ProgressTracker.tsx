@@ -8,11 +8,11 @@ type Doc = Tables<'documents'> & {
 };
 
 const STAGES = [
-  { key: 'SUBMITTED', label: 'Submitted' },
-  { key: 'HOD_APPROVED', label: 'HOD' },
-  { key: 'IQA_REVIEWED', label: 'IQAO review' },
-  { key: 'DP_APPROVED', label: 'DP' },
-  { key: 'ARCHIVED', label: 'Archived' },
+  { key: 'SUBMITTED', label: 'Submitted', short: 'Sent' },
+  { key: 'HOD_APPROVED', label: 'HOD', short: 'HOD' },
+  { key: 'IQA_REVIEWED', label: 'IQAO review', short: 'IQAO' },
+  { key: 'DP_APPROVED', label: 'DP', short: 'DP' },
+  { key: 'ARCHIVED', label: 'Archived', short: 'Filed' },
 ] as const;
 
 export function ProgressTracker({ doc }: { doc: Doc }) {
@@ -34,7 +34,7 @@ export function ProgressTracker({ doc }: { doc: Doc }) {
         return (
           <div key={s.key} className="flex items-center flex-1 min-w-0">
             <div className={cn(
-              'w-5 h-5 rounded-full flex items-center justify-center border text-[10px] flex-shrink-0',
+              'w-5 h-5 rounded-full flex items-center justify-center border text-[0.6875rem] flex-shrink-0',
               done ? 'bg-primary border-primary text-primary-foreground'
                 : active ? 'border-primary text-primary'
                 : rejected && i === currentIndex ? 'border-destructive text-destructive'
@@ -48,9 +48,12 @@ export function ProgressTracker({ doc }: { doc: Doc }) {
                 : i + 1}
             </div>
             <span className={cn(
-              'ml-1 text-[10px] truncate',
+              'ml-1 text-[0.6875rem] truncate',
               done || active ? 'text-foreground' : 'text-muted-foreground/60'
-            )}>{s.label}</span>
+            )}>
+              <span className="sm:hidden">{s.short}</span>
+              <span className="hidden sm:inline">{s.label}</span>
+            </span>
             {i < STAGES.length - 1 && (
               <div className={cn(
                 'flex-1 h-px mx-1',
@@ -61,7 +64,7 @@ export function ProgressTracker({ doc }: { doc: Doc }) {
         );
       })}
       {returned && doc.return_note && (
-        <div className="w-full mt-1 text-[10px] text-amber-600 dark:text-amber-400 truncate" title={doc.return_note}>
+        <div className="w-full mt-1 text-[0.6875rem] text-amber-600 dark:text-amber-400 truncate" title={doc.return_note}>
           ↩ Returned: {doc.return_note}
         </div>
       )}

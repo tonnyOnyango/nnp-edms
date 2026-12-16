@@ -99,7 +99,7 @@ export function AssignVerifiersModal({ packId, packToken, department, open, onCl
           )}
           {eligible.length > 0 && (
             <div className="space-y-1">
-              <p className="text-[10px] uppercase text-muted-foreground">Department verifiers</p>
+              <p className="text-[0.6875rem] uppercase text-muted-foreground">Department verifiers</p>
               {eligible.map((v) => {
                 const a = assignees.find((x) => x.verifier_id === v.id);
                 return (
@@ -115,12 +115,12 @@ export function AssignVerifiersModal({ packId, packToken, department, open, onCl
                         {v.email}{v.organisation ? ` · ${v.organisation}` : ''}
                       </p>
                       {a?.first_opened_at && (
-                        <p className="text-[10px] text-muted-foreground">
+                        <p className="text-[0.6875rem] text-muted-foreground">
                           Opened {new Date(a.first_opened_at).toLocaleString()}
                         </p>
                       )}
                       {a?.reminder_sent_at && (
-                        <p className="text-[10px] text-muted-foreground">
+                        <p className="text-[0.6875rem] text-muted-foreground">
                           Reminder sent {new Date(a.reminder_sent_at).toLocaleString()}
                         </p>
                       )}
@@ -137,7 +137,7 @@ export function AssignVerifiersModal({ packId, packToken, department, open, onCl
           )}
           {other.length > 0 && (
             <div className="space-y-1">
-              <p className="text-[10px] uppercase text-muted-foreground">Other verifiers</p>
+              <p className="text-[0.6875rem] uppercase text-muted-foreground">Other verifiers</p>
               {other.map((v) => (
                 <div key={v.id} className="flex items-start gap-2 border rounded p-2 opacity-70">
                   <Checkbox

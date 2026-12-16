@@ -34,11 +34,11 @@ export function TermFilter({ value, onChange, counts, className }: TermFilterPro
         <SelectContent>
           <SelectItem value="ALL">{fmt('ALL')}</SelectItem>
           <SelectGroup>
-            <SelectLabel className="text-[10px] uppercase">Cycle Terms</SelectLabel>
+            <SelectLabel className="text-[0.6875rem] uppercase">Cycle Terms</SelectLabel>
             {TERM_KEYS.map((k) => <SelectItem key={k} value={k}>{fmt(k)}</SelectItem>)}
           </SelectGroup>
           <SelectGroup>
-            <SelectLabel className="text-[10px] uppercase">Modules</SelectLabel>
+            <SelectLabel className="text-[0.6875rem] uppercase">Modules</SelectLabel>
             {MODULE_KEYS.map((k) => <SelectItem key={k} value={k}>{fmt(k)}</SelectItem>)}
           </SelectGroup>
         </SelectContent>

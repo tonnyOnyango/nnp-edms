@@ -283,7 +283,7 @@ export default function SystemSetup() {
                     </div>
                     <div className="flex flex-wrap gap-1 max-w-[50%] justify-end">
                       {u.roles.map((r: string) => (
-                        <Badge key={r} variant="secondary" className="text-[10px]">{r}</Badge>
+                        <Badge key={r} variant="secondary" className="text-[0.6875rem]">{r}</Badge>
                       ))}
                     </div>
                   </div>

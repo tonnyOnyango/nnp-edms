@@ -146,9 +146,9 @@ export function OnboardingChecklist() {
                 )}
                 <div className="min-w-0 flex-1">
                   <p className={`text-xs font-semibold ${complete ? 'line-through text-muted-foreground' : ''}`}>{s.title}</p>
-                  <p className="text-[11px] text-muted-foreground mt-0.5">{s.detail}</p>
+                  <p className="text-xs text-muted-foreground mt-0.5">{s.detail}</p>
                   {s.to && !complete && (
-                    <Link to={s.to} className="mt-1 inline-flex items-center gap-1 text-[11px] font-medium text-primary hover:underline">
+                    <Link to={s.to} className="mt-1 inline-flex items-center gap-1 text-xs font-medium text-primary hover:underline">
                       {s.cta || 'Open'} <ArrowRight className="w-3 h-3" />
                     </Link>
                   )}

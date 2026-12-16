@@ -56,7 +56,7 @@ function ApprovalThumb({ label, sig, stamp }: { label: string; sig?: string | nu
   return (
     <Popover>
       <PopoverTrigger asChild>
-        <button className="flex items-center gap-0.5 px-1.5 py-0.5 rounded bg-muted hover:bg-muted/70 transition-colors text-[10px] font-medium">
+        <button className="flex items-center gap-0.5 px-1.5 py-0.5 rounded bg-muted hover:bg-muted/70 transition-colors text-[0.6875rem] font-medium">
           {label}
           {sig && <img src={sig} alt={`${label} signature`} className="w-4 h-3 object-contain" />}
           {stamp && <img src={stamp} alt={`${label} stamp`} className="w-3 h-3 object-contain" />}
@@ -66,13 +66,13 @@ function ApprovalThumb({ label, sig, stamp }: { label: string; sig?: string | nu
         <p className="text-xs font-semibold">{label} approval</p>
         {sig && (
           <div>
-            <p className="text-[10px] text-muted-foreground mb-1">Signature</p>
+            <p className="text-[0.6875rem] text-muted-foreground mb-1">Signature</p>
             <img src={sig} alt="signature" className="w-full h-12 object-contain bg-background rounded border" />
           </div>
         )}
         {stamp && (
           <div>
-            <p className="text-[10px] text-muted-foreground mb-1">Stamp</p>
+            <p className="text-[0.6875rem] text-muted-foreground mb-1">Stamp</p>
             <img src={stamp} alt="stamp" className="w-20 h-20 object-contain bg-background rounded border" />
           </div>
         )}
@@ -127,7 +127,7 @@ export function DocumentCard({ doc, showTrainer = false, actions, selectable, se
                 <DocPreviewLink fileRef={fileRef} />
                 <Link
                   to={`/verify/${doc.id}`}
-                  className="flex items-center gap-0.5 px-1.5 py-0.5 rounded bg-muted hover:bg-muted/70 transition-colors text-[10px] font-medium"
+                  className="flex items-center gap-0.5 px-1.5 py-0.5 rounded bg-muted hover:bg-muted/70 transition-colors text-[0.6875rem] font-medium"
                 >
                   <ShieldCheck className="w-2.5 h-2.5" /> Verify
                 </Link>
@@ -136,7 +136,7 @@ export function DocumentCard({ doc, showTrainer = false, actions, selectable, se
                 <button
                   type="button"
                   onClick={() => setShowTimeline((v) => !v)}
-                  className="flex items-center gap-0.5 px-1.5 py-0.5 rounded bg-muted hover:bg-muted/70 transition-colors text-[10px] font-medium"
+                  className="flex items-center gap-0.5 px-1.5 py-0.5 rounded bg-muted hover:bg-muted/70 transition-colors text-[0.6875rem] font-medium"
                   aria-expanded={showTimeline}
                 >
                   Timeline {showTimeline ? <ChevronUp className="w-2.5 h-2.5" /> : <ChevronDown className="w-2.5 h-2.5" />}
@@ -151,14 +151,14 @@ export function DocumentCard({ doc, showTrainer = false, actions, selectable, se
                     href={(doc as { gdrive_web_view_link?: string }).gdrive_web_view_link}
                     target="_blank"
                     rel="noreferrer"
-                    className="flex items-center gap-0.5 px-1.5 py-0.5 rounded bg-muted hover:bg-muted/70 transition-colors text-[10px] font-medium text-emerald-700 dark:text-emerald-300"
+                    className="flex items-center gap-0.5 px-1.5 py-0.5 rounded bg-muted hover:bg-muted/70 transition-colors text-[0.6875rem] font-medium text-emerald-700 dark:text-emerald-300"
                   >
                     Drive
                   </a>
                 )}
               </div>
               {doc.status === 'REJECTED' && doc.rejection_reason && (
-                <p className="mt-2 text-[11px] px-2 py-1 rounded bg-destructive/10 text-destructive border border-destructive/20">
+                <p className="mt-2 text-xs px-2 py-1 rounded bg-destructive/10 text-destructive border border-destructive/20">
                   <span className="font-semibold">Rejected: </span>{doc.rejection_reason}
                 </p>
               )}

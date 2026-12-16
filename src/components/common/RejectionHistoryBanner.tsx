@@ -54,7 +54,7 @@ export function RejectionHistoryBanner({ doc }: Props) {
   const office = doc.last_rejected_stage ? (STAGE_LABEL[doc.last_rejected_stage] || doc.last_rejected_stage) : 'an approver';
 
   return (
-    <div className="mt-2 rounded-md border border-amber-500/40 bg-amber-500/10 px-2.5 py-2 text-[11px]">
+    <div className="mt-2 rounded-md border border-amber-500/40 bg-amber-500/10 px-2.5 py-2 text-xs">
       <div className="flex items-start gap-1.5">
         <AlertTriangle className="w-3.5 h-3.5 text-amber-600 shrink-0 mt-0.5" />
         <div className="min-w-0 flex-1">

@@ -190,10 +190,10 @@ export default function SystemBackups() {
                   {r.note && <div className="text-xs italic mt-1">"{r.note}"</div>}
                 </div>
                 <div className="flex flex-wrap gap-1 items-start">
-                  <Badge variant="secondary" className="text-[10px]">{r.documents_count} docs</Badge>
-                  <Badge variant="secondary" className="text-[10px]">{r.audit_logs_count} logs</Badge>
-                  <Badge variant="secondary" className="text-[10px]">{r.storage_files_count} files</Badge>
-                  <Badge variant="secondary" className="text-[10px]">{fmt(r.total_bytes)}</Badge>
+                  <Badge variant="secondary" className="text-[0.6875rem]">{r.documents_count} docs</Badge>
+                  <Badge variant="secondary" className="text-[0.6875rem]">{r.audit_logs_count} logs</Badge>
+                  <Badge variant="secondary" className="text-[0.6875rem]">{r.storage_files_count} files</Badge>
+                  <Badge variant="secondary" className="text-[0.6875rem]">{fmt(r.total_bytes)}</Badge>
                 </div>
               </div>
 
@@ -216,14 +216,14 @@ export default function SystemBackups() {
                     <AlertTriangle className="w-3.5 h-3.5 text-amber-600" />
                     Dry-run preview — nothing has been changed yet.
                   </div>
-                  <div className="flex flex-wrap gap-1 text-[10px]">
+                  <div className="flex flex-wrap gap-1 text-[0.6875rem]">
                     <Badge variant="outline">{dryRun.summary.total_will_overwrite} will be overwritten</Badge>
                     <Badge variant="outline">{dryRun.summary.total_will_insert} will be inserted</Badge>
                     <Badge variant="destructive">{dryRun.summary.total_will_delete} will be deleted</Badge>
                     <Badge variant="outline">{dryRun.storage.will_overwrite_or_create} files affected</Badge>
                   </div>
                   <div className="overflow-x-auto">
-                    <table className="text-[11px] w-full">
+                    <table className="text-xs w-full">
                       <thead className="text-muted-foreground">
                         <tr>
                           <th className="text-left py-1 pr-2">Table</th>
@@ -250,7 +250,7 @@ export default function SystemBackups() {
                       </tbody>
                     </table>
                   </div>
-                  <p className="text-[10px] text-muted-foreground">⚠ = table is fully wiped first (any current row not in the snapshot is permanently deleted). Files: {dryRun.storage.note}</p>
+                  <p className="text-[0.6875rem] text-muted-foreground">⚠ = table is fully wiped first (any current row not in the snapshot is permanently deleted). Files: {dryRun.storage.note}</p>
                 </div>
               )}
 

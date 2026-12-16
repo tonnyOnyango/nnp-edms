@@ -109,9 +109,34 @@
   * {
     @apply border-border;
   }
+  /*
+   * Fluid type: 1rem is 16px on phones and grows smoothly to 18px on wide (1920px+) screens.
+   * Every Tailwind size in rem (text-sm, p-4, gap-3...) scales with it, so large monitors
+   * get proportionally larger, more readable text and spacing instead of a tiny island.
+   */
+  html {
+    font-size: clamp(100%, 0.875rem + 0.2vw, 112.5%);
+    -webkit-text-size-adjust: 100%;
+    --topbar-h: 3.75rem;
+  }
   body {
-    @apply bg-background text-foreground;
+    @apply bg-background text-foreground antialiased;
     font-family: 'Inter', system-ui, -apple-system, sans-serif;
+  }
+  h1, h2, h3 {
+    text-wrap: balance;
+  }
+}
+
+@layer components {
+  /* Page width: full width with comfortable gutters; capped only on very wide (2K+) screens. */
+  .page-container {
+    @apply w-full mx-auto px-4 sm:px-6 lg:px-8 2xl:px-10;
+    max-width: 1800px;
+  }
+  /* Top bar row is a fixed height so the desktop sidebar can sit exactly below it. */
+  .topbar-row {
+    min-height: var(--topbar-h);
   }
 }
 

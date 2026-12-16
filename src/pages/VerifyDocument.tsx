@@ -34,7 +34,7 @@ function StageRow({ label, approvedAt, approver, signatureUrl, stampUrl }: Stage
           <>
             <p className="text-xs text-muted-foreground">{approver?.full_name || '—'}{approver?.pf_number ? ` • PF ${approver.pf_number}` : ''}</p>
             <p className="text-xs text-muted-foreground">{approver?.email}</p>
-            <p className="text-[11px] text-muted-foreground mt-0.5">{new Date(approvedAt!).toLocaleString()}</p>
+            <p className="text-xs text-muted-foreground mt-0.5">{new Date(approvedAt!).toLocaleString()}</p>
           </>
         ) : (
           <p className="text-xs text-muted-foreground">Pending</p>
@@ -194,7 +194,7 @@ export default function VerifyDocument() {
         </CardContent>
       </Card>
 
-      <p className="text-[11px] text-muted-foreground text-center">Document ID: {doc.id}</p>
+      <p className="text-xs text-muted-foreground text-center">Document ID: {doc.id}</p>
     </div>
   );
 }

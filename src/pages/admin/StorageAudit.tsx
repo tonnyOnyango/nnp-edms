@@ -145,7 +145,7 @@ export default function StorageAudit() {
               Purge superseded files
             </Button>
           </div>
-          {!preview && <p className="text-[11px] text-muted-foreground">Run the dry-run report first to see exactly what would be deleted.</p>}
+          {!preview && <p className="text-xs text-muted-foreground">Run the dry-run report first to see exactly what would be deleted.</p>}
           {preview && (
             <div className="rounded-md border p-3 text-xs space-y-1">
               <p className="font-medium">

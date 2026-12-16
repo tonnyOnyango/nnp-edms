@@ -165,7 +165,7 @@ export default function MyTeaching() {
         {adminSession ? (
           <div className="flex-1 rounded-md border bg-muted/40 px-3 py-2">
             <p className="text-sm font-semibold">{sessionLabel(year, term)}</p>
-            <p className="text-[11px] text-muted-foreground">Open training session set by the administrator.</p>
+            <p className="text-xs text-muted-foreground">Open training session set by the administrator.</p>
           </div>
         ) : (
           <Select
@@ -218,7 +218,7 @@ export default function MyTeaching() {
                   </SelectContent>
                 </Select>
                 {department && courses.length === 0 && (
-                  <p className="text-[11px] text-amber-700 dark:text-amber-300 mt-1">
+                  <p className="text-xs text-amber-700 dark:text-amber-300 mt-1">
                     No courses set up for this department yet — ask the administrator to add them.
                   </p>
                 )}
@@ -304,7 +304,7 @@ export default function MyTeaching() {
                       </div>
                       <div className="min-w-0 flex-1">
                         <p className="text-sm font-medium">{type}</p>
-                        <p className="text-[11px] text-muted-foreground">{done ? (doc?.status === 'SUBMITTED' ? 'Awaiting approval' : 'On file') : rejected ? 'Returned for correction' : 'Not submitted yet'}</p>
+                        <p className="text-xs text-muted-foreground">{done ? (doc?.status === 'SUBMITTED' ? 'Awaiting approval' : 'On file') : rejected ? 'Returned for correction' : 'Not submitted yet'}</p>
                       </div>
                       {done ? <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0" /> : (
                         <Button asChild size="sm" variant="outline" className="h-8 text-xs">
@@ -378,13 +378,13 @@ export default function MyTeaching() {
                     {cov.missing.map((t) =>
                       cov.rejected.includes(t) ? (
                         <Link key={t} to="/submissions">
-                          <Badge variant="outline" className="text-[10px] border-amber-500/60 text-amber-700 dark:text-amber-300">
+                          <Badge variant="outline" className="text-[0.6875rem] border-amber-500/60 text-amber-700 dark:text-amber-300">
                             <AlertTriangle className="w-3 h-3 mr-1" /> {t} — needs correction
                           </Badge>
                         </Link>
                       ) : (
                         <Link key={t} to={`/upload?unit=${encodeURIComponent(u.unit_code)}&type=${encodeURIComponent(t)}`}>
-                          <Badge variant="secondary" className="text-[10px]">Pending: {t}</Badge>
+                          <Badge variant="secondary" className="text-[0.6875rem]">Pending: {t}</Badge>
                         </Link>
                       ),
                     )}

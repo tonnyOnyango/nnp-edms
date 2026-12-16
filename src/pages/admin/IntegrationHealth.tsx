@@ -170,7 +170,7 @@ export default function IntegrationHealth() {
                   key={d}
                   type="button"
                   onClick={() => setSelectedDepts((s) => (on ? s.filter((x) => x !== d) : [...s, d]))}
-                  className={`text-[11px] px-2 py-1 rounded border transition-colors ${on ? 'bg-primary text-primary-foreground border-primary' : 'bg-muted/40 hover:bg-muted'}`}
+                  className={`text-xs px-2 py-1 rounded border transition-colors ${on ? 'bg-primary text-primary-foreground border-primary' : 'bg-muted/40 hover:bg-muted'}`}
                 >
                   {d}{isMapped ? '' : ' *'}
                 </button>
@@ -184,7 +184,7 @@ export default function IntegrationHealth() {
             </Button>
             <Button size="sm" variant="outline" onClick={() => setSelectedDepts(mappedDepartments)}>Select mapped</Button>
             <Button size="sm" variant="ghost" onClick={() => setSelectedDepts([])}>Clear</Button>
-            <span className="text-[11px] text-muted-foreground">* folder will be created on first run</span>
+            <span className="text-xs text-muted-foreground">* folder will be created on first run</span>
           </div>
 
           {deptResults.length > 0 && (

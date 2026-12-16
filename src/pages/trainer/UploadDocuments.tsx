@@ -614,7 +614,7 @@ export default function UploadDocuments() {
               {sessionLockedByAdmin ? (
                 <div className="mt-1.5 rounded-md border bg-muted/40 px-3 py-2">
                   <p className="text-sm font-semibold">{sessionLabel(sessionYear, sessionTerm)}</p>
-                  <p className="text-[11px] text-muted-foreground mt-0.5">
+                  <p className="text-xs text-muted-foreground mt-0.5">
                     Set by the administrator as the open training session. Past sessions stay available
                     read-only under My Submissions.
                   </p>
@@ -676,7 +676,7 @@ export default function UploadDocuments() {
                 <p><span className="text-muted-foreground">Department:</span> <strong>{department || '—'}</strong></p>
                 <p><span className="text-muted-foreground">Course:</span> <strong>{courseName || '—'}</strong></p>
                 <p><span className="text-muted-foreground">Class:</span> <strong>{classCode || '—'}</strong></p>
-                <p className="text-[11px] text-muted-foreground">Derived from the unit you selected. Edit it under My Units.</p>
+                <p className="text-xs text-muted-foreground">Derived from the unit you selected. Edit it under My Units.</p>
               </div>
             </div>
 
@@ -739,10 +739,10 @@ export default function UploadDocuments() {
             <Label className="text-sm font-medium">Files (PDF only)</Label>
             <ApprovalSheetPreview
               docLabel={unitCode ? `${unitCode}${unitName ? ' — ' + unitName : ''}` : undefined}
-              className="h-7 text-[11px]"
+              className="h-7 text-xs"
             />
           </div>
-          <div className="rounded-md border border-amber-500/40 bg-amber-500/10 p-2.5 text-[11px] text-amber-900 dark:text-amber-200 flex items-start gap-2">
+          <div className="rounded-md border border-amber-500/40 bg-amber-500/10 p-2.5 text-xs text-amber-900 dark:text-amber-200 flex items-start gap-2">
             <AlertCircle className="w-3.5 h-3.5 mt-0.5 shrink-0" />
             <div>
               <strong>Word files (.doc / .docx) are rejected.</strong> Only PDFs can carry the HOD, IQAO and
@@ -753,7 +753,7 @@ export default function UploadDocuments() {
           {rejectedFiles.length > 0 && (
             <div className="space-y-2">
               {rejectedFiles.map((r) => (
-                <div key={r.id} className="rounded-md border border-destructive/40 bg-destructive/10 p-2.5 text-[11px] flex items-start gap-2">
+                <div key={r.id} className="rounded-md border border-destructive/40 bg-destructive/10 p-2.5 text-xs flex items-start gap-2">
                   <AlertCircle className="w-3.5 h-3.5 mt-0.5 shrink-0 text-destructive" />
                   <div className="min-w-0 flex-1">
                     <p className="font-medium break-all text-destructive">{r.name} was not added</p>
@@ -796,7 +796,7 @@ export default function UploadDocuments() {
                     <FileText className="w-4 h-4 text-primary flex-shrink-0" />
                     <span className="text-sm font-medium truncate">{entry.fileName}</span>
                     {entry.needsReattach && (
-                      <span className="text-[10px] px-1.5 py-0.5 rounded bg-amber-500/15 text-amber-700 dark:text-amber-200 flex items-center gap-1">
+                      <span className="text-[0.6875rem] px-1.5 py-0.5 rounded bg-amber-500/15 text-amber-700 dark:text-amber-200 flex items-center gap-1">
                         <History className="w-3 h-3" /> Attach corrected PDF
                       </span>
                     )}
@@ -820,7 +820,7 @@ export default function UploadDocuments() {
                 )}
 
                 {/* Eligibility & compression preview */}
-                <div className="flex flex-wrap items-center gap-2 text-[11px]">
+                <div className="flex flex-wrap items-center gap-2 text-xs">
                   <span className="text-muted-foreground">Original: {formatBytes(entry.originalSize)}</span>
                   {entry.eligibility === 'CHECKING' && <span className="text-muted-foreground italic">Checking compression…</span>}
                   {entry.estimatedSize !== undefined && entry.compressed && (
@@ -856,11 +856,11 @@ export default function UploadDocuments() {
                   >
                     <SelectTrigger className="text-xs"><SelectValue placeholder="Document type" /></SelectTrigger>
                     <SelectContent>
-                      <div className="px-2 py-1 text-[10px] font-semibold text-muted-foreground">One-Time</div>
+                      <div className="px-2 py-1 text-[0.6875rem] font-semibold text-muted-foreground">One-Time</div>
                       {ONE_TIME_DOC_TYPES.map((dt) => <SelectItem key={dt} value={dt}>{dt}</SelectItem>)}
-                      <div className="px-2 py-1 text-[10px] font-semibold text-muted-foreground mt-1">Weekly teaching records</div>
+                      <div className="px-2 py-1 text-[0.6875rem] font-semibold text-muted-foreground mt-1">Weekly teaching records</div>
                       {WEEKLY_DOC_TYPES.map((dt) => <SelectItem key={dt} value={dt}>{dt}</SelectItem>)}
-                      <div className="px-2 py-1 text-[10px] font-semibold text-muted-foreground mt-1">Session milestone</div>
+                      <div className="px-2 py-1 text-[0.6875rem] font-semibold text-muted-foreground mt-1">Session milestone</div>
                       {SESSION_RECORD_DOC_TYPES.map((dt) => <SelectItem key={dt} value={dt}>{dt}</SelectItem>)}
                     </SelectContent>
                   </Select>
@@ -893,7 +893,7 @@ export default function UploadDocuments() {
                 {/* Google Drive primary-storage status — visible per file so the trainer
                     can confirm where the PDF was stored. */}
                 {entry.stage !== 'idle' && (
-                  <div className="flex flex-wrap items-center gap-2 text-[11px] border-t pt-2">
+                  <div className="flex flex-wrap items-center gap-2 text-xs border-t pt-2">
                     {entry.stage === 'compressing' && <span className="flex items-center gap-1 text-muted-foreground"><Loader2 className="w-3 h-3 animate-spin" />Compressing…</span>}
                     {entry.stage === 'uploading_storage' && <span className="flex items-center gap-1 text-muted-foreground"><Loader2 className="w-3 h-3 animate-spin" />Uploading directly to Google Drive…</span>}
                     {entry.stage === 'storage_ok' && <span className="flex items-center gap-1 text-emerald-700 dark:text-emerald-300"><CheckCircle2 className="w-3 h-3" />Metadata saved</span>}
@@ -991,7 +991,7 @@ function UploadCategory({ title, description, defaultOpen = false, children }: {
       <CollapsibleTrigger className="w-full px-4 py-3 flex items-center justify-between gap-3 text-left hover:bg-muted/40">
         <div className="min-w-0">
           <p className="text-sm font-semibold">{title}</p>
-          <p className="text-[11px] text-muted-foreground mt-0.5">{description}</p>
+          <p className="text-xs text-muted-foreground mt-0.5">{description}</p>
         </div>
         <ChevronDown className="w-4 h-4 shrink-0 text-muted-foreground" />
       </CollapsibleTrigger>
@@ -1008,7 +1008,7 @@ function UploadChoice({ to, icon, title, description }: { to: string; icon: Reac
       <div className="w-9 h-9 rounded-lg bg-primary/10 text-primary flex items-center justify-center shrink-0">{icon}</div>
       <div className="min-w-0 flex-1">
         <p className="text-sm font-medium">{title}</p>
-        <p className="text-[11px] text-muted-foreground mt-0.5">{description}</p>
+        <p className="text-xs text-muted-foreground mt-0.5">{description}</p>
       </div>
       <ChevronRight className="w-4 h-4 text-muted-foreground group-hover:text-primary shrink-0" />
     </Link>

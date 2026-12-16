@@ -154,7 +154,7 @@ export function CourseBulkImport({ existing, lockedDepartment, onImported }: Pro
             }}
           />
         </div>
-        <p className="text-[11px] text-muted-foreground">
+        <p className="text-xs text-muted-foreground">
           Columns: <code>department</code>, <code>code</code>, <code>name</code>. Existing courses with the same
           department and code are updated instead of duplicated.
         </p>
@@ -163,16 +163,16 @@ export function CourseBulkImport({ existing, lockedDepartment, onImported }: Pro
           <div className="border rounded">
             <div className="flex flex-wrap items-center gap-2 p-2 border-b bg-muted/40">
               <span className="text-xs font-semibold truncate flex-1">{fileName}</span>
-              <Badge variant="secondary" className="text-[10px]">{creates} new</Badge>
-              <Badge variant="secondary" className="text-[10px]">{updates} update</Badge>
-              {errors.length > 0 && <Badge variant="destructive" className="text-[10px]">{errors.length} error</Badge>}
+              <Badge variant="secondary" className="text-[0.6875rem]">{creates} new</Badge>
+              <Badge variant="secondary" className="text-[0.6875rem]">{updates} update</Badge>
+              {errors.length > 0 && <Badge variant="destructive" className="text-[0.6875rem]">{errors.length} error</Badge>}
               <Button size="icon" variant="ghost" className="h-7 w-7" onClick={() => setRows(null)} aria-label="Cancel import">
                 <X className="w-3.5 h-3.5" />
               </Button>
             </div>
             <div className="max-h-72 overflow-y-auto divide-y">
               {rows.map((r) => (
-                <div key={r.line} className="flex items-start gap-2 p-2 text-[11px]">
+                <div key={r.line} className="flex items-start gap-2 p-2 text-xs">
                   <span className="text-muted-foreground w-10 shrink-0">#{r.line}</span>
                   <div className="min-w-0 flex-1">
                     <p className="truncate font-medium">{r.code || '(no code)'} — {r.name || '(no name)'}</p>
@@ -181,7 +181,7 @@ export function CourseBulkImport({ existing, lockedDepartment, onImported }: Pro
                   </div>
                   <Badge
                     variant={r.status === 'ERROR' ? 'destructive' : 'secondary'}
-                    className="text-[10px] shrink-0"
+                    className="text-[0.6875rem] shrink-0"
                   >
                     {r.status === 'ERROR' ? 'Error' : r.status === 'UPDATE' ? 'Update' : 'New'}
                   </Badge>
@@ -194,7 +194,7 @@ export function CourseBulkImport({ existing, lockedDepartment, onImported }: Pro
                 {importing ? `Importing ${progress}/${valid.length}…` : `Import ${valid.length} course(s)`}
               </Button>
               {errors.length > 0 && (
-                <span className="text-[11px] text-muted-foreground">
+                <span className="text-xs text-muted-foreground">
                   {errors.length} row(s) with errors will be skipped.
                 </span>
               )}

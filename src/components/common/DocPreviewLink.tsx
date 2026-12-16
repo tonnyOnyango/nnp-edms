@@ -20,7 +20,7 @@ export function DocPreviewLink({ fileRef, variant = 'pill', label = 'View PDF' }
 
   const baseClass =
     variant === 'pill'
-      ? 'flex items-center gap-0.5 px-1.5 py-0.5 rounded bg-muted hover:bg-muted/70 transition-colors text-[10px] font-medium'
+      ? 'flex items-center gap-0.5 px-1.5 py-0.5 rounded bg-muted hover:bg-muted/70 transition-colors text-[0.6875rem] font-medium'
       : 'inline-flex items-center gap-1 px-3 py-1.5 rounded-md border border-border bg-background hover:bg-muted text-xs font-medium';
 
   if (loading) {

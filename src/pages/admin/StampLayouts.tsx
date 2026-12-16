@@ -160,12 +160,12 @@ export default function StampLayouts() {
                 >
                   <button type="button" className="min-w-0 flex-1 text-left" onClick={() => setSelectedId(l.id)}>
                     <p className="text-xs font-semibold truncate">{l.name} v{l.version}</p>
-                    <p className="text-[10px] text-muted-foreground truncate">{l.header_title}</p>
+                    <p className="text-[0.6875rem] text-muted-foreground truncate">{l.header_title}</p>
                   </button>
                   {isActive(l) ? (
-                    <Badge className="text-[10px]">Active</Badge>
+                    <Badge className="text-[0.6875rem]">Active</Badge>
                   ) : (
-                    <Button size="sm" variant="outline" className="h-7 text-[11px]" onClick={() => doActivate(l.id)} disabled={activate.isPending}>
+                    <Button size="sm" variant="outline" className="h-7 text-xs" onClick={() => doActivate(l.id)} disabled={activate.isPending}>
                       <CheckCircle2 className="w-3.5 h-3.5 mr-1" /> Activate
                     </Button>
                   )}
@@ -204,13 +204,13 @@ export default function StampLayouts() {
                   <div className="flex items-center justify-between">
                     <p className="text-xs font-semibold">{STAGE_HINT[s.stage] || s.stage}</p>
                     <div className="flex items-center gap-1">
-                      <Label className="text-[10px] text-muted-foreground">Order</Label>
+                      <Label className="text-[0.6875rem] text-muted-foreground">Order</Label>
                       <Input className="h-7 w-14 text-xs" type="number" min={1} max={3} value={s.order}
                         onChange={(e) => setStage(s.stage, { order: Math.max(1, Number(e.target.value) || 1) })} />
                     </div>
                   </div>
                   <div>
-                    <Label className="text-[11px]">Slot title</Label>
+                    <Label className="text-xs">Slot title</Label>
                     <Input className="mt-1 h-8 text-xs" value={s.title} onChange={(e) => setStage(s.stage, { title: e.target.value })} />
                   </div>
                   <div className="grid grid-cols-2 sm:grid-cols-5 gap-2">
@@ -222,7 +222,7 @@ export default function StampLayouts() {
                       ['title_size', 'Title font'],
                     ] as const).map(([key, label]) => (
                       <div key={key}>
-                        <Label className="text-[10px] text-muted-foreground">{label}</Label>
+                        <Label className="text-[0.6875rem] text-muted-foreground">{label}</Label>
                         <Input className="mt-1 h-8 text-xs" type="number" min={1} value={s[key]}
                           onChange={(e) => setStage(s.stage, { [key]: Math.max(1, Number(e.target.value) || 1) } as Partial<StampStageLayout>)} />
                       </div>
@@ -241,7 +241,7 @@ export default function StampLayouts() {
                 <Copy className="w-4 h-4 mr-1" /> Duplicate as new
               </Button>
             </div>
-            <p className="text-[11px] text-muted-foreground">
+            <p className="text-xs text-muted-foreground">
               Sizes are in PDF points. Saving does not change live approvals until you activate the version.
             </p>
           </CardContent>
@@ -251,7 +251,7 @@ export default function StampLayouts() {
           <CardContent className="p-4">
             <p className="text-xs font-semibold mb-2">Live preview (active layout)</p>
             <ApprovalSheetBody docLabel="Sample document" trainerName="Sample Trainer" />
-            <p className="text-[11px] text-muted-foreground mt-2">
+            <p className="text-xs text-muted-foreground mt-2">
               The preview reflects the currently <strong>active</strong> layout. Activate a version to see your edits here.
             </p>
           </CardContent>

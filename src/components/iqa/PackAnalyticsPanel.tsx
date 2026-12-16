@@ -76,17 +76,17 @@ export function PackAnalyticsPanel() {
                   <div key={r.department} className="border rounded p-2 space-y-1">
                     <div className="flex items-center gap-2 flex-wrap text-xs">
                       <span className="font-medium">{r.department}</span>
-                      <Badge variant="secondary" className="text-[10px]">{active} active</Badge>
-                      <Badge variant="outline" className="text-[10px]">{r.total_downloads} DL</Badge>
-                      {Number(r.expired) > 0 && <Badge variant="outline" className="text-[10px]">{r.expired} expired</Badge>}
-                      {Number(r.revoked) > 0 && <Badge variant="destructive" className="text-[10px]">{r.revoked} revoked</Badge>}
+                      <Badge variant="secondary" className="text-[0.6875rem]">{active} active</Badge>
+                      <Badge variant="outline" className="text-[0.6875rem]">{r.total_downloads} DL</Badge>
+                      {Number(r.expired) > 0 && <Badge variant="outline" className="text-[0.6875rem]">{r.expired} expired</Badge>}
+                      {Number(r.revoked) > 0 && <Badge variant="destructive" className="text-[0.6875rem]">{r.revoked} revoked</Badge>}
                       <span className="ml-auto text-muted-foreground">
                         {r.remaining_capacity} / {cap} remaining
                       </span>
                     </div>
                     <Progress value={pct} className="h-1.5" />
                     {r.next_expiry && (
-                      <p className="text-[10px] text-muted-foreground">
+                      <p className="text-[0.6875rem] text-muted-foreground">
                         Next expiry: {new Date(r.next_expiry).toLocaleDateString()}
                       </p>
                     )}

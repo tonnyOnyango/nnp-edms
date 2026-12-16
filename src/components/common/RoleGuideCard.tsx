@@ -97,11 +97,11 @@ export function RoleGuideCard() {
           {guide.steps.map((s) => (
             <li key={s.title} className="rounded-md border bg-card p-2.5">
               <p className="text-xs font-semibold">{s.title}</p>
-              <p className="text-[11px] text-muted-foreground mt-0.5">{s.detail}</p>
+              <p className="text-xs text-muted-foreground mt-0.5">{s.detail}</p>
               {s.to && (
                 <Link
                   to={s.to}
-                  className="mt-1 inline-flex items-center gap-1 text-[11px] font-medium text-primary hover:underline"
+                  className="mt-1 inline-flex items-center gap-1 text-xs font-medium text-primary hover:underline"
                 >
                   {s.cta || 'Open'} <ArrowRight className="w-3 h-3" />
                 </Link>

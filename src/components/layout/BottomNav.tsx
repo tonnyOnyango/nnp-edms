@@ -1,90 +1,101 @@
-import { useAuth, UserRole } from '@/contexts/AuthContext';
+import { useEffect, useState } from 'react';
+import { useAuth } from '@/contexts/AuthContext';
 import { useLocation, Link } from 'react-router-dom';
-import { Home, BookOpen, FileText, Users, Shield, ClipboardList, BarChart3, Settings, FileArchive, Upload, LayoutDashboard, ScrollText, ShieldCheck, UserCheck, ListChecks, Activity, CalendarDays, FileStack } from 'lucide-react';
+import { MoreHorizontal } from 'lucide-react';
+import { Sheet, SheetContent, SheetHeader, SheetTitle } from '@/components/ui/sheet';
 import { cn } from '@/lib/utils';
+import { navMap, moreNavMap, isNavActive, type NavItem } from './navItems';
 
-const trainerItems = [
-  { to: '/', icon: Home, label: 'Home' },
-  { to: '/teaching', icon: BookOpen, label: 'My Teaching' },
-  { to: '/upload', icon: Upload, label: 'Upload' },
-  { to: '/submissions', icon: FileText, label: 'Submissions' },
-  { to: '/approved', icon: FileArchive, label: 'Approved' },
+const MAX_TABS = 5;
+const tabClass =
+  'relative flex flex-col items-center justify-center flex-1 min-w-0 px-0.5 text-[0.6875rem] leading-tight gap-1 transition-colors active:bg-muted/60';
 
-];
-
-const hodItems = [
-  { to: '/', icon: Home, label: 'Home' },
-  { to: '/hod/dashboard', icon: LayoutDashboard, label: 'Trainers' },
-  { to: '/hod/queue', icon: Users, label: 'Queue' },
-  { to: '/upload', icon: Upload, label: 'Upload' },
-  { to: '/reports', icon: BarChart3, label: 'Reports' },
-];
-
-const dpItems = [
-  { to: '/', icon: Home, label: 'Home' },
-  { to: '/dp/queue', icon: Shield, label: 'Approvals' },
-  { to: '/reports', icon: BarChart3, label: 'Reports' },
-];
-
-const iqaItems = [
-  { to: '/', icon: Home, label: 'Home' },
-  { to: '/iqa/review', icon: ShieldCheck, label: 'Review' },
-  { to: '/iqa/archive', icon: ClipboardList, label: 'Archive' },
-  { to: '/iqa/verifier-packs', icon: FileArchive, label: 'Packs' },
-  { to: '/iqa/verifiers', icon: UserCheck, label: 'Verifiers' },
-];
-
-const superAdminItems = [
-  { to: '/admin/setup', icon: Settings, label: 'Setup' },
-  { to: '/admin/session-config', icon: CalendarDays, label: 'Sessions' },
-  { to: '/admin/templates', icon: FileStack, label: 'Templates' },
-  { to: '/admin/courses', icon: BookOpen, label: 'Courses' },
-  { to: '/admin/documents', icon: FileText, label: 'Docs' },
-  { to: '/admin/efficiency', icon: Activity, label: 'Efficiency' },
-  { to: '/admin/users', icon: Users, label: 'Users' },
-  { to: '/admin/exports', icon: FileArchive, label: 'Exports' },
-  { to: '/admin/audit', icon: ScrollText, label: 'Audit' },
-];
-
-
-
-const navMap: Record<UserRole, typeof trainerItems> = {
-  TRAINER: trainerItems,
-  HOD: hodItems,
-  DP_ACADEMICS: dpItems,
-  IQA: iqaItems,
-  SUPER_ADMIN: superAdminItems,
-};
-
+/**
+ * Phone and tablet navigation. Desktops (lg and up) use the SideNav instead.
+ * Roles with more than five destinations get four tabs plus a "More" sheet, so nothing
+ * is hidden off-screen in a sideways-scrolling bar.
+ */
 export function BottomNav() {
   const { pathname } = useLocation();
   const { activeRole, currentUser } = useAuth();
+  const [moreOpen, setMoreOpen] = useState(false);
+
+  useEffect(() => setMoreOpen(false), [pathname]);
 
   if (!currentUser) return null;
 
-  const items = navMap[activeRole] || trainerItems;
+  const all = navMap[activeRole] || navMap.TRAINER;
+  const extra = moreNavMap[activeRole] || [];
+  const needsMore = all.length > MAX_TABS || extra.length > 0;
+  const tabs = needsMore ? all.slice(0, MAX_TABS - 1) : all;
+  const overflow: NavItem[] = needsMore ? [...all.slice(MAX_TABS - 1), ...extra] : [];
+  const moreActive = overflow.some(i => isNavActive(pathname, i.to));
 
   return (
-    <nav className="fixed bottom-0 left-0 right-0 z-50 bg-card border-t border-border safe-area-bottom">
-      <div className="flex items-center h-16 overflow-x-auto no-scrollbar">
-        {items.map(item => {
-          const active = pathname === item.to;
+    <nav
+      aria-label="Main"
+      className="lg:hidden fixed bottom-0 inset-x-0 z-50 bg-card/95 backdrop-blur supports-[backdrop-filter]:bg-card/80 border-t border-border pb-[env(safe-area-inset-bottom)]"
+    >
+      <div className="flex items-stretch h-16">
+        {tabs.map(item => {
+          const active = isNavActive(pathname, item.to);
           const Icon = item.icon;
           return (
             <Link
               key={item.to}
               to={item.to}
-              className={cn(
-                'flex flex-col items-center justify-center flex-1 min-w-[68px] h-full text-[11px] gap-0.5 transition-colors active:bg-muted/60',
-                active ? 'text-primary' : 'text-muted-foreground'
-              )}
+              aria-current={active ? 'page' : undefined}
+              className={cn(tabClass, active ? 'text-primary font-semibold' : 'text-muted-foreground')}
             >
+              {active && <span className="absolute top-0 inset-x-4 h-0.5 rounded-full bg-primary" />}
               <Icon className="w-5 h-5" />
-              <span>{item.label}</span>
+              <span className="truncate max-w-full">{item.label}</span>
             </Link>
           );
         })}
+
+        {needsMore && (
+          <button
+            type="button"
+            onClick={() => setMoreOpen(true)}
+            aria-haspopup="dialog"
+            className={cn(tabClass, moreActive ? 'text-primary font-semibold' : 'text-muted-foreground')}
+          >
+            {moreActive && <span className="absolute top-0 inset-x-4 h-0.5 rounded-full bg-primary" />}
+            <MoreHorizontal className="w-5 h-5" />
+            <span>More</span>
+          </button>
+        )}
       </div>
+
+      {needsMore && (
+        <Sheet open={moreOpen} onOpenChange={setMoreOpen}>
+          <SheetContent side="bottom" className="rounded-t-2xl pb-[calc(1.5rem+env(safe-area-inset-bottom))]">
+            <SheetHeader className="text-left">
+              <SheetTitle>More</SheetTitle>
+            </SheetHeader>
+            <div className="mt-4 grid grid-cols-3 sm:grid-cols-4 gap-2">
+              {overflow.map(item => {
+                const active = isNavActive(pathname, item.to);
+                const Icon = item.icon;
+                return (
+                  <Link
+                    key={item.to}
+                    to={item.to}
+                    className={cn(
+                      'flex flex-col items-center justify-center gap-1.5 rounded-xl border p-3 text-xs text-center min-h-[5rem] transition-colors',
+                      active ? 'border-primary bg-primary/10 text-primary font-semibold' : 'hover:bg-muted'
+                    )}
+                  >
+                    <Icon className="w-5 h-5" />
+                    <span className="leading-tight">{item.label}</span>
+                  </Link>
+                );
+              })}
+            </div>
+          </SheetContent>
+        </Sheet>
+      )}
     </nav>
   );
 }

@@ -70,9 +70,9 @@ export default function HodDashboard() {
             <div className="flex items-start justify-between gap-2">
               <div>
                 <p className="text-sm font-semibold">{r.full_name}</p>
-                <p className="text-[11px] text-muted-foreground">{r.email}{r.pf_number ? ` • ${r.pf_number}` : ''}</p>
+                <p className="text-xs text-muted-foreground">{r.email}{r.pf_number ? ` • ${r.pf_number}` : ''}</p>
               </div>
-              <Badge variant="secondary" className="text-[10px]">{r.unitCount} unit(s)</Badge>
+              <Badge variant="secondary" className="text-[0.6875rem]">{r.unitCount} unit(s)</Badge>
             </div>
             <div className="grid grid-cols-4 gap-2 text-center text-xs">
               <Stat label="Pending" value={r.submitted} tone="muted" />
@@ -81,7 +81,7 @@ export default function HodDashboard() {
               <Stat label="Missing one-time" value={`${r.missingOneTime}/${r.expectedOneTime}`} tone={r.missingOneTime > 0 ? 'warning' : 'primary'} />
             </div>
             {r.missingOneTime > 0 && (
-              <div className="flex items-center gap-1.5 text-[11px] text-amber-700 dark:text-amber-400">
+              <div className="flex items-center gap-1.5 text-xs text-amber-700 dark:text-amber-400">
                 <AlertTriangle className="w-3 h-3" /> {r.missingOneTime} one-time document(s) outstanding
               </div>
             )}
@@ -100,7 +100,7 @@ function Stat({ label, value, tone }: { label: string; value: number | string; t
   return (
     <div className="rounded border p-2">
       <p className={`text-base font-bold ${cls}`}>{value}</p>
-      <p className="text-[10px] text-muted-foreground">{label}</p>
+      <p className="text-[0.6875rem] text-muted-foreground">{label}</p>
     </div>
   );
 }

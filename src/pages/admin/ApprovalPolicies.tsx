@@ -108,10 +108,10 @@ export default function ApprovalPolicies() {
                   <div className="font-medium text-sm">{t}</div>
                   {saving && <Loader2 className="w-4 h-4 animate-spin text-muted-foreground" />}
                   {!row.signature_only_allowed && row.stamp_required && (
-                    <Badge variant="secondary" className="text-[10px]">Stamp required</Badge>
+                    <Badge variant="secondary" className="text-[0.6875rem]">Stamp required</Badge>
                   )}
                   {row.signature_only_allowed && (
-                    <Badge variant="outline" className="text-[10px]">Signature-only allowed</Badge>
+                    <Badge variant="outline" className="text-[0.6875rem]">Signature-only allowed</Badge>
                   )}
                 </div>
                 <div className="grid sm:grid-cols-2 gap-2">

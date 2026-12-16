@@ -1,0 +1,86 @@
+import type { UserRole } from '@/contexts/AuthContext';
+import {
+  Home, BookOpen, FileText, Users, Shield, ClipboardList, BarChart3, Settings, FileArchive, Upload,
+  LayoutDashboard, ScrollText, ShieldCheck, UserCheck, Activity, CalendarDays, FileStack,
+  DatabaseBackup, ListChecks, HeartPulse, CloudUpload, HardDrive, Stamp, Gauge, UsersRound,
+  type LucideIcon,
+} from 'lucide-react';
+
+export type NavItem = { to: string; icon: LucideIcon; label: string };
+
+const trainerItems: NavItem[] = [
+  { to: '/', icon: Home, label: 'Home' },
+  { to: '/teaching', icon: BookOpen, label: 'My Teaching' },
+  { to: '/upload', icon: Upload, label: 'Upload' },
+  { to: '/submissions', icon: FileText, label: 'Submissions' },
+  { to: '/approved', icon: FileArchive, label: 'Approved' },
+];
+
+const hodItems: NavItem[] = [
+  { to: '/', icon: Home, label: 'Home' },
+  { to: '/hod/dashboard', icon: LayoutDashboard, label: 'Trainers' },
+  { to: '/hod/queue', icon: Users, label: 'Queue' },
+  { to: '/upload', icon: Upload, label: 'Upload' },
+  { to: '/reports', icon: BarChart3, label: 'Reports' },
+];
+
+const dpItems: NavItem[] = [
+  { to: '/', icon: Home, label: 'Home' },
+  { to: '/dp/queue', icon: Shield, label: 'Approvals' },
+  { to: '/reports', icon: BarChart3, label: 'Reports' },
+];
+
+const iqaItems: NavItem[] = [
+  { to: '/', icon: Home, label: 'Home' },
+  { to: '/iqa/review', icon: ShieldCheck, label: 'Review' },
+  { to: '/iqa/archive', icon: ClipboardList, label: 'Archive' },
+  { to: '/iqa/verifier-packs', icon: FileArchive, label: 'Packs' },
+  { to: '/iqa/verifiers', icon: UserCheck, label: 'Verifiers' },
+];
+
+const superAdminItems: NavItem[] = [
+  { to: '/admin/setup', icon: Settings, label: 'Setup' },
+  { to: '/admin/session-config', icon: CalendarDays, label: 'Sessions' },
+  { to: '/admin/templates', icon: FileStack, label: 'Templates' },
+  { to: '/admin/courses', icon: BookOpen, label: 'Courses' },
+  { to: '/admin/documents', icon: FileText, label: 'Docs' },
+  { to: '/admin/efficiency', icon: Activity, label: 'Efficiency' },
+  { to: '/admin/users', icon: Users, label: 'Users' },
+  { to: '/admin/exports', icon: FileArchive, label: 'Exports' },
+  { to: '/admin/audit', icon: ScrollText, label: 'Audit' },
+];
+
+/** Primary destinations per role: bottom bar on phones/tablets, sidebar on desktops. */
+export const navMap: Record<UserRole, NavItem[]> = {
+  TRAINER: trainerItems,
+  HOD: hodItems,
+  DP_ACADEMICS: dpItems,
+  IQA: iqaItems,
+  SUPER_ADMIN: superAdminItems,
+};
+
+/**
+ * Pages that exist but have no slot in the 5-icon bottom bar. The desktop sidebar has the
+ * room to list them, so they no longer need to be found through other pages.
+ */
+export const moreNavMap: Partial<Record<UserRole, NavItem[]>> = {
+  IQA: [
+    { to: '/iqa/pack-capacity', icon: Gauge, label: 'Pack capacity' },
+    { to: '/iqa/bulk-assign', icon: UsersRound, label: 'Bulk assign' },
+  ],
+  SUPER_ADMIN: [
+    { to: '/admin/assignments', icon: ListChecks, label: 'Assignments' },
+    { to: '/admin/policies', icon: Shield, label: 'Approval policies' },
+    { to: '/admin/stamp-layouts', icon: Stamp, label: 'Stamp layouts' },
+    { to: '/admin/backups', icon: DatabaseBackup, label: 'Backups' },
+    { to: '/admin/offload-schedules', icon: CloudUpload, label: 'Offload schedules' },
+    { to: '/admin/storage-audit', icon: HardDrive, label: 'Storage audit' },
+    { to: '/admin/integration-health', icon: HeartPulse, label: 'Integration health' },
+  ],
+};
+
+/** Active for the exact path, or for child routes (e.g. /teaching/123 highlights My Teaching). */
+export function isNavActive(pathname: string, to: string) {
+  if (to === '/') return pathname === '/';
+  return pathname === to || pathname.startsWith(to + '/');
+}

@@ -124,8 +124,8 @@ export function DocStatusTimeline({ doc, compact = false }: DocStatusTimelinePro
 
   const dotSize = compact ? 'w-5 h-5' : 'w-7 h-7';
   const iconSize = compact ? 'w-3 h-3' : 'w-3.5 h-3.5';
-  const labelSize = compact ? 'text-[11px]' : 'text-xs';
-  const subSize = compact ? 'text-[10px]' : 'text-[11px]';
+  const labelSize = compact ? 'text-xs' : 'text-xs';
+  const subSize = compact ? 'text-[0.6875rem]' : 'text-xs';
 
   return (
     <ol className="space-y-1.5">

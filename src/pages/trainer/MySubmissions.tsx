@@ -76,7 +76,7 @@ export default function MySubmissions() {
       </div>
 
       {!isCurrentSession && (
-        <p className="mb-3 text-[11px] text-muted-foreground rounded-md border bg-muted/30 px-3 py-2">
+        <p className="mb-3 text-xs text-muted-foreground rounded-md border bg-muted/30 px-3 py-2">
           Viewing a past training session — these documents are read-only history. New uploads always go
           into the session the administrator has opened.
         </p>

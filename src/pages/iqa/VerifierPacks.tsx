@@ -264,7 +264,7 @@ export default function VerifierPacks() {
             <Switch checked={includeDpApproved} onCheckedChange={setIncludeDpApproved} />
             <div className="text-xs">
               <p>Include DP-approved (not yet archived)</p>
-              <p className="text-muted-foreground text-[10px]">
+              <p className="text-muted-foreground text-[0.6875rem]">
                 Lets external verifiers review documents before final IQAO archival. Off = only fully archived docs.
               </p>
             </div>
@@ -281,7 +281,7 @@ export default function VerifierPacks() {
                     <Checkbox checked={selectedTypes.includes(t)} onCheckedChange={() => toggleType(t)} />
                     <span>
                       {t}
-                      {forbids && <span className="ml-1 text-[10px] text-muted-foreground">(policy: no text-only)</span>}
+                      {forbids && <span className="ml-1 text-[0.6875rem] text-muted-foreground">(policy: no text-only)</span>}
                     </span>
                   </label>
                 );
@@ -291,7 +291,7 @@ export default function VerifierPacks() {
               <Switch checked={includeTextOnly} disabled={allSelectedForbidTextOnly} onCheckedChange={setIncludeTextOnly} />
               <div className="text-xs">
                 <p>Include text-only-approved documents</p>
-                <p className="text-muted-foreground text-[10px]">
+                <p className="text-muted-foreground text-[0.6875rem]">
                   {allSelectedForbidTextOnly
                     ? 'All selected types forbid text-only approvals — this is off automatically.'
                     : 'Off = only documents with a physical stamp / signature are bundled.'}
@@ -320,12 +320,12 @@ export default function VerifierPacks() {
                   {active && <Badge variant="secondary">Active</Badge>}
                   {revoked && <Badge variant="destructive">Revoked</Badge>}
                   {expired && !revoked && <Badge variant="outline">Expired</Badge>}
-                  {r.included_document_types && <Badge variant="outline" className="text-[10px]">{r.included_document_types.length} types</Badge>}
-                  {!r.include_text_only_fallbacks && <Badge variant="outline" className="text-[10px]">no text-only</Badge>}
+                  {r.included_document_types && <Badge variant="outline" className="text-[0.6875rem]">{r.included_document_types.length} types</Badge>}
+                  {!r.include_text_only_fallbacks && <Badge variant="outline" className="text-[0.6875rem]">no text-only</Badge>}
                   <span className="ml-auto text-muted-foreground">DL {r.download_count} · Reviews {revs}</span>
                 </div>
                 <div className="flex flex-wrap items-center gap-2">
-                  <code className="text-[10px] truncate max-w-full break-all bg-muted px-2 py-1 rounded flex-1">{linkFor(r.token)}</code>
+                  <code className="text-[0.6875rem] truncate max-w-full break-all bg-muted px-2 py-1 rounded flex-1">{linkFor(r.token)}</code>
                   <Button size="sm" variant="outline" onClick={() => copyLink(r.token)} className="h-7 gap-1">
                     <Copy className="w-3 h-3" /> Copy
                   </Button>

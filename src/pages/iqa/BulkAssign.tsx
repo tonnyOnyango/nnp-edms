@@ -141,8 +141,8 @@ export default function BulkAssign() {
                     <p className="font-medium">{p.department} · {p.session_year} · {p.session_term}</p>
                     <p className="text-muted-foreground">Expires {new Date(p.expires_at).toLocaleDateString()}</p>
                   </div>
-                  {active ? <Badge variant="secondary" className="text-[10px]">Active</Badge> :
-                    <Badge variant="outline" className="text-[10px]">Inactive</Badge>}
+                  {active ? <Badge variant="secondary" className="text-[0.6875rem]">Active</Badge> :
+                    <Badge variant="outline" className="text-[0.6875rem]">Inactive</Badge>}
                 </label>
               );
             })}

@@ -84,7 +84,7 @@ export function QueueFilterBar({ value, onChange, docs, showStatus = true }: Que
         <button
           type="button"
           onClick={() => onChange(DEFAULT_QUEUE_FILTER)}
-          className="text-[11px] text-muted-foreground hover:text-foreground inline-flex items-center gap-0.5"
+          className="text-xs text-muted-foreground hover:text-foreground inline-flex items-center gap-0.5"
         >
           <X className="w-3 h-3" /> Clear
         </button>

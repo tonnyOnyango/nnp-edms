@@ -116,7 +116,7 @@ export default function PackReviews() {
                 </p>
                 {r.notes && <p className="italic whitespace-pre-wrap">{r.notes}</p>}
                 <Button
-                  size="sm" variant="ghost" className="h-6 gap-1 text-[10px] px-1"
+                  size="sm" variant="ghost" className="h-6 gap-1 text-[0.6875rem] px-1"
                   onClick={() => setOpenTimeline((p) => ({ ...p, [r.document_id]: !open }))}
                 >
                   {open ? <ChevronUp className="w-3 h-3" /> : <ChevronDown className="w-3 h-3" />}

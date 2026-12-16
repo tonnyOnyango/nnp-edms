@@ -177,7 +177,7 @@ export default function Templates() {
                 accept=".pdf,.doc,.docx,.xls,.xlsx,application/pdf"
                 onChange={(e) => setFiles(Array.from(e.target.files || []))}
               />
-              <p className="text-[11px] text-muted-foreground mt-1">
+              <p className="text-xs text-muted-foreground mt-1">
                 Select several files at once — PDF, Word or Excel. Each becomes its own template entry under
                 the chosen document type.
               </p>
