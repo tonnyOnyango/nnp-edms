@@ -1,7 +1,10 @@
 // Deletes the Cloud Storage copy of a document after confirming a valid
 // Google Drive mirror exists. Sets storage_tier='drive'.
 //
-// Body: { documentIds: string[] } OR { department: string, sessionYear: number, sessionTerm: string }
+// Body: { documentIds: string[] } OR { sessionYear, sessionTerm, department?, trainerId?, markExported? }
+// Without documentIds it handles up to 150 eligible documents per call and returns
+// `remaining`; the caller repeats until remaining is 0. Department may be left out
+// by SUPER_ADMIN only.
 // Only IQAO / SUPER_ADMIN may call this.
 
 import { corsHeaders } from "npm:@supabase/supabase-js@2.95.0/cors";
@@ -58,43 +61,72 @@ Deno.serve(async (req) => {
 
     const body = await req.json().catch(() => ({}));
     let docIds: string[] = Array.isArray(body?.documentIds) ? body.documentIds : [];
+    const markExported = body?.markExported === true;
+    const BATCH = 150;
+    let remaining = 0;
 
-    if (docIds.length === 0 && body?.department) {
-      const q = admin.from("documents")
-        .select("id")
-        .eq("department", body.department)
-        .in("status", ["ARCHIVED", "EXPORTED"])
-        .eq("storage_tier", "cloud")
-        .not("gdrive_file_id", "is", null);
-      if (body.sessionYear) q.eq("session_year", body.sessionYear);
-      if (body.sessionTerm) q.eq("session_term", body.sessionTerm);
-      const { data } = await q.limit(500);
-      docIds = (data || []).map((d) => d.id);
+    if (docIds.length === 0) {
+      if (!body?.department && !roles.has("SUPER_ADMIN")) {
+        return json({ error: "Choose a department" }, 400);
+      }
+      // Eligible: approved and archived, still holding a storage copy, and safely on Drive.
+      const eligible = (head: boolean) => {
+        let q = admin.from("documents")
+          .select("id", head ? { count: "exact", head: true } : undefined)
+          .in("status", ["ARCHIVED", "EXPORTED"])
+          .eq("storage_tier", "cloud")
+          .not("gdrive_file_id", "is", null);
+        if (body.department) q = q.eq("department", body.department);
+        if (body.trainerId) q = q.eq("trainer_id", body.trainerId);
+        if (body.sessionYear) q = q.eq("session_year", body.sessionYear);
+        if (body.sessionTerm) q = q.eq("session_term", body.sessionTerm);
+        return q;
+      };
+      // afterId lets the caller walk past documents that failed, instead of retrying them forever.
+      let page = eligible(false);
+      if (typeof body.afterId === "string") page = page.gt("id", body.afterId);
+      const { data, error } = await page.order("id").limit(BATCH);
+      if (error) return json({ error: error.message }, 500);
+      docIds = (data || []).map((d: { id: string }) => d.id);
+      let rest = eligible(true);
+      if (docIds.length) rest = rest.gt("id", docIds[docIds.length - 1]);
+      const { count } = await rest;
+      remaining = count ?? 0;
+      if (docIds.length === 0) return json({ total: 0, offloaded: 0, remaining: 0, results: [] });
     }
 
     if (docIds.length === 0) return json({ error: "No eligible documents" }, 400);
+    if (docIds.length > 500) return json({ error: "At most 500 documents per call" }, 400);
 
     const { data: docs, error: dErr } = await admin
       .from("documents")
-      .select("id, file_url, signed_file_url, gdrive_file_id, storage_tier")
+      .select("id, status, file_url, signed_file_url, gdrive_file_id, storage_tier")
       .in("id", docIds);
     if (dErr) return json({ error: dErr.message }, 500);
 
     const results: Array<{ id: string; ok: boolean; error?: string }> = [];
+    const now = () => new Date().toISOString();
 
-    for (const d of docs || []) {
+    type Doc = { id: string; status: string; file_url: string | null; signed_file_url: string | null; gdrive_file_id: string | null };
+    async function offloadOne(d: Doc) {
       if (!d.gdrive_file_id) {
         results.push({ id: d.id, ok: false, error: "No Drive mirror" });
-        continue;
+        return;
       }
-      // Verify Drive file is retrievable
+      // Confirm the Drive copy really exists before deleting anything.
       const verify = await fetch(
-        `${GATEWAY}/drive/v3/files/${d.gdrive_file_id}?fields=id,size,md5Checksum`,
+        `${GATEWAY}/drive/v3/files/${d.gdrive_file_id}?fields=id,size,trashed&supportsAllDrives=true`,
         { headers: { Authorization: `Bearer ${lovableKey}`, "X-Connection-Api-Key": gdriveKey } },
       );
       if (!verify.ok) {
+        await verify.body?.cancel();
         results.push({ id: d.id, ok: false, error: `Drive verify HTTP ${verify.status}` });
-        continue;
+        return;
+      }
+      const meta = await verify.json().catch(() => ({}));
+      if (meta?.trashed || Number(meta?.size ?? 1) === 0) {
+        results.push({ id: d.id, ok: false, error: "Drive copy is empty or in the bin" });
+        return;
       }
 
       const paths = [pathFromUrl(d.file_url), pathFromUrl(d.signed_file_url)]
@@ -103,28 +135,47 @@ Deno.serve(async (req) => {
         const { error: rmErr } = await admin.storage.from("documents").remove(paths);
         if (rmErr) {
           results.push({ id: d.id, ok: false, error: `Storage delete: ${rmErr.message}` });
-          continue;
+          return;
         }
       }
 
-      await admin.from("documents").update({
+      const patch: Record<string, unknown> = {
         storage_tier: "drive",
-        drive_offloaded_at: new Date().toISOString(),
-        drive_offloaded_by: u.user.id,
-      }).eq("id", d.id);
+        drive_offloaded_at: now(),
+        drive_offloaded_by: u.user!.id,
+      };
+      if (markExported && d.status === "ARCHIVED") {
+        patch.status = "EXPORTED";
+        patch.exported_at = now();
+        patch.exported_by = u.user!.id;
+      }
+      await admin.from("documents").update(patch).eq("id", d.id);
 
       await admin.from("audit_logs").insert({
         document_id: d.id,
         action: "OFFLOADED_TO_DRIVE",
-        performed_by: u.user.id,
-        details: { drive_file_id: d.gdrive_file_id, removed_paths: paths },
+        performed_by: u.user!.id,
+        details: { drive_file_id: d.gdrive_file_id, removed_paths: paths, marked_exported: !!patch.status },
       });
 
       results.push({ id: d.id, ok: true });
     }
 
+    // A few at a time: fast, without flooding Drive or storage.
+    const queue = [...((docs || []) as Doc[])];
+    await Promise.all(Array.from({ length: 6 }, async () => {
+      for (let d = queue.shift(); d; d = queue.shift()) {
+        try { await offloadOne(d); }
+        catch (e) { results.push({ id: d.id, ok: false, error: (e as Error).message }); }
+      }
+    }));
+
     const okCount = results.filter((r) => r.ok).length;
-    return json({ total: results.length, offloaded: okCount, results });
+    return json({
+      total: results.length, offloaded: okCount, remaining,
+      lastId: docIds[docIds.length - 1] ?? null,
+      results: results.filter((r) => !r.ok),
+    });
   } catch (e) {
     return json({ error: (e as Error).message }, 500);
   }

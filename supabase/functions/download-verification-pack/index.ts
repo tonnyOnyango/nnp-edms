@@ -7,7 +7,7 @@
 
 import { corsHeaders } from "npm:@supabase/supabase-js@2.95.0/cors";
 import { createClient } from "npm:@supabase/supabase-js@2.95.0";
-import JSZip from "npm:jszip@3.10.1";
+import { DOC_COLUMNS, fetchAllRows, streamApprovedZip } from "../_shared/archiveZip.ts";
 
 function json(payload: unknown, status = 200) {
   return new Response(JSON.stringify(payload), {
@@ -21,15 +21,14 @@ interface DocRow {
   trainer_id: string | null; hod_approved_at: string | null; dp_approved_at: string | null;
   archived_at: string | null; status: string;
   hod_stamp_url: string | null; dp_stamp_url: string | null; iqa_stamp_url: string | null;
+  // deno-lint-ignore no-explicit-any
+  [k: string]: any;
 }
 
 function isTextOnly(d: DocRow): boolean {
   return !d.hod_stamp_url && !d.dp_stamp_url && !d.iqa_stamp_url;
 }
 
-function safeSeg(name: string): string {
-  return (name || "unknown").replace(/[^a-zA-Z0-9._-]+/g, "_").slice(0, 80);
-}
 
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: corsHeaders });
@@ -88,22 +87,24 @@ Deno.serve(async (req) => {
       ? ["ARCHIVED", "DP_APPROVED"]
       : ["ARCHIVED"];
 
-    let dq = admin
-      .from("documents")
-      .select("id, file_name, signed_file_url, file_url, document_type, unit_code, unit_name, trainer_id, hod_approved_at, dp_approved_at, archived_at, status, hod_stamp_url, dp_stamp_url, iqa_stamp_url")
-      .eq("department", pack.department)
-      .eq("session_year", pack.session_year)
-      .eq("session_term", pack.session_term)
-      .in("status", allowedStatuses)
-      .order("trainer_id", { ascending: true });
-
-    if (pack.included_document_types && Array.isArray(pack.included_document_types) && pack.included_document_types.length > 0) {
-      dq = dq.in("document_type", pack.included_document_types);
-    }
-
-    const { data: docsRaw, error: dErr } = await dq;
-    if (dErr) return json({ error: dErr.message }, 500);
-    const allDocs = (docsRaw || []) as DocRow[];
+    // Every matching document, read in pages (the API caps one read at 1000 rows).
+    const types = Array.isArray(pack.included_document_types) && pack.included_document_types.length > 0
+      ? pack.included_document_types as string[]
+      : null;
+    const allDocs = await fetchAllRows<DocRow>(() => {
+      let dq = admin
+        .from("documents")
+        .select(`${DOC_COLUMNS},file_name,hod_stamp_url,dp_stamp_url,iqa_stamp_url`)
+        .eq("department", pack.department)
+        .eq("session_year", pack.session_year)
+        .eq("session_term", pack.session_term)
+        .in("status", allowedStatuses)
+        .order("trainer_id", { ascending: true })
+        .order("unit_code", { ascending: true })
+        .order("id", { ascending: true });
+      if (types) dq = dq.in("document_type", types);
+      return dq;
+    });
 
     const included: DocRow[] = [];
     const excluded: DocRow[] = [];
@@ -166,94 +167,73 @@ Deno.serve(async (req) => {
       });
     }
 
-    const zip = new JSZip();
+    // Streamed ZIP (see _shared/archiveZip.ts): starts at once, bounded
+    // memory, files fetched in parallel from Drive or storage.
     const indexLines: string[] = [
       `Verification pack`,
       `Department: ${pack.department}`,
       `Session: ${pack.session_year} · ${pack.session_term}`,
       `Generated: ${new Date().toISOString()}`,
-      `Included document types: ${pack.included_document_types ? (pack.included_document_types as string[]).join(", ") : "ALL"}`,
+      `Included document types: ${types ? types.join(", ") : "ALL"}`,
       `Text-only fallback documents included: ${pack.include_text_only_fallbacks ? "Yes" : "No"}`,
       `Includes DP-approved (pre-archival): ${pack.include_dp_approved ? "Yes" : "No"}`,
       `Documents: ${included.length}`,
       ``,
+      `Per-trainer counts:`,
     ];
-
-    // Per-trainer counts summary
     const perTrainer = new Map<string, number>();
     for (const d of included) {
       const key = d.trainer_id ? (nameMap.get(d.trainer_id) || "Unknown") : "Unknown";
       perTrainer.set(key, (perTrainer.get(key) || 0) + 1);
     }
-    indexLines.push(`Per-trainer counts:`);
     Array.from(perTrainer.entries()).sort().forEach(([n, c]) => indexLines.push(`  ${n}: ${c}`));
-    indexLines.push(``);
-
-    for (const d of included) {
-      const ref = (d.signed_file_url || d.file_url || "") as string;
-      let path: string | null = null;
-      const m1 = ref.match(/\/storage\/v1\/object\/(?:public|sign)\/documents\/(.+?)(\?|$)/);
-      if (m1) path = decodeURIComponent(m1[1]);
-      else if (ref && !ref.startsWith("http")) path = ref;
-      if (!path) {
-        indexLines.push(`- [SKIPPED] ${d.file_name} (${d.document_type}) — no file`);
-        continue;
-      }
-      const { data: blob, error: dlErr } = await admin.storage.from("documents").download(path);
-      if (dlErr || !blob) {
-        indexLines.push(`- [ERROR] ${d.file_name} — ${dlErr?.message ?? "download failed"}`);
-        continue;
-      }
-      const bytes = new Uint8Array(await blob.arrayBuffer());
-      const trainerLabel = d.trainer_id ? (nameMap.get(d.trainer_id) || "Unknown_Trainer") : "Unknown_Trainer";
-      const fileName = `${d.unit_code || "unit"}_${d.document_type.replace(/\s+/g, "_")}_${d.id.slice(0, 8)}.pdf`;
-      const zipPath = `${safeSeg(pack.department)}/${safeSeg(trainerLabel)}/${safeSeg(fileName)}`;
-      zip.file(zipPath, bytes);
-      indexLines.push(
-        `- ${zipPath}` +
-        `\n    Type: ${d.document_type}` +
-        `\n    Unit: ${d.unit_code}${d.unit_name ? ` — ${d.unit_name}` : ""}` +
-        `\n    Status: ${d.status}` +
-        `\n    HOD approved: ${d.hod_approved_at ?? "—"}` +
-        `\n    DP approved:  ${d.dp_approved_at ?? "—"}` +
-        `\n    Archived:     ${d.archived_at ?? "—"}` +
-        (isTextOnly(d) ? `\n    Note: text-only approval (no stamp)` : ``),
-      );
+    const textOnly = included.filter(isTextOnly);
+    if (textOnly.length) {
+      indexLines.push(``, `Approved with text only (no stamp image): ${textOnly.length}. See manifest.csv for each document.`);
     }
     if (excluded.length > 0) {
       indexLines.push(``, `Excluded (text-only approvals):`);
-      for (const d of excluded) {
-        indexLines.push(`- ${d.file_name || d.id} (${d.document_type}) — ${d.unit_code ?? ""}`);
-      }
+      for (const d of excluded) indexLines.push(`- ${d.file_name || d.id} (${d.document_type}) — ${d.unit_code ?? ""}`);
     }
-    zip.file("INDEX.txt", indexLines.join("\n"));
+    indexLines.push(``, `manifest.csv lists every document in this pack, with who approved it and when.`);
 
-    const zipBytes = await zip.generateAsync({ type: "uint8array" });
+    if (included.length === 0) return json({ error: "This pack has no documents yet" }, 404);
 
-    await admin
-      .from("verification_packs")
-      .update({ download_count: (pack.download_count as number) + 1 })
-      .eq("id", pack.id);
-    await admin.from("audit_logs").insert({
-      action: "VERIFICATION_PACK_DOWNLOADED",
-      performed_by: pack.created_by,
-      details: {
-        pack_id: pack.id, department: pack.department,
-        session_year: pack.session_year, session_term: pack.session_term,
-        document_count: included.length,
-        excluded_count: excluded.length,
-        verifier_id: verifierId,
-        ua: req.headers.get("user-agent") ?? null,
+    const stream = await streamApprovedZip({
+      admin,
+      docs: included,
+      title: `Verification pack: ${pack.department}, ${pack.session_year} ${pack.session_term}`,
+      preparedBy: verifier ? `${verifier.full_name} (external verifier)` : "external verifier link",
+      extraFiles: [{ name: "INDEX.txt", text: indexLines.join("\n") }],
+      onDone: async () => {
+        await admin
+          .from("verification_packs")
+          .update({ download_count: (pack.download_count as number) + 1 })
+          .eq("id", pack.id);
+        await admin.from("audit_logs").insert({
+          action: "VERIFICATION_PACK_DOWNLOADED",
+          performed_by: pack.created_by,
+          details: {
+            pack_id: pack.id, department: pack.department,
+            session_year: pack.session_year, session_term: pack.session_term,
+            document_count: included.length,
+            excluded_count: excluded.length,
+            verifier_id: verifierId,
+            ua: req.headers.get("user-agent") ?? null,
+          },
+        });
       },
     });
 
-    const filename = `verification_${pack.department}_${pack.session_year}_${pack.session_term}.zip`;
-    return new Response(zipBytes, {
+    const filename = `verification_${pack.department}_${pack.session_year}_${pack.session_term}.zip`
+      .replace(/[^\x20-\x7e]/g, "_").replace(/"/g, "");
+    return new Response(stream, {
       status: 200,
       headers: {
         ...corsHeaders,
         "Content-Type": "application/zip",
         "Content-Disposition": `attachment; filename="${filename}"`,
+        "Cache-Control": "no-store",
       },
     });
   } catch (e) {

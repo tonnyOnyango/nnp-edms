@@ -55,7 +55,24 @@ export interface ArchiveOptions {
   docs: any[];
   title: string;
   preparedBy: string;
+  /** Extra text files added at the end (e.g. a verification pack's INDEX.txt). */
+  extraFiles?: Array<{ name: string; text: string }>;
   onDone?: (includedIds: string[]) => Promise<void>;
+}
+
+/**
+ * Reads every row of a query in pages: the API returns at most 1000 rows per
+ * request, which would otherwise cut big archives short without warning.
+ */
+// deno-lint-ignore no-explicit-any
+export async function fetchAllRows<T>(makeQuery: () => any, pageSize = 1000): Promise<T[]> {
+  const rows: T[] = [];
+  for (let from = 0; ; from += pageSize) {
+    const { data, error } = await makeQuery().range(from, from + pageSize - 1);
+    if (error) throw error;
+    rows.push(...((data || []) as T[]));
+    if (!data || data.length < pageSize) return rows;
+  }
 }
 
 /** Returns a stream of ZIP bytes; documents are fetched and written as the browser reads. */
@@ -172,6 +189,7 @@ export async function streamApprovedZip(o: ArchiveOptions): Promise<ReadableStre
         missing.join("\n") + "\n",
       ));
     }
+    for (const f of o.extraFiles ?? []) await zip.add(f.name, new TextReader(f.text));
     await zip.add("README.txt", new TextReader(
       `${o.title}\n` +
       `Prepared ${new Date().toISOString()} by ${o.preparedBy}\n` +
