@@ -77,7 +77,10 @@ export default function Auth() {
     if (error) {
       toast({ title: 'Signup failed', description: error.message, variant: 'destructive' });
     } else {
-      toast({ title: 'Check your email', description: 'A verification link has been sent to your email.' });
+      toast({
+        title: 'Account created',
+        description: 'Confirm your email if asked. Your HOD or the system administrator then approves your account before you can submit documents.',
+      });
     }
   };
 

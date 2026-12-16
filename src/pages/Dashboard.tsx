@@ -8,6 +8,7 @@ import { FileText, Clock, CheckCircle2, XCircle, Archive, Users, BookOpen, Loade
 import { Link } from 'react-router-dom';
 import { HodBlock, DpBlock, IqaBlock, SuperAdminBlock } from '@/components/dashboard/RoleDashboardBlocks';
 import { GettingStarted, ShowGuidesButton } from '@/components/common/GettingStarted';
+import { PendingAccountsPanel } from '@/components/common/PendingAccountsPanel';
 
 
 const roleInfo: Record<UserRole, { label: string; desc: string; icon: React.ReactNode }> = {
@@ -47,6 +48,7 @@ export default function Dashboard() {
       </aside>
 
       <div className="min-w-0 flex-1">
+      <PendingAccountsPanel />
       <Card className="mb-4">
         <CardContent className="p-4 flex items-center gap-3">
           <div className="w-10 h-10 rounded-lg bg-primary/10 flex items-center justify-center text-primary">

@@ -17,6 +17,9 @@ export interface AppUser {
   pfNumber: string | null;
   department: string | null;
   roles: UserRole[];
+  /** New self sign-ups wait for approval by their HOD or the system administrator. */
+  accountStatus: 'PENDING' | 'APPROVED' | 'REJECTED';
+  accountReviewNote: string | null;
 }
 
 interface AuthContextType {
@@ -66,6 +69,11 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       pfNumber: profile?.pf_number ?? null,
       department: profile?.department ?? null,
       roles: userRoles.length > 0 ? userRoles : ['TRAINER'],
+      // Missing column (before the migration) or a system administrator: approved.
+      accountStatus: userRoles.includes('SUPER_ADMIN')
+        ? 'APPROVED'
+        : ((profile as { account_status?: AppUser['accountStatus'] } | null)?.account_status ?? 'APPROVED'),
+      accountReviewNote: (profile as { account_review_note?: string | null } | null)?.account_review_note ?? null,
     });
     const allowed = userRoles.length > 0 ? userRoles : (['TRAINER'] as UserRole[]);
     let saved: string | null = null;

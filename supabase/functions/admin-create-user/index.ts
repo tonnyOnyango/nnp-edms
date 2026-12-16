@@ -37,6 +37,8 @@ Deno.serve(async (req) => {
       password: tempPassword,
       email_confirm: true,
       user_metadata: { full_name: body.full_name, department: body.department, pf_number: body.pf_number ?? "" },
+      // Accounts the administrator creates need no further approval.
+      app_metadata: { edms_preapproved: true },
     });
     if (cErr || !created.user) return json({ error: cErr?.message || "Create failed" }, 400);
 

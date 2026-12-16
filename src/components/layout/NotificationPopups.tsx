@@ -1,4 +1,6 @@
 import { useEffect } from 'react';
+import { useQueryClient } from '@tanstack/react-query';
+import { supabase } from '@/integrations/supabase/client';
 import { useNavigate } from 'react-router-dom';
 import { toast } from 'sonner';
 import { useAuth } from '@/contexts/AuthContext';
@@ -18,6 +20,20 @@ export function NotificationPopups() {
   const { user } = useAuth();
   const { data } = useNotifications();
   const navigate = useNavigate();
+  const qc = useQueryClient();
+
+  // Instant delivery: refresh as soon as a notification for this person is
+  // inserted (needs the notifications table in the Realtime publication; the
+  // 30-second check keeps working without it).
+  useEffect(() => {
+    if (!user) return;
+    const channel = supabase
+      .channel(`notifications:${user.id}`)
+      .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'notifications', filter: `user_id=eq.${user.id}` },
+        () => qc.invalidateQueries({ queryKey: ['notifications'] }))
+      .subscribe();
+    return () => { supabase.removeChannel(channel); };
+  }, [user, qc]);
 
   useEffect(() => {
     if (!user || !data) return;

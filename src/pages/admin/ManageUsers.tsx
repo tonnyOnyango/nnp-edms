@@ -2,6 +2,7 @@ import { useState, useEffect } from 'react';
 import { supabase } from '@/integrations/supabase/client';
 import { useAuth, UserRole } from '@/contexts/AuthContext';
 import { PageHeader } from '@/components/common/PageHeader';
+import { PendingAccountsPanel } from '@/components/common/PendingAccountsPanel';
 import { Input } from '@/components/ui/input';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
@@ -117,6 +118,7 @@ export default function ManageUsers() {
   return (
     <div className="space-y-4">
       <PageHeader title="Admin Panel" subtitle="Manage users, roles, and assignments" />
+      <PendingAccountsPanel />
 
       <Tabs defaultValue="users">
         <TabsList className="w-full">

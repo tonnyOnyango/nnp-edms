@@ -38,6 +38,7 @@ import Reports from "./pages/Reports";
 import ProfileSettings from "./pages/ProfileSettings";
 import Notifications from "./pages/Notifications";
 import Help from "./pages/Help";
+import { AccountPending, PendingShell } from "./pages/AccountPending";
 import VerifyDocument from "./pages/VerifyDocument";
 import VerifyPack from "./pages/VerifyPack";
 import VerifierPacks from "./pages/iqa/VerifierPacks";
@@ -51,7 +52,7 @@ import { Loader2 } from "lucide-react";
 const queryClient = new QueryClient();
 
 function ProtectedRoutes() {
-  const { user, loading } = useAuth();
+  const { user, currentUser, loading } = useAuth();
 
   if (loading) {
     return (
@@ -63,6 +64,18 @@ function ProtectedRoutes() {
 
   if (!user) {
     return <Navigate to="/auth" replace />;
+  }
+
+  // New accounts wait for approval: they may only complete their profile.
+  if (currentUser && currentUser.accountStatus !== 'APPROVED') {
+    return (
+      <PendingShell>
+        <Routes>
+          <Route path="/profile" element={<ProfileSettings />} />
+          <Route path="*" element={<AccountPending />} />
+        </Routes>
+      </PendingShell>
+    );
   }
 
   return (
