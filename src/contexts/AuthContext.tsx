@@ -3,6 +3,10 @@ import { supabase } from '@/integrations/supabase/client';
 import type { User as SupabaseUser } from '@supabase/supabase-js';
 import type { Tables } from '@/integrations/supabase/types';
 
+// The role a person last switched to, per user, so it survives the hourly
+// token refresh (which reloads the profile) and page reloads.
+const ROLE_KEY = (userId: string) => `edms-active-role:${userId}`;
+
 export type UserRole = 'TRAINER' | 'HOD' | 'DP_ACADEMICS' | 'IQA' | 'SUPER_ADMIN';
 
 export interface AppUser {
@@ -29,7 +33,7 @@ const AuthContext = createContext<AuthContextType | null>(null);
 export function AuthProvider({ children }: { children: React.ReactNode }) {
   const [user, setUser] = useState<SupabaseUser | null>(null);
   const [currentUser, setCurrentUser] = useState<AppUser | null>(null);
-  const [activeRole, setActiveRole] = useState<UserRole>('TRAINER');
+  const [activeRole, setActiveRoleState] = useState<UserRole>('TRAINER');
   const [loading, setLoading] = useState(true);
 
   const loadProfile = useCallback(async (authUser: SupabaseUser) => {
@@ -63,8 +67,18 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       department: profile?.department ?? null,
       roles: userRoles.length > 0 ? userRoles : ['TRAINER'],
     });
-    setActiveRole(userRoles[0] || 'TRAINER');
+    const allowed = userRoles.length > 0 ? userRoles : (['TRAINER'] as UserRole[]);
+    let saved: string | null = null;
+    try { saved = localStorage.getItem(ROLE_KEY(authUser.id)); } catch { /* storage blocked */ }
+    setActiveRoleState(saved && allowed.includes(saved as UserRole) ? (saved as UserRole) : allowed[0]);
   }, []);
+
+  const setActiveRole = useCallback((role: UserRole) => {
+    setActiveRoleState(role);
+    if (user) {
+      try { localStorage.setItem(ROLE_KEY(user.id), role); } catch { /* storage blocked */ }
+    }
+  }, [user]);
 
   useEffect(() => {
     // Get initial session
@@ -88,6 +102,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       } else {
         setCurrentUser(null);
         setLoading(false);
+        // Start the idle clock afresh for whoever signs in next.
+        try { localStorage.removeItem('edms-last-activity'); } catch { /* storage blocked */ }
       }
     });
 
@@ -95,7 +111,9 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   }, [loadProfile]);
 
   const signOut = useCallback(async () => {
-    await supabase.auth.signOut();
+    // If the server can't be reached, still clear this browser's session.
+    const { error } = await supabase.auth.signOut().catch((e) => ({ error: e }));
+    if (error) await supabase.auth.signOut({ scope: 'local' }).catch(() => {});
     setCurrentUser(null);
     setUser(null);
   }, []);

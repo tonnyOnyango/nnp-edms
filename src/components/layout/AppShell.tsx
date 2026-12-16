@@ -3,6 +3,7 @@ import { BottomNav } from './BottomNav';
 import { SideNav } from './SideNav';
 import { Footer } from './Footer';
 import { SystemLockBanner } from '@/components/common/SystemLockBanner';
+import { IdleLogout } from './IdleLogout';
 
 /**
  * Layout:
@@ -24,6 +25,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         </div>
       </div>
       <BottomNav />
+      <IdleLogout />
     </div>
   );
 }

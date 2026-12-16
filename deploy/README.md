@@ -117,6 +117,11 @@ deploy/build-frontend.sh
 rsync -av --delete dist/ user@webserver:/var/www/edms/
 ```
 
+Optional: `VITE_IDLE_TIMEOUT_MINUTES` (default 30) signs a user out after that
+many minutes with no keyboard, mouse, touch or scroll activity, with a warning
+for the last minute. Set it to 0 to turn the idle sign-out off. Rebuild after
+changing it.
+
 Install `deploy/nginx-edms.conf` on the website server
 (`/etc/nginx/sites-available/edms`, symlink into `sites-enabled`,
 `nginx -t && systemctl reload nginx`).

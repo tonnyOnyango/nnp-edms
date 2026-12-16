@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { IDLE_SIGNOUT_FLAG } from '@/components/layout/IdleLogout';
 import { useNavigate } from 'react-router-dom';
 import { supabase } from '@/integrations/supabase/client';
 import { lovable } from '@/integrations/lovable/index';
@@ -18,6 +19,14 @@ import { DEPARTMENTS } from '@/lib/sessions';
 export default function Auth() {
   const navigate = useNavigate();
   const [loading, setLoading] = useState(false);
+  // Shown once after the idle timer signed this person out.
+  const [idleSignedOut] = useState(() => {
+    try {
+      const v = sessionStorage.getItem(IDLE_SIGNOUT_FLAG) === '1';
+      sessionStorage.removeItem(IDLE_SIGNOUT_FLAG);
+      return v;
+    } catch { return false; }
+  });
   const [googleLoading, setGoogleLoading] = useState(false);
   const [resetMode, setResetMode] = useState(false);
   const [resetEmail, setResetEmail] = useState('');
@@ -131,6 +140,11 @@ export default function Auth() {
           <p className="text-sm text-muted-foreground mt-2">Academic Document Management System</p>
         </CardHeader>
         <CardContent>
+          {idleSignedOut && (
+            <p role="status" className="mb-4 rounded-md border border-amber-500/40 bg-amber-50 dark:bg-amber-950/20 px-3 py-2 text-sm text-amber-900 dark:text-amber-100">
+              You were signed out after a period of inactivity. Please sign in again.
+            </p>
+          )}
           <Button
             variant="outline"
             className="w-full touch-target mb-4 gap-2"
