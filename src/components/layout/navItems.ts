@@ -47,7 +47,6 @@ const superAdminItems: NavItem[] = [
   { to: '/admin/documents', icon: FileText, label: 'Docs' },
   { to: '/admin/efficiency', icon: Activity, label: 'Efficiency' },
   { to: '/admin/users', icon: Users, label: 'Users' },
-  { to: '/admin/exports', icon: FileArchive, label: 'Free storage' },
   { to: '/admin/audit', icon: ScrollText, label: 'Audit' },
 ];
 

@@ -219,7 +219,7 @@ export const ROLE_GUIDES: Record<UserRole, RoleGuide> = {
       'Departments decide where files are stored in Google Drive. Only you can change a user\'s department.',
       'On the Departments page you add or switch off departments, add sections (such as the sections of a large department), and let one HOD head a second department with the same account.',
       'Demo accounts: set a user\'s department to Demo in Manage Users. They see only demo data, and their uploads go to the separate demo Shared Drive.',
-      'Download approved documents from Approved documents. Free storage then removes the server copy of archived documents that are already safe on Google Drive.',
+      'Download approved documents for any session, department or trainer from Approved documents.',
       'Approval policies set whether a document type needs a stamp as well as a signature.',
       'Efficiency and Reports show how quickly documents move and which trainers or departments are behind.',
       'A person can hold several roles (for example HOD and Trainer) and switch between them at the top of the screen.',

@@ -11,7 +11,7 @@ import { Label } from '@/components/ui/label';
 import { Badge } from '@/components/ui/badge';
 import { toast } from '@/hooks/use-toast';
 import { useAuth } from '@/contexts/AuthContext';
-import { ApprovalSheetBody } from '@/components/common/ApprovalSheetPreview';
+import { ApprovalSheetBody, SheetOrientationToggle } from '@/components/common/ApprovalSheetPreview';
 import {
   useStampLayouts, useSaveStampLayout, useActivateStampLayout, useDeleteStampLayout,
   DEFAULT_STAGES, type StampLayout, type StampStageLayout,
@@ -48,6 +48,7 @@ export default function StampLayouts() {
 
   const [draft, setDraft] = useState<Draft>(blankDraft());
   const [selectedId, setSelectedId] = useState<string | null>(null);
+  const [sheetOrientation, setSheetOrientation] = useState<'portrait' | 'landscape'>('portrait');
 
   useEffect(() => {
     if (!selectedId && layouts.length > 0) {
@@ -250,7 +251,8 @@ export default function StampLayouts() {
         <Card>
           <CardContent className="p-4">
             <p className="text-xs font-semibold mb-2">Live preview (active layout)</p>
-            <ApprovalSheetBody docLabel="Sample document" trainerName="Sample Trainer" />
+            <div className="mb-2"><SheetOrientationToggle value={sheetOrientation} onChange={setSheetOrientation} /></div>
+            <ApprovalSheetBody docLabel="Sample document" trainerName="Sample Trainer" orientation={sheetOrientation} />
             <p className="text-xs text-muted-foreground mt-2">
               The preview reflects the currently <strong>active</strong> layout. Activate a version to see your edits here.
             </p>

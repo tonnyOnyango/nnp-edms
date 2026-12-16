@@ -22,7 +22,6 @@ import ManageUsers from "./pages/admin/ManageUsers";
 import Departments from "./pages/admin/Departments";
 import ApprovedArchive from "./pages/ApprovedArchive";
 import ManageAssignments from "./pages/admin/ManageAssignments";
-import SessionExports from "./pages/admin/SessionExports";
 import SystemSetup from "./pages/admin/SystemSetup";
 import SystemBackups from "./pages/admin/SystemBackups";
 import ApprovalPolicies from "./pages/admin/ApprovalPolicies";
@@ -103,7 +102,7 @@ function ProtectedRoutes() {
         <Route path="/admin/departments" element={<Departments />} />
         <Route path="/archive" element={<ApprovedArchive />} />
         <Route path="/admin/assignments" element={<ManageAssignments />} />
-        <Route path="/admin/exports" element={<SessionExports />} />
+        <Route path="/admin/exports" element={<Navigate to="/archive" replace />} />
         <Route path="/admin/setup" element={<SystemSetup />} />
         <Route path="/admin/backups" element={<SystemBackups />} />
         <Route path="/admin/policies" element={<ApprovalPolicies />} />

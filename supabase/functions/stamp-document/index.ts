@@ -31,7 +31,7 @@ interface StampRequest {
 const SIG_W = 140, SIG_H = 50, STAMP_W = 90, STAMP_H = 90;
 const STAGE_LABEL: Record<string, string> = { HOD: "Head of Department", IQA_REVIEW: "Internal Quality Assurance Officer (IQAO)", DP: "Deputy Principal — Academics", IQA: "IQAO Archival" };
 const SHEET_MARKER = "EDMS-APPROVAL-SHEET";
-const INSTITUTION_NAME = "The Nyamira National Polytechnic";
+const INSTITUTION_NAME = Deno.env.get("INSTITUTION_NAME") || "The Nyamira National Polytechnic";
 /** Bump whenever the approval-sheet layout or stamping logic changes. */
 // Plain-language hand-off note appended to each approval notification.
 const NEXT_STAGE_NOTE: Record<string, string> = {
@@ -41,9 +41,10 @@ const NEXT_STAGE_NOTE: Record<string, string> = {
   IQA: "Archived — your approved copy is now available under My Approved Documents.",
 };
 
-const STAMP_VERSION = "3.0.0";
+const STAMP_VERSION = "3.1.0";
 import { DRIVE_BASE as GATEWAY, driveCredentials } from "../_shared/drive.ts";
 import { hodDepartments, sameDemoSide } from "../_shared/demo.ts";
+import { institutionLogoJpeg } from "../_shared/brandLogo.ts";
 
 /** A single signing slot on the approval sheet. */
 interface StageLayout {
@@ -93,58 +94,112 @@ async function loadLayout(supabase: ReturnType<typeof createClient>) {
   }
 }
 
+// Brand colours, from the portal theme: a deep shade of the primary blue for
+// text, the primary blue for rules and borders, the green as a thin accent.
+const BRAND = {
+  navy: rgb(0.06, 0.36, 0.5),
+  blue: rgb(0.06, 0.63, 0.9),
+  green: rgb(0.15, 0.69, 0.35),
+  soft: rgb(0.78, 0.89, 0.96),
+  tint: rgb(0.96, 0.985, 1),
+  grey: rgb(0.4, 0.4, 0.4),
+  muted: rgb(0.6, 0.6, 0.6),
+};
+const A4_PORTRAIT: [number, number] = [595.28, 841.89];
+const A4_LANDSCAPE: [number, number] = [841.89, 595.28];
+
+/** True when most pages of the document read as landscape (rotation included). */
+// deno-lint-ignore no-explicit-any
+function documentIsLandscape(pdfDoc: any): boolean {
+  let landscape = 0, portrait = 0;
+  for (const p of pdfDoc.getPages()) {
+    const { width, height } = p.getSize();
+    const angle = (((p.getRotation?.().angle ?? 0) % 360) + 360) % 360;
+    const [w, h] = angle === 90 || angle === 270 ? [height, width] : [width, height];
+    if (w > h) landscape++; else portrait++;
+  }
+  return landscape > portrait;
+}
+
+/** Splits text into lines that fit maxWidth at the given size. */
+// deno-lint-ignore no-explicit-any
+function wrapText(font: any, text: string, size: number, maxWidth: number): string[] {
+  const lines: string[] = [];
+  let line = "";
+  for (const word of text.split(/\s+/)) {
+    const next = line ? `${line} ${word}` : word;
+    if (!line || font.widthOfTextAtSize(next, size) <= maxWidth) line = next;
+    else { lines.push(line); line = word; }
+  }
+  if (line) lines.push(line);
+  return lines;
+}
+
+/** Draws wrapped text from y downwards; returns the y below the last line. */
+// deno-lint-ignore no-explicit-any
+function drawWrapped(page: any, text: string, o: { x: number; y: number; size: number; font: any; color?: any; maxWidth: number }) {
+  let y = o.y;
+  for (const l of wrapText(o.font, text, o.size, o.maxWidth)) {
+    page.drawText(l, { x: o.x, y, size: o.size, font: o.font, color: o.color });
+    y -= o.size + 3;
+  }
+  return y;
+}
+
 /**
  * Returns the dedicated approval sheet appended at the end of the document,
  * creating it on first use. The sheet is marked in the PDF subject so later
  * approval stages reuse the same page instead of appending a new one — this
  * keeps all signatures ordered and evenly spaced without the approver ever
- * having to open the document.
+ * having to open the document. The sheet follows the document's orientation:
+ * landscape documents get a landscape sheet with the stages side by side.
  */
 // deno-lint-ignore no-explicit-any
-function ensureApprovalSheet(pdfDoc: any, bold: any, regular: any, layout: { headerTitle: string; stages: StageLayout[]; name: string }) {
+async function ensureApprovalSheet(pdfDoc: any, bold: any, regular: any, layout: { headerTitle: string; stages: StageLayout[]; name: string }) {
   const marked = (pdfDoc.getSubject() || "").includes(SHEET_MARKER);
   const pages = pdfDoc.getPages();
   if (marked && pages.length > 0) return { page: pages[pages.length - 1], created: false };
 
-  const page = pdfDoc.addPage([595.28, 841.89]);
+  const page = pdfDoc.addPage(documentIsLandscape(pdfDoc) ? A4_LANDSCAPE : A4_PORTRAIT);
   const { width, height } = page.getSize();
-  page.drawText(INSTITUTION_NAME, {
-    x: 40, y: height - 42, size: 12, font: bold, color: rgb(0.1, 0.25, 0.5),
-  });
-  page.drawText("Electronic Document Management System", {
-    x: 40, y: height - 55, size: 8, font: regular, color: rgb(0.35, 0.35, 0.35),
-  });
-  page.drawText(layout.headerTitle, {
-    x: 40, y: height - 72, size: 14, font: bold, color: rgb(0.1, 0.25, 0.5),
-  });
+
+  // Header: logo, institution, system, sheet title.
+  let textX = 40;
+  try {
+    const logo = await pdfDoc.embedJpg(institutionLogoJpeg());
+    page.drawImage(logo, { x: 40, y: height - 86, width: 52, height: 52 });
+    textX = 104;
+  } catch { /* the sheet still works without the logo */ }
+  page.drawText(INSTITUTION_NAME, { x: textX, y: height - 46, size: 13, font: bold, color: BRAND.navy });
+  page.drawText("Electronic Document Management System", { x: textX, y: height - 58, size: 8.5, font: regular, color: BRAND.grey });
+  page.drawText(layout.headerTitle, { x: textX, y: height - 77, size: 12, font: bold, color: BRAND.navy });
   page.drawText(
     "System-generated. Each stage below is signed in order by the responsible officer.",
-    { x: 40, y: height - 86, size: 8, font: regular, color: rgb(0.35, 0.35, 0.35) },
+    { x: 40, y: height - 102, size: 7.5, font: regular, color: BRAND.grey },
   );
-  page.drawLine({
-    start: { x: 40, y: height - 96 }, end: { x: width - 40, y: height - 96 },
-    thickness: 1, color: rgb(0.1, 0.25, 0.5),
-  });
+  page.drawLine({ start: { x: 40, y: height - 90 }, end: { x: width - 40, y: height - 90 }, thickness: 1.2, color: BRAND.blue });
+  page.drawLine({ start: { x: 40, y: height - 92.5 }, end: { x: 140, y: height - 92.5 }, thickness: 1.2, color: BRAND.green });
 
   // Pre-draw every empty slot so the sheet always reads as an ordered form,
   // even when only the first officer has signed so far.
   layout.stages.forEach((s) => {
     const box = slotBox(page, s.stage, layout.stages);
     if (!box) return;
-    page.drawRectangle({
-      x: box.x, y: box.y, width: box.w, height: box.h,
-      borderColor: rgb(0.7, 0.78, 0.88), borderWidth: 0.8,
-    });
-    page.drawText(s.title, {
-      x: box.x + 14, y: box.y + box.h - 20, size: s.title_size, font: bold, color: rgb(0.45, 0.55, 0.7),
-    });
-    page.drawText("Awaiting signature", {
-      x: box.x + 14, y: box.y + 14, size: 7.5, font: regular, color: rgb(0.6, 0.6, 0.6),
-    });
+    page.drawRectangle({ x: box.x, y: box.y, width: box.w, height: box.h, borderColor: BRAND.soft, borderWidth: 0.8 });
+    drawWrapped(page, s.title, { x: box.x + 14, y: box.y + box.h - 20, size: s.title_size, font: bold, color: BRAND.muted, maxWidth: box.w - 28 });
+    page.drawText("Awaiting signature", { x: box.x + 14, y: box.y + 14, size: 7.5, font: regular, color: BRAND.muted });
   });
 
   pdfDoc.setSubject(`${pdfDoc.getSubject() || ""} ${SHEET_MARKER}`.trim());
   return { page, created: true };
+}
+
+/** Frame and title of a stage being signed; returns the y below the title. */
+// deno-lint-ignore no-explicit-any
+function drawSignedSlot(page: any, box: { x: number; y: number; w: number; h: number }, title: string, titleSize: number, bold: any) {
+  page.drawRectangle({ x: box.x, y: box.y, width: box.w, height: box.h, borderColor: BRAND.blue, borderWidth: 1, color: BRAND.tint });
+  page.drawRectangle({ x: box.x, y: box.y + box.h - 3, width: box.w, height: 3, color: BRAND.blue });
+  return drawWrapped(page, title, { x: box.x + 14, y: box.y + box.h - 20, size: titleSize, font: bold, color: BRAND.navy, maxWidth: box.w - 28 });
 }
 
 /**
@@ -221,6 +276,16 @@ function slotBox(page: any, stage: string, stages: StageLayout[]) {
   const idx = stages.findIndex((s) => s.stage === stage);
   if (idx < 0) return null;
   const { width, height } = page.getSize();
+  if (width > height) {
+    // Landscape sheet: stages side by side, each a full-height column.
+    const n = stages.length;
+    const top = height - SHEET_TOP_OFFSET - 10;
+    const bottom = 76;
+    const w = (width - 80 - (n - 1) * SLOT_GAP) / n;
+    return { x: 40 + idx * (w + SLOT_GAP), y: bottom, w, h: top - bottom };
+  }
+  // Portrait positions are unchanged from earlier versions, so sheets already
+  // part-signed keep lining up.
   let y = height - SHEET_TOP_OFFSET;
   for (let i = 0; i <= idx; i++) {
     y -= stages[i].slot_height;
@@ -480,27 +545,18 @@ Deno.serve(async (req) => {
     // Text-only quick approval: write the stage block on the shared approval sheet
     if (mode === "TEXT_ONLY") {
       const pagesBefore = pdfDoc.getPageCount();
-      const { page: sheet, created: sheetCreated } = ensureApprovalSheet(pdfDoc, helvBold, helv, layout);
+      const { page: sheet, created: sheetCreated } = await ensureApprovalSheet(pdfDoc, helvBold, helv, layout);
       const box = slotBox(sheet, stage, layout.stages);
       if (box) {
-        sheet.drawRectangle({
-          x: box.x, y: box.y, width: box.w, height: box.h,
-          borderColor: rgb(0.15, 0.35, 0.6), borderWidth: 1,
-          color: rgb(0.96, 0.98, 1), opacity: 0.9,
-        });
-        let ty = box.y + box.h - 20;
-        sheet.drawText(stageTitle, { x: box.x + 14, y: ty, size: stageCfg?.title_size ?? 10, font: helvBold, color: rgb(0.1, 0.25, 0.5) });
-        ty -= 26;
-        sheet.drawText(`Name: ${approverName || "—"}`, { x: box.x + 14, y: ty, size: 9, font: helv });
-        ty -= 16;
-        sheet.drawText(`Role: ${STAGE_LABEL[stage]}`, { x: box.x + 14, y: ty, size: 9, font: helv });
-        ty -= 16;
-        sheet.drawText(`Date: ${stageDate.toLocaleDateString()}`, { x: box.x + 14, y: ty, size: 9, font: helv });
-        ty -= 16;
-        sheet.drawText(`Timestamp: ${stageDate.toLocaleString()}`, { x: box.x + 14, y: ty, size: 7, font: helv, color: rgb(0.3, 0.3, 0.3) });
-        sheet.drawText("Approved electronically in the EDMS — no wet signature supplied for this stage.", {
-          x: box.x + 14, y: box.y + 12, size: 7, font: helv, color: rgb(0.45, 0.45, 0.45),
-        });
+        const x = box.x + 14, maxWidth = box.w - 28;
+        let ty = drawSignedSlot(sheet, box, stageTitle, stageCfg?.title_size ?? 10, helvBold) - 10;
+        ty = drawWrapped(sheet, `Name: ${approverName || "—"}`, { x, y: ty, size: 9, font: helv, maxWidth }) - 4;
+        ty = drawWrapped(sheet, `Role: ${STAGE_LABEL[stage]}`, { x, y: ty, size: 9, font: helv, maxWidth }) - 4;
+        ty = drawWrapped(sheet, `Date: ${stageDate.toLocaleDateString()}`, { x, y: ty, size: 9, font: helv, maxWidth }) - 4;
+        drawWrapped(sheet, `Timestamp: ${stageDate.toLocaleString()}`, { x, y: ty, size: 7, font: helv, color: BRAND.grey, maxWidth });
+        const note = "Approved electronically in the EDMS — no wet signature supplied for this stage.";
+        const noteLines = wrapText(helv, note, 7, maxWidth).length;
+        drawWrapped(sheet, note, { x, y: box.y + 12 + (noteLines - 1) * 10, size: 7, font: helv, color: BRAND.grey, maxWidth });
       } else {
         drawArchivalFooter(
           sheet, helv,
@@ -645,7 +701,7 @@ Deno.serve(async (req) => {
     } else {
       // No custom placement (typical for bulk approvals): render the stage on
       // the shared, ordered approval sheet appended at the end of the PDF.
-      const ensured = ensureApprovalSheet(pdfDoc, helvBold, helv, layout);
+      const ensured = await ensureApprovalSheet(pdfDoc, helvBold, helv, layout);
       const sheet = ensured.page;
       sheetCreated = ensured.created;
       targetPageIndex = pdfDoc.getPageCount();
@@ -658,49 +714,47 @@ Deno.serve(async (req) => {
           `Archived by Internal Quality Assurance — ${approverName || "IQA"} · ${stageDate.toLocaleString()} · layout ${layout.name} v${layout.version} · stamp v${STAMP_VERSION}`,
         );
       } else {
-        sheet.drawRectangle({
-          x: box.x, y: box.y, width: box.w, height: box.h,
-          borderColor: rgb(0.15, 0.35, 0.6), borderWidth: 1,
-          color: rgb(0.98, 0.99, 1), opacity: 0.9,
-        });
-        sheet.drawText(stageTitle, {
-          x: box.x + 14, y: box.y + box.h - 20, size: stageCfg?.title_size ?? 10, font: helvBold, color: rgb(0.1, 0.25, 0.5),
-        });
-
-        // Keep every mark inside its own slot so stages can never overlap.
-        const maxSigW = Math.min(stageCfg?.sig_w ?? SIG_W, box.w * 0.5);
+        const titleBottom = drawSignedSlot(sheet, box, stageTitle, stageCfg?.title_size ?? 10, helvBold);
+        // Narrow slots (the columns of a landscape sheet) put the stamp under the
+        // signature instead of beside it. Every mark stays inside its own slot.
+        const narrow = box.w < 320;
+        const maxSigW = Math.min(stageCfg?.sig_w ?? SIG_W, narrow ? box.w - 28 : box.w * 0.5);
         const maxSigH = Math.min(stageCfg?.sig_h ?? SIG_H, box.h - 110);
-        const maxStamp = Math.min(stageCfg?.stamp_size ?? STAMP_W, box.h - 60);
+        const maxStamp = Math.min(stageCfg?.stamp_size ?? STAMP_W, narrow ? Math.min(box.w - 28, box.h * 0.35) : box.h - 60);
         const sigDims = sigImage.scaleToFit(maxSigW, maxSigH);
         const stampDims = stampImage ? stampImage.scaleToFit(maxStamp, maxStamp) : { width: maxStamp, height: maxStamp };
         const sigX = box.x + 14;
-        const sigY = box.y + box.h - 34 - sigDims.height;
+        const textW = narrow ? box.w - 28 : box.w - 28 - maxStamp - 24;
+        const sigY = Math.min(box.y + box.h - 34, titleBottom - 2) - sigDims.height;
         const lineY = sigY - 6;
+        const stampAt = narrow
+          ? { x: box.x + 14, y: box.y + 14 }
+          : { x: box.x + box.w - stampDims.width - 24, y: box.y + (box.h - 30 - stampDims.height) / 2 };
 
         if (autofill) {
           sheet.drawImage(sigImage, { x: sigX, y: sigY, width: sigDims.width, height: sigDims.height });
-          sheet.drawLine({ start: { x: sigX, y: lineY }, end: { x: sigX + Math.max(sigDims.width, 180), y: lineY }, thickness: 0.6 });
-          sheet.drawText(`Name: ${approverName}`, { x: sigX, y: lineY - 15, size: 9, font: helv });
-          sheet.drawText(`Role: ${STAGE_LABEL[stage]}`, { x: sigX, y: lineY - 29, size: 9, font: helv });
-          sheet.drawText(`Date: ${stageDate.toLocaleDateString()} · ${stageDate.toLocaleTimeString()}`, {
-            x: sigX, y: lineY - 43, size: 7.5, font: helv, color: rgb(0.35, 0.35, 0.35),
+          sheet.drawLine({ start: { x: sigX, y: lineY }, end: { x: sigX + Math.min(Math.max(sigDims.width, 180), box.w - 28), y: lineY }, thickness: 0.6, color: BRAND.navy });
+          let ty = drawWrapped(sheet, `Name: ${approverName}`, { x: sigX, y: lineY - 15, size: 9, font: helv, maxWidth: textW });
+          ty = drawWrapped(sheet, `Role: ${STAGE_LABEL[stage]}`, { x: sigX, y: ty - 2, size: 9, font: helv, maxWidth: textW });
+          ty = drawWrapped(sheet, `Date: ${stageDate.toLocaleDateString()} · ${stageDate.toLocaleTimeString()}`, {
+            x: sigX, y: ty - 2, size: 7.5, font: helv, color: BRAND.grey, maxWidth: textW,
           });
           if (stampImage) {
-            sheet.drawImage(stampImage, {
-              x: box.x + box.w - stampDims.width - 24,
-              y: box.y + (box.h - 30 - stampDims.height) / 2,
-              width: stampDims.width,
-              height: stampDims.height,
-            });
+            // In a column, the stamp sits just under the officer's details.
+            if (narrow) stampAt.y = Math.max(box.y + 14, ty - 10 - stampDims.height);
+            sheet.drawImage(stampImage, { ...stampAt, width: stampDims.width, height: stampDims.height });
           }
         } else {
-          sheet.drawText('Sign: ______________________________', { x: sigX, y: box.y + box.h - 55, size: 9, font: helv });
-          sheet.drawText('Name: ______________________________', { x: sigX, y: box.y + box.h - 80, size: 9, font: helv });
-          sheet.drawText('Date: ______________________________', { x: sigX, y: box.y + box.h - 105, size: 9, font: helv });
+          const top = titleBottom - 14;
+          sheet.drawText('Sign: ____________________________', { x: sigX, y: top - 16, size: 9, font: helv });
+          sheet.drawText('Name: ____________________________', { x: sigX, y: top - 41, size: 9, font: helv });
+          sheet.drawText('Date: ____________________________', { x: sigX, y: top - 66, size: 9, font: helv });
           if (stampImage) {
-            const cx = box.x + box.w - 70, cy = box.y + box.h / 2;
-            sheet.drawCircle({ x: cx, y: cy, size: Math.min(35, box.h / 2 - 20), borderWidth: 1, borderColor: rgb(0.3, 0.3, 0.3) });
-            sheet.drawText('STAMP', { x: cx - 14, y: cy - 3, size: 8, font: helvBold, color: rgb(0.4, 0.4, 0.4) });
+            const r = Math.min(35, box.h / 2 - 20, (box.w - 28) / 2);
+            const cx = narrow ? box.x + box.w - 14 - r : box.x + box.w - 70;
+            const cy = narrow ? box.y + 14 + r : box.y + box.h / 2;
+            sheet.drawCircle({ x: cx, y: cy, size: r, borderWidth: 1, borderColor: BRAND.muted });
+            sheet.drawText('STAMP', { x: cx - 14, y: cy - 3, size: 8, font: helvBold, color: BRAND.muted });
           }
         }
       }

@@ -8,6 +8,9 @@ import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { FileSignature } from 'lucide-react';
 import { useActiveStampLayout } from '@/hooks/useStampLayouts';
+import polytechnicLogo from '@/assets/polytechnic-logo.jpg';
+
+const INSTITUTION = 'The Nyamira National Polytechnic';
 
 const ROLE_LABEL: Record<string, string> = {
   HOD: 'Head of Department',
@@ -25,43 +28,56 @@ interface Props {
   inline?: boolean;
   /** Highlight the slot the current approver is about to fill. */
   highlightStage?: 'HOD' | 'IQA_REVIEW' | 'DP' | 'IQA';
+  /** The sheet follows the document: landscape documents get a landscape sheet. */
+  orientation?: 'portrait' | 'landscape';
 }
 
-export function ApprovalSheetBody({ docLabel, trainerName, highlightStage }: Omit<Props, 'inline' | 'triggerLabel' | 'className'>) {
+export function ApprovalSheetBody({ docLabel, trainerName, highlightStage, orientation = 'portrait' }: Omit<Props, 'inline' | 'triggerLabel' | 'className'>) {
   const { stages, headerTitle, label } = useActiveStampLayout();
   const total = stages.length;
+  const landscape = orientation === 'landscape';
 
   return (
-    <div className="mx-auto w-full max-w-[520px] bg-background border rounded shadow-sm p-6 aspect-[1/1.414] flex flex-col">
-      <p className="text-[13px] font-bold text-primary">{headerTitle}</p>
-      <p className="text-[8px] text-muted-foreground mt-1">
+    <div
+      className={`mx-auto w-full bg-white text-slate-900 border rounded shadow-sm p-5 flex flex-col ${landscape ? 'max-w-[680px] aspect-[1.414/1]' : 'max-w-[520px] aspect-[1/1.414]'}`}
+    >
+      <div className="flex items-center gap-3">
+        <img src={polytechnicLogo} alt="" className="w-10 h-10 object-contain shrink-0" />
+        <div className="min-w-0">
+          <p className="text-[12px] font-bold text-sky-800 leading-tight">{INSTITUTION}</p>
+          <p className="text-[8px] text-slate-500">Electronic Document Management System</p>
+          <p className="text-[11px] font-bold text-sky-800 mt-0.5">{headerTitle}</p>
+        </div>
+      </div>
+      <div className="h-[2px] bg-sky-500 mt-2" />
+      <div className="h-[2px] w-1/6 bg-green-600" />
+      <p className="text-[8px] text-slate-500 mt-1 mb-2">
         System-generated. Each stage below is signed in order by the responsible officer.
       </p>
-      <div className="h-px bg-primary my-2" />
       {(docLabel || trainerName) && (
         <p className="text-[8px] text-muted-foreground mb-2">
           {docLabel}{docLabel && trainerName ? ' · ' : ''}{trainerName}
         </p>
       )}
 
-      <div className="flex-1 flex flex-col gap-2">
+      <div className={`flex-1 flex gap-2 ${landscape ? 'flex-row' : 'flex-col'}`}>
         {stages.map((s) => {
           const active = highlightStage === s.stage;
           return (
             <div
               key={s.stage}
-              className={`flex-1 border rounded-sm px-3 py-2 relative ${active ? 'border-primary bg-primary/10' : 'border-primary/40 bg-primary/5'}`}
+              className={`flex-1 min-w-0 border px-3 py-2 relative ${active ? 'border-sky-500 border-t-4 bg-sky-50' : 'border-sky-200'}`}
             >
-              <p className="text-[9px] font-bold text-primary">{s.title}</p>
+              <p className={`text-[9px] font-bold text-sky-800 ${active ? 'pr-14' : ''}`}>{s.title}</p>
               <div className="mt-3 h-5 border-b border-foreground/40 w-2/5" />
               <p className="text-[8px] mt-1">Name: ____________________</p>
               <p className="text-[8px]">Role: {ROLE_LABEL[s.stage] || s.stage}</p>
               <p className="text-[7px] text-muted-foreground">Date &amp; time: recorded on approval</p>
               <div
-                className="absolute right-3 top-1/2 -translate-y-1/2 rounded-full border border-dashed border-muted-foreground/60 flex items-center justify-center"
+                className={`${landscape ? 'mt-3' : 'absolute right-3 top-1/2 -translate-y-1/2'} rounded-full border border-dashed border-slate-400 flex items-center justify-center`}
                 style={{ width: Math.round(s.stamp_size * 0.45), height: Math.round(s.stamp_size * 0.45) }}
               >
-                <span className="text-[7px] text-muted-foreground">STAMP</span>
+                <span className="text-[7px] text-slate-500">STAMP</span>
               </div>
               {active && <Badge className="absolute right-2 top-2 text-[8px]">Your slot</Badge>}
             </div>
@@ -81,6 +97,7 @@ export function ApprovalSheetBody({ docLabel, trainerName, highlightStage }: Omi
 
 export function ApprovalSheetPreview({ docLabel, trainerName, triggerLabel, className, highlightStage }: Props) {
   const [open, setOpen] = useState(false);
+  const [orientation, setOrientation] = useState<'portrait' | 'landscape'>('portrait');
   const { label } = useActiveStampLayout();
 
   return (
@@ -100,14 +117,30 @@ export function ApprovalSheetPreview({ docLabel, trainerName, triggerLabel, clas
             </DialogDescription>
           </DialogHeader>
 
-          <ApprovalSheetBody docLabel={docLabel} trainerName={trainerName} highlightStage={highlightStage} />
+          <SheetOrientationToggle value={orientation} onChange={setOrientation} />
+          <ApprovalSheetBody docLabel={docLabel} trainerName={trainerName} highlightStage={highlightStage} orientation={orientation} />
 
           <p className="text-xs text-muted-foreground">
             Approvers may instead place their signature directly on a page of the document. In that case this
             sheet still records the stage details for audit purposes. IQAO archival is recorded in the footer.
+            The sheet follows the document: a landscape document gets a landscape sheet.
           </p>
         </DialogContent>
       </Dialog>
     </>
+  );
+}
+
+/** Switch between the portrait and landscape versions of the sheet preview. */
+export function SheetOrientationToggle({ value, onChange }: { value: 'portrait' | 'landscape'; onChange: (v: 'portrait' | 'landscape') => void }) {
+  return (
+    <div className="flex items-center gap-2 text-sm" role="group" aria-label="Sheet orientation">
+      <span className="text-muted-foreground">For a document in</span>
+      {(['portrait', 'landscape'] as const).map((o) => (
+        <Button key={o} type="button" size="sm" variant={value === o ? 'default' : 'outline'} aria-pressed={value === o} onClick={() => onChange(o)}>
+          {o === 'portrait' ? 'Portrait' : 'Landscape'}
+        </Button>
+      ))}
+    </div>
   );
 }
