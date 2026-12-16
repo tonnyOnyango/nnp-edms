@@ -2,7 +2,7 @@ import { corsHeaders } from "npm:@supabase/supabase-js@2.95.0/cors";
 import { createClient } from "npm:@supabase/supabase-js@2.95.0";
 
 import { DRIVE_BASE as GATEWAY, driveCredentials } from "../_shared/drive.ts";
-import { sameDemoSide } from "../_shared/demo.ts";
+import { hodDepartments, sameDemoSide } from "../_shared/demo.ts";
 
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: corsHeaders });
@@ -45,8 +45,7 @@ Deno.serve(async (req) => {
       if (roles.has("DP_ACADEMICS") || roles.has("IQA") || roles.has("SUPER_ADMIN")) {
         allowed = true;
       } else if (roles.has("HOD")) {
-        const { data: profile } = await admin.from("profiles").select("department").eq("user_id", callerId).maybeSingle();
-        allowed = profile?.department === doc.department;
+        allowed = (await hodDepartments(admin, callerId)).includes(String(doc.department));
       }
     }
     if (allowed && !(await sameDemoSide(admin, callerId, doc.department))) allowed = false;

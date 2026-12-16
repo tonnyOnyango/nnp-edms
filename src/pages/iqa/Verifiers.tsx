@@ -15,8 +15,8 @@ import { Switch } from '@/components/ui/switch';
 import { Badge } from '@/components/ui/badge';
 import { Checkbox } from '@/components/ui/checkbox';
 import { toast } from 'sonner';
-import { DEPARTMENTS } from '@/lib/sessions';
 import { Loader2, UserPlus, Trash2, Edit2, X, Save } from 'lucide-react';
+import { useDepartments } from '@/hooks/useDepartments';
 
 interface Verifier {
   id: string; full_name: string; email: string;
@@ -30,6 +30,7 @@ const blank: Omit<Verifier, 'id'> = {
 };
 
 export default function Verifiers() {
+  const { active: DEPARTMENTS } = useDepartments();
   const { currentUser, activeRole, loading } = useAuth();
   const [rows, setRows] = useState<Verifier[]>([]);
   const [loadingRows, setLoadingRows] = useState(false);
@@ -174,6 +175,7 @@ function EditForm({ draft, setDraft, save, cancel, busy, toggleDept }: {
   save: () => void; cancel: () => void; busy: boolean;
   toggleDept: (d: string) => void;
 }) {
+  const { active: DEPARTMENTS } = useDepartments();
   return (
     <div className="border rounded p-3 space-y-2 bg-muted/30">
       <div className="grid grid-cols-2 gap-2">

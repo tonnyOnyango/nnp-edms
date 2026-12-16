@@ -26,15 +26,15 @@ function Stat({ label, value, tone = 'default' }: { label: string; value: string
 }
 
 /* ---------------- HOD ---------------- */
-export function HodBlock({ department }: { department: string }) {
+export function HodBlock({ departments }: { departments: string[] }) {
   const { data, isLoading } = useQuery({
-    queryKey: ['dash-hod', department],
-    enabled: !!department,
+    queryKey: ['dash-hod', departments.join('|')],
+    enabled: departments.length > 0,
     queryFn: async () => {
       const { data: docs } = await supabase
         .from('documents')
         .select('id, status, submitted_at, hod_approved_at, trainer_id')
-        .eq('department', department);
+        .in('department', departments);
       return docs || [];
     },
   });

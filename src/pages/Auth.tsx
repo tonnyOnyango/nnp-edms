@@ -14,9 +14,10 @@ import { Loader2 } from 'lucide-react';
 import { Separator } from '@/components/ui/separator';
 import polytechnicLogo from '@/assets/polytechnic-logo.jpg';
 import { Footer } from '@/components/layout/Footer';
-import { DEPARTMENTS } from '@/lib/sessions';
+import { useDepartments } from '@/hooks/useDepartments';
 
 export default function Auth() {
+  const { active: DEPARTMENTS, sectionsOf } = useDepartments();
   const navigate = useNavigate();
   const [loading, setLoading] = useState(false);
   // Shown once after the idle timer signed this person out.
@@ -39,6 +40,7 @@ export default function Auth() {
   const [fullName, setFullName] = useState('');
   const [pfNumber, setPfNumber] = useState('');
   const [department, setDepartment] = useState('');
+  const [section, setSection] = useState('');
 
   const handleLogin = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -57,7 +59,7 @@ export default function Auth() {
 
   const handleSignup = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!fullName || !department) {
+    if (!fullName || !department || (sectionsOf(department).length > 0 && !section)) {
       toast({ title: 'Missing fields', description: 'Please fill in all fields', variant: 'destructive' });
       return;
     }
@@ -70,6 +72,7 @@ export default function Auth() {
           full_name: fullName,
           pf_number: pfNumber,
           department: department,
+          section: section || null,
         },
       },
     });
@@ -243,13 +246,24 @@ export default function Auth() {
                 </div>
                 <div>
                   <Label>Department</Label>
-                  <Select value={department} onValueChange={setDepartment} required>
+                  <Select value={department} onValueChange={(v) => { setDepartment(v); setSection(''); }} required>
                     <SelectTrigger className="mt-1"><SelectValue placeholder="Select your department" /></SelectTrigger>
                     <SelectContent>
                       {DEPARTMENTS.map((d) => <SelectItem key={d} value={d}>{d}</SelectItem>)}
                     </SelectContent>
                   </Select>
                 </div>
+                {sectionsOf(department).length > 0 && (
+                  <div>
+                    <Label>Section</Label>
+                    <Select value={section} onValueChange={setSection} required>
+                      <SelectTrigger className="mt-1"><SelectValue placeholder="Select your section" /></SelectTrigger>
+                      <SelectContent>
+                        {sectionsOf(department).map((x) => <SelectItem key={x} value={x}>{x}</SelectItem>)}
+                      </SelectContent>
+                    </Select>
+                  </div>
+                )}
                 <div>
                   <Label>Password</Label>
                   <Input type="password" value={signupPassword} onChange={e => setSignupPassword(e.target.value)} placeholder="Min 6 characters" required minLength={6} className="mt-1" />

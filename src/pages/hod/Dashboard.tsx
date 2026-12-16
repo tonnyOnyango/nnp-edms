@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react';
-import { useQuery } from '@tanstack/react-query';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { supabase } from '@/integrations/supabase/client';
 import { useAuth } from '@/contexts/AuthContext';
 import { PageHeader } from '@/components/common/PageHeader';
@@ -8,23 +8,30 @@ import { Input } from '@/components/ui/input';
 import { Badge } from '@/components/ui/badge';
 import { Loader2, Search, AlertTriangle } from 'lucide-react';
 import { ONE_TIME_DOC_TYPES } from '@/lib/sessions';
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
+import { HodDepartmentPicker } from '@/components/common/HodDepartmentPicker';
+import { useHodScope } from '@/hooks/useHodScope';
+import { useDepartments } from '@/hooks/useDepartments';
+import { toast } from '@/hooks/use-toast';
 
 export default function HodDashboard() {
-  const { currentUser } = useAuth();
-  const dept = currentUser?.department || '';
+  useAuth();
+  const hod = useHodScope();
+  const { sectionsOf } = useDepartments();
+  const qc = useQueryClient();
   const [search, setSearch] = useState('');
 
   const { data, isLoading } = useQuery({
-    queryKey: ['hod-dashboard', dept],
-    enabled: !!dept,
+    queryKey: ['hod-dashboard', hod.scope.join('|')],
+    enabled: hod.scope.length > 0,
     queryFn: async () => {
       const [trainersRes, docsRes, configsRes] = await Promise.all([
-        supabase.from('profiles').select('user_id, full_name, email, pf_number, department').eq('department', dept),
-        supabase.from('documents').select('*').eq('department', dept),
-        supabase.from('unit_session_config' as never).select('*').eq('department', dept),
+        supabase.from('profiles').select('*').in('department', hod.scope),
+        supabase.from('documents').select('*').in('department', hod.scope),
+        supabase.from('unit_session_config' as never).select('*').in('department', hod.scope),
       ]);
       return {
-        trainers: trainersRes.data || [],
+        trainers: (trainersRes.data || []) as Array<{ user_id: string; full_name: string; email: string; pf_number: string | null; department: string | null; section?: string | null }>,
         docs: docsRes.data || [],
         configs: (configsRes.data || []) as unknown as Array<{ trainer_id: string; unit_code: string; unit_name: string | null }>,
       };
@@ -55,7 +62,8 @@ export default function HodDashboard() {
 
   return (
     <div className="space-y-4">
-      <PageHeader title="Trainer Dashboard" subtitle={`${dept} • ${rows.length} trainer(s)`} />
+      <PageHeader title="Trainer Dashboard" subtitle={`${hod.label} • ${rows.length} trainer(s)`} />
+      <HodDepartmentPicker />
       <div className="relative">
         <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground" />
         <Input value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Search trainer…" className="pl-9" />
@@ -71,6 +79,7 @@ export default function HodDashboard() {
               <div>
                 <p className="text-sm font-semibold">{r.full_name}</p>
                 <p className="text-xs text-muted-foreground">{r.email}{r.pf_number ? ` • ${r.pf_number}` : ''}</p>
+                {hod.multiple && <p className="text-xs text-muted-foreground">{r.department}</p>}
               </div>
               <Badge variant="secondary" className="text-[0.6875rem]">{r.unitCount} unit(s)</Badge>
             </div>
@@ -80,6 +89,26 @@ export default function HodDashboard() {
               <Stat label="Rejected" value={r.rejected} tone="destructive" />
               <Stat label="Missing one-time" value={`${r.missingOneTime}/${r.expectedOneTime}`} tone={r.missingOneTime > 0 ? 'warning' : 'primary'} />
             </div>
+            {sectionsOf(r.department).length > 0 && (
+              <div className="flex flex-wrap items-center gap-2 text-sm">
+                <span className="text-muted-foreground">Section</span>
+                <Select
+                  value={r.section || ''}
+                  onValueChange={async (v) => {
+                    const { error } = await supabase.rpc('set_profile_section' as never, { _user_id: r.user_id, _section: v } as never);
+                    if (error) toast({ title: 'Could not change the section', description: error.message, variant: 'destructive' });
+                    else { toast({ title: `${r.full_name}: ${v}` }); qc.invalidateQueries({ queryKey: ['hod-dashboard'] }); }
+                  }}
+                >
+                  <SelectTrigger className="h-9 w-full sm:w-[16rem]" aria-label={`Section for ${r.full_name}`}>
+                    <SelectValue placeholder="Not set yet" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {sectionsOf(r.department).map((x) => <SelectItem key={x} value={x}>{x}</SelectItem>)}
+                  </SelectContent>
+                </Select>
+              </div>
+            )}
             {r.missingOneTime > 0 && (
               <div className="flex items-center gap-1.5 text-xs text-amber-700 dark:text-amber-400">
                 <AlertTriangle className="w-3 h-3" /> {r.missingOneTime} one-time document(s) outstanding

@@ -72,8 +72,8 @@ export default function Dashboard() {
           </div>
 
           {/* Role-aware live widgets */}
-          {activeRole === 'HOD' && currentUser.department && (
-            <div className="mb-6"><HodBlock department={currentUser.department} /></div>
+          {activeRole === 'HOD' && currentUser.hodDepartments.length > 0 && (
+            <div className="mb-6"><HodBlock departments={currentUser.hodDepartments} /></div>
           )}
           {activeRole === 'DP_ACADEMICS' && <div className="mb-6"><DpBlock /></div>}
           {activeRole === 'IQA' && <div className="mb-6"><IqaBlock /></div>}

@@ -10,13 +10,14 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Loader2, Save, RotateCcw } from 'lucide-react';
 import { toast } from 'sonner';
-import { DEPARTMENTS } from '@/lib/sessions';
+import { useDepartments } from '@/hooks/useDepartments';
 
 interface Row { department: string; active: number; capacity: number; }
 
 const DEFAULT = 10;
 
 export default function PackCapacity() {
+  const { active: DEPARTMENTS } = useDepartments();
   const { currentUser, activeRole, loading } = useAuth();
   const [rows, setRows] = useState<Row[]>([]);
   const [drafts, setDrafts] = useState<Record<string, number>>({});
@@ -52,7 +53,7 @@ export default function PackCapacity() {
     setDrafts(d);
   };
 
-  useEffect(() => { if (canUse) load(); }, [canUse]);
+  useEffect(() => { if (canUse) load(); }, [canUse, DEPARTMENTS]);
 
   if (loading) return null;
   if (!currentUser) return <Navigate to="/auth" replace />;

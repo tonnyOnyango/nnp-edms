@@ -16,9 +16,9 @@ import { toast } from '@/hooks/use-toast';
 import { Search, X, Loader2, Trash2 } from 'lucide-react';
 import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { Link } from 'react-router-dom';
-import { DEPARTMENTS } from '@/lib/sessions';
 import { DEMO_DEPARTMENT, isDemoDepartment } from '@/lib/demo';
 import { ClearDemoDataCard } from '@/components/admin/ClearDemoDataCard';
+import { useDepartments } from '@/hooks/useDepartments';
 
 const ALL_ROLES: UserRole[] = ['TRAINER', 'HOD', 'DP_ACADEMICS', 'IQA', 'SUPER_ADMIN'];
 
@@ -28,10 +28,12 @@ interface UserWithRoles {
   fullName: string;
   email: string;
   department: string | null;
+  section: string | null;
   roles: UserRole[];
 }
 
 export default function ManageUsers() {
+  const { active: DEPARTMENTS, sectionsOf } = useDepartments();
   const { currentUser, activeRole } = useAuth();
   const [users, setUsers] = useState<UserWithRoles[]>([]);
   const [loading, setLoading] = useState(true);
@@ -55,6 +57,7 @@ export default function ManageUsers() {
         fullName: p.full_name,
         email: p.email,
         department: p.department,
+        section: (p as { section?: string | null }).section ?? null,
         roles: (roles?.filter(r => r.user_id === p.user_id).map(r => r.role) as UserRole[]) || [],
       }));
       setUsers(mapped);
@@ -90,6 +93,12 @@ export default function ManageUsers() {
   const requestDepartment = (user: UserWithRoles, department: string) => {
     if (isDemoDepartment(department) !== isDemoDepartment(user.department)) setDemoMove({ user, department });
     else updateDepartment(user.userId, department);
+  };
+
+  const updateSection = async (userId: string, section: string) => {
+    const { error } = await supabase.rpc('set_profile_section' as never, { _user_id: userId, _section: section } as never);
+    if (error) toast({ title: 'Error', description: error.message, variant: 'destructive' });
+    else { toast({ title: 'Section updated' }); fetchUsers(); }
   };
 
   const updateDepartment = async (userId: string, department: string) => {
@@ -139,6 +148,13 @@ export default function ManageUsers() {
           </TabsTrigger>
         </TabsList>
       </Tabs>
+
+      {isSuperAdmin && (
+        <p className="text-sm text-muted-foreground">
+          Departments, sections and HODs who head more than one department are set on the{' '}
+          <Link to="/admin/departments" className="text-primary underline-offset-2 hover:underline">Departments</Link> page.
+        </p>
+      )}
 
       <div className="relative">
         <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground" />
@@ -193,6 +209,16 @@ export default function ManageUsers() {
                           {isSuperAdmin && <SelectItem value={DEMO_DEPARTMENT}>Demo (demo accounts)</SelectItem>}
                         </SelectContent>
                       </Select>
+                      {sectionsOf(user.department).length > 0 && (
+                        <Select value={user.section || ''} onValueChange={(v) => updateSection(user.userId, v)}>
+                          <SelectTrigger className="mt-1 w-[200px] h-8 text-xs" aria-label={`Section for ${user.fullName}`}>
+                            <SelectValue placeholder="Section not set" />
+                          </SelectTrigger>
+                          <SelectContent>
+                            {sectionsOf(user.department).map((x) => <SelectItem key={x} value={x}>{x}</SelectItem>)}
+                          </SelectContent>
+                        </Select>
+                      )}
                     </TableCell>
                     <TableCell>
                       <div className="flex flex-wrap gap-1">

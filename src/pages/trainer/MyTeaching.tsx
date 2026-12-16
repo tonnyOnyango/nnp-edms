@@ -18,7 +18,6 @@ import { useMyUnitConfigs, useUpsertUnitConfig } from '@/hooks/useUnitSessionCon
 import { useCourses } from '@/hooks/useCourses';
 import { useCurrentSession } from '@/hooks/useAcademicSession';
 import {
-  DEPARTMENTS,
   ONE_TIME_DOC_TYPES,
   WEEKLY_DOC_TYPES,
   SESSION_LEVEL_DOC_TYPES,
@@ -30,8 +29,10 @@ import {
   type SessionTerm,
   type CourseType,
 } from '@/lib/sessions';
+import { useDepartments } from '@/hooks/useDepartments';
 
 export default function MyTeaching() {
+  const { active: DEPARTMENTS } = useDepartments();
   const { currentUser } = useAuth();
   const current = getCurrentSession();
   const sessionOptions = useMemo(() => getSessionOptions(), []);

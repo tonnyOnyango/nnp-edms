@@ -96,19 +96,21 @@ export function useAllDocuments() {
   });
 }
 
-export function useDocumentsByDepartment(department: string) {
+/** Documents of one or more departments (a HOD may head several). */
+export function useDocumentsByDepartment(department: string | string[]) {
+  const departments = (Array.isArray(department) ? department : [department]).filter(Boolean);
   return useQuery({
-    queryKey: ['documents', 'dept-all', department],
+    queryKey: ['documents', 'dept-all', departments.join('|')],
     queryFn: async () => {
       const { data, error } = await supabase
         .from('documents')
         .select('*, teaching_assignments(*)')
-        .eq('department', department)
+        .in('department', departments)
         .order('submitted_at', { ascending: false });
       if (error) throw error;
       return attachTrainerProfiles(data);
     },
-    enabled: !!department,
+    enabled: departments.length > 0,
   });
 }
 export function useDocumentsByAssignment(assignmentId: string) {

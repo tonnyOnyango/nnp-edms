@@ -7,9 +7,9 @@ import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { toast } from '@/hooks/use-toast';
-import { DEPARTMENTS } from '@/lib/sessions';
 import { useUpsertCourse, type CourseRow } from '@/hooks/useCourses';
 import { Download, Loader2, Upload, X } from 'lucide-react';
+import { useDepartments } from '@/hooks/useDepartments';
 
 type RowStatus = 'NEW' | 'UPDATE' | 'ERROR';
 
@@ -25,12 +25,14 @@ interface ParsedRow {
 interface Props {
   /** Existing courses, used to tell "new" from "update". */
   existing: CourseRow[];
-  /** When set (HOD), only this department may be imported. */
-  lockedDepartment?: string | null;
+  /** When set (HOD), only these departments may be imported. */
+  lockedDepartments?: string[] | null;
   onImported?: () => void;
 }
 
-export function CourseBulkImport({ existing, lockedDepartment, onImported }: Props) {
+export function CourseBulkImport({ existing, lockedDepartments, onImported }: Props) {
+  const { active: allDepartments } = useDepartments();
+  const DEPARTMENTS = lockedDepartments?.length ? lockedDepartments : allDepartments;
   const inputRef = useRef<HTMLInputElement>(null);
   const [rows, setRows] = useState<ParsedRow[] | null>(null);
   const [fileName, setFileName] = useState('');
@@ -42,7 +44,7 @@ export function CourseBulkImport({ existing, lockedDepartment, onImported }: Pro
     const wb = XLSX.utils.book_new();
     const ws = XLSX.utils.aoa_to_sheet([
       ['department', 'code', 'name'],
-      [lockedDepartment || DEPARTMENTS[0], 'DICT', 'Diploma in Information Communication Technology'],
+      [DEPARTMENTS[0], 'DICT', 'Diploma in Information Communication Technology'],
     ]);
     ws['!cols'] = [{ wch: 38 }, { wch: 14 }, { wch: 48 }];
     XLSX.utils.book_append_sheet(wb, ws, 'Courses');
@@ -74,8 +76,9 @@ export function CourseBulkImport({ existing, lockedDepartment, onImported }: Pro
 
         let error: string | undefined;
         if (!department) error = 'Department is missing';
-        else if (!DEPARTMENTS.includes(department)) error = `Unknown department "${department}"`;
-        else if (lockedDepartment && department !== lockedDepartment) error = `You may only import courses for ${lockedDepartment}`;
+        else if (!DEPARTMENTS.includes(department)) error = lockedDepartments?.length
+          ? `You may only import courses for ${lockedDepartments.join(' or ')}`
+          : `Unknown department "${department}"`;
         else if (!code) error = 'Course code is missing';
         else if (code.length > 20) error = 'Course code is longer than 20 characters';
         else if (!name) error = 'Course name is missing';

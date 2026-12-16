@@ -7,9 +7,9 @@ import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { Input } from '@/components/ui/input';
 import { toast } from '@/hooks/use-toast';
-import { DEPARTMENTS } from '@/lib/sessions';
 import { DriveRetryPanel } from '@/components/admin/DriveRetryPanel';
 import { Loader2, CheckCircle2, XCircle, RefreshCw, PlayCircle, FolderCog, Search, Building2 } from 'lucide-react';
+import { useDepartments } from '@/hooks/useDepartments';
 
 
 type Step = { name: string; ok?: boolean; latency_ms?: number; detail?: unknown };
@@ -31,6 +31,7 @@ function StatusPill({ ok }: { ok: boolean }) {
 }
 
 export default function IntegrationHealth() {
+  const { active: DEPARTMENTS } = useDepartments();
   const { currentUser, activeRole } = useAuth();
   const [runs, setRuns] = useState<Run[]>([]);
   const [folders, setFolders] = useState<FolderRow[]>([]);

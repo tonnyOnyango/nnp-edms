@@ -45,7 +45,7 @@ export function useRoleGuard() {
           );
         }
         if (isActive('HOD') && has('HOD') && doc.status === 'SUBMITTED') {
-          return !currentUser?.department || doc.department === currentUser.department;
+          return !!doc.department && (currentUser?.hodDepartments ?? []).includes(doc.department);
         }
         if (isActive('IQA') && has('IQA') && doc.status === 'HOD_APPROVED') return true;
         if (isActive('DP_ACADEMICS') && has('DP_ACADEMICS') && doc.status === 'IQA_REVIEWED') return true;

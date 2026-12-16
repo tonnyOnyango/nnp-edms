@@ -43,7 +43,7 @@ const NEXT_STAGE_NOTE: Record<string, string> = {
 
 const STAMP_VERSION = "3.0.0";
 import { DRIVE_BASE as GATEWAY, driveCredentials } from "../_shared/drive.ts";
-import { sameDemoSide } from "../_shared/demo.ts";
+import { hodDepartments, sameDemoSide } from "../_shared/demo.ts";
 
 /** A single signing slot on the approval sheet. */
 interface StageLayout {
@@ -382,6 +382,13 @@ Deno.serve(async (req) => {
     if (!docStatus) {
       return new Response(JSON.stringify({ error: "Document not found" }), {
         status: 404, headers: { ...corsHeaders, "Content-Type": "application/json" },
+      });
+    }
+    // A HOD stamps only documents of the departments they head.
+    if (stage === "HOD" && !callerRoles.has("SUPER_ADMIN")
+        && !(await hodDepartments(supabase, callerId)).includes(String(docStatus.department))) {
+      return new Response(JSON.stringify({ error: "This document belongs to a department you don't head" }), {
+        status: 403, headers: { ...corsHeaders, "Content-Type": "application/json" },
       });
     }
     // Demo approvers act only on demo documents, real approvers only on real ones.

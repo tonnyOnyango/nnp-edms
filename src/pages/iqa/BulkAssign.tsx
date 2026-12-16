@@ -13,7 +13,7 @@ import { Label } from '@/components/ui/label';
 import { Badge } from '@/components/ui/badge';
 import { Loader2, Users } from 'lucide-react';
 import { toast } from 'sonner';
-import { DEPARTMENTS } from '@/lib/sessions';
+import { useDepartments } from '@/hooks/useDepartments';
 
 interface Pack { id: string; department: string; session_year: number; session_term: string; token: string; expires_at: string; revoked_at: string | null; }
 interface Verifier { id: string; full_name: string; email: string; organisation: string | null; departments: string[] | null; active: boolean; }
@@ -21,6 +21,7 @@ interface Verifier { id: string; full_name: string; email: string; organisation:
 const STATUS_OPTS = ['ACTIVE', 'ALL'] as const;
 
 export default function BulkAssign() {
+  const { active: DEPARTMENTS } = useDepartments();
   const { currentUser, activeRole, loading } = useAuth();
   const [dept, setDept] = useState('ALL');
   const [status, setStatus] = useState<typeof STATUS_OPTS[number]>('ACTIVE');

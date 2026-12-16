@@ -8,26 +8,34 @@ import { Badge } from '@/components/ui/badge';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { useAuth } from '@/contexts/AuthContext';
 import { useCourses, useUpsertCourse, useDeleteCourse } from '@/hooks/useCourses';
-import { DEPARTMENTS } from '@/lib/sessions';
 import { toast } from '@/hooks/use-toast';
 import { GraduationCap, Loader2, Plus, Trash2 } from 'lucide-react';
 import { CourseBulkImport } from '@/components/admin/CourseBulkImport';
+import { useDepartments } from '@/hooks/useDepartments';
 
 /**
  * Courses sit between a department and the units trainers key in.
  * Super Admin manages every department; a HOD manages only their own.
  */
 export default function Courses() {
+  const { active: DEPARTMENTS } = useDepartments();
   const { currentUser, activeRole } = useAuth();
   const isHodScoped = activeRole === 'HOD';
-  const defaultDept = isHodScoped ? (currentUser?.department || '') : '';
+  // A HOD manages courses for every department they head.
+  const hodDepts = isHodScoped ? (currentUser?.hodDepartments ?? []) : [];
+  const deptOptions = isHodScoped ? hodDepts : DEPARTMENTS;
+  const defaultDept = isHodScoped ? (hodDepts[0] || '') : '';
 
   const [department, setDepartment] = useState(defaultDept);
   const [code, setCode] = useState('');
   const [name, setName] = useState('');
-  const [filterDept, setFilterDept] = useState<string>(defaultDept || 'ALL');
+  const [filterDept, setFilterDept] = useState<string>(isHodScoped && hodDepts.length === 1 ? defaultDept : 'ALL');
 
-  const { data: courses = [], isLoading } = useCourses(filterDept === 'ALL' ? null : filterDept);
+  const { data: fetchedCourses = [], isLoading } = useCourses(filterDept === 'ALL' ? null : filterDept);
+  const courses = useMemo(
+    () => (isHodScoped ? fetchedCourses.filter((c) => hodDepts.includes(c.department)) : fetchedCourses),
+    [fetchedCourses, isHodScoped, hodDepts],
+  );
   const upsert = useUpsertCourse();
   const del = useDeleteCourse();
 
@@ -64,10 +72,10 @@ export default function Courses() {
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
             <div>
               <Label className="text-sm">Department</Label>
-              <Select value={department} onValueChange={setDepartment} disabled={isHodScoped}>
+              <Select value={department} onValueChange={setDepartment} disabled={isHodScoped && hodDepts.length < 2}>
                 <SelectTrigger className="mt-1.5"><SelectValue placeholder="Select department" /></SelectTrigger>
                 <SelectContent>
-                  {(isHodScoped && currentUser?.department ? [currentUser.department] : DEPARTMENTS).map((d) => (
+                  {deptOptions.map((d) => (
                     <SelectItem key={d} value={d}>{d}</SelectItem>
                   ))}
                 </SelectContent>
@@ -89,15 +97,15 @@ export default function Courses() {
         </CardContent>
       </Card>
 
-      <CourseBulkImport existing={courses} lockedDepartment={isHodScoped ? currentUser?.department || null : null} />
+      <CourseBulkImport existing={courses} lockedDepartments={isHodScoped ? hodDepts : null} />
 
-      {!isHodScoped && (
+      {deptOptions.length > 1 && (
         <div className="mb-3 flex justify-end">
           <Select value={filterDept} onValueChange={setFilterDept}>
             <SelectTrigger className="w-full sm:w-[260px] h-8 text-xs"><SelectValue /></SelectTrigger>
             <SelectContent>
-              <SelectItem value="ALL">All departments</SelectItem>
-              {DEPARTMENTS.map((d) => <SelectItem key={d} value={d}>{d}</SelectItem>)}
+              <SelectItem value="ALL">{isHodScoped ? 'All my departments' : 'All departments'}</SelectItem>
+              {deptOptions.map((d) => <SelectItem key={d} value={d}>{d}</SelectItem>)}
             </SelectContent>
           </Select>
         </div>

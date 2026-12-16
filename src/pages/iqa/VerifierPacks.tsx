@@ -16,12 +16,12 @@ import { Badge } from '@/components/ui/badge';
 import { Checkbox } from '@/components/ui/checkbox';
 import { Switch } from '@/components/ui/switch';
 import { toast } from 'sonner';
-import { DEPARTMENTS } from '@/lib/sessions';
 import { Copy, Loader2, ShieldCheck, Link2, Ban, Users, MessageSquare, Settings2, ListChecks, Trash2 } from 'lucide-react';
 import { PackAnalyticsPanel } from '@/components/iqa/PackAnalyticsPanel';
 import { AssignVerifiersModal } from '@/components/iqa/AssignVerifiersModal';
 import { useDocTypePolicies, policyFor } from '@/hooks/useDocTypePolicy';
 import { logSecurityEvent, isPermissionDenied } from '@/lib/securityEvents';
+import { useDepartments } from '@/hooks/useDepartments';
 
 interface PackRow {
   id: string; department: string; session_year: number; session_term: string;
@@ -40,6 +40,7 @@ const DOC_TYPES = [
 ];
 
 export default function VerifierPacks() {
+  const { active: DEPARTMENTS } = useDepartments();
   const { currentUser, activeRole, loading } = useAuth();
   const { data: policies } = useDocTypePolicies();
 

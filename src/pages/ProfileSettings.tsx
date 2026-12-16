@@ -13,9 +13,10 @@ import { toast } from '@/hooks/use-toast';
 import { Loader2, Save, Upload, CheckCircle2, AlertCircle, Trash2 } from 'lucide-react';
 import { SignatureCreator } from '@/components/common/SignatureCreator';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
-import { DEPARTMENTS } from '@/lib/sessions';
+import { useDepartments } from '@/hooks/useDepartments';
 
 export default function ProfileSettings() {
+  const { active: DEPARTMENTS, sectionsOf } = useDepartments();
   const { currentUser, activeRole } = useAuth();
   const [fullName, setFullName] = useState('');
   const [pfNumber, setPfNumber] = useState('');
@@ -23,6 +24,9 @@ export default function ProfileSettings() {
   // Department as stored; once set, only a system admin may change it (Drive
   // folders are created per department, so a change misfiles documents).
   const [savedDepartment, setSavedDepartment] = useState('');
+  // Section: chosen once by the trainer; after that only their HOD or the admin changes it.
+  const [section, setSection] = useState('');
+  const [savedSection, setSavedSection] = useState('');
   const [signatureUrl, setSignatureUrl] = useState<string | null>(null);
   const [stampUrl, setStampUrl] = useState<string | null>(null);
   const [stampRequired, setStampRequired] = useState(true);
@@ -62,6 +66,8 @@ export default function ProfileSettings() {
         setPfNumber((d.pf_number as string) || '');
         setDepartment((d.department as string) || '');
         setSavedDepartment((d.department as string) || '');
+        setSection((d.section as string) || '');
+        setSavedSection((d.section as string) || '');
         setSignatureUrl(await resolvePreview((d.signature_url as string) || null));
         setStampUrl(await resolvePreview((d.stamp_url as string) || null));
         setStampRequired(d.stamp_required !== false);
@@ -139,20 +145,27 @@ export default function ProfileSettings() {
 
   const isSuperAdmin = !!currentUser?.roles.includes('SUPER_ADMIN');
   const departmentLocked = !isSuperAdmin && !!savedDepartment.trim();
+  const sectionChoices = sectionsOf(department);
+  const sectionLocked = !isSuperAdmin && !!savedSection.trim();
+  const sectionChanged = !sectionLocked && section !== savedSection && sectionChoices.includes(section);
 
   const handleSave = async () => {
     if (!currentUser) return;
     setLoading(true);
     const { error } = await supabase
       .from('profiles')
-      .update(departmentLocked
-        ? { full_name: fullName, pf_number: pfNumber }
-        : { full_name: fullName, pf_number: pfNumber, department })
+      .update({
+        full_name: fullName,
+        pf_number: pfNumber,
+        ...(departmentLocked ? {} : { department }),
+        ...(sectionChanged ? { section } : {}),
+      } as never)
       .eq('user_id', currentUser.id);
     setLoading(false);
     if (error) toast({ title: 'Error', description: error.message, variant: 'destructive' });
     else {
       if (!departmentLocked) setSavedDepartment(department);
+      if (sectionChanged) setSavedSection(section);
       toast({ title: 'Profile updated successfully' });
     }
   };
@@ -212,6 +225,40 @@ export default function ProfileSettings() {
               </>
             )}
           </div>
+          {sectionChoices.length > 0 && (
+            <div>
+              <Label>Section</Label>
+              {sectionLocked ? (
+                <>
+                  <Input value={section} disabled className="mt-1 bg-muted" />
+                  <p className="text-xs text-muted-foreground mt-1">
+                    Your HOD or the system administrator can change your section.
+                  </p>
+                </>
+              ) : (
+                <>
+                  <Select value={section || undefined} onValueChange={setSection}>
+                    <SelectTrigger className="mt-1"><SelectValue placeholder="Choose your section" /></SelectTrigger>
+                    <SelectContent>
+                      {sectionChoices.map((x) => <SelectItem key={x} value={x}>{x}</SelectItem>)}
+                    </SelectContent>
+                  </Select>
+                  {!isSuperAdmin && (
+                    <p className="text-xs text-amber-700 dark:text-amber-400 mt-1">
+                      Your department has sections. Once saved, only your HOD or the system administrator can change it.
+                    </p>
+                  )}
+                </>
+              )}
+            </div>
+          )}
+          {(currentUser?.hodDepartments.length ?? 0) > 1 && (
+            <div>
+              <Label>Departments you head</Label>
+              <p className="mt-1 text-sm">{currentUser?.hodDepartments.join(', ')}</p>
+              <p className="text-xs text-muted-foreground mt-1">Assigned by the system administrator. Each department's records stay separate.</p>
+            </div>
+          )}
           <div>
             <Label>Roles</Label>
             <div className="flex flex-wrap gap-1 mt-1">

@@ -11,7 +11,7 @@ import { Button } from '@/components/ui/button';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Loader2, FileDown } from 'lucide-react';
 import { toast } from '@/hooks/use-toast';
-import { DEPARTMENTS, ONE_TIME_DOC_TYPES, SESSION_LEVEL_DOC_TYPES, getCurrentSession, getSessionOptions, sessionLabel, type SessionTerm } from '@/lib/sessions';
+import { ONE_TIME_DOC_TYPES, SESSION_LEVEL_DOC_TYPES, getCurrentSession, getSessionOptions, sessionLabel, type SessionTerm } from '@/lib/sessions';
 import { useCurrentSession } from '@/hooks/useAcademicSession';
 import {
   trainerCoverage,
@@ -25,16 +25,22 @@ import {
 } from '@/lib/reportMetrics';
 import { exportReportPdf } from '@/lib/reportPdf';
 import { isDemoDepartment } from '@/lib/demo';
+import { useDepartments } from '@/hooks/useDepartments';
 
 const ALL_ONE_TIME = [...ONE_TIME_DOC_TYPES] as string[];
 
 
 export default function Reports() {
+  const { active: DEPARTMENTS } = useDepartments();
   const { currentUser, activeRole } = useAuth();
-  // HODs see their department; demo accounts see only the Demo department.
-  const scopeDept = activeRole === 'HOD' || isDemoDepartment(currentUser?.department)
-    ? currentUser?.department || ''
-    : null;
+  // HODs see the departments they head (each reported separately); demo
+  // accounts see only the Demo department.
+  const scopeDepts: string[] | null = isDemoDepartment(currentUser?.department)
+    ? [currentUser?.department || '']
+    : activeRole === 'HOD'
+      ? (currentUser?.hodDepartments.length ? currentUser.hodDepartments : [currentUser?.department || ''])
+      : null;
+  const scopeKey = scopeDepts?.join('|') ?? null;
   const scopeTrainer = activeRole === 'TRAINER' ? currentUser?.id || '' : null;
 
   const current = getCurrentSession();
@@ -51,14 +57,14 @@ export default function Reports() {
   }, [adminSession]);
 
   const { data, isLoading } = useQuery({
-    queryKey: ['reports', activeRole, scopeDept, scopeTrainer, year, term],
+    queryKey: ['reports', activeRole, scopeKey, scopeTrainer, year, term],
     queryFn: async () => {
       let docsQ = supabase
         .from('documents')
         .select('id, trainer_id, department, unit_code, document_type, status, version, rejection_count, submitted_at, hod_approved_at, iqa_reviewed_at, dp_approved_at, archived_at')
         .eq('session_year', year)
         .eq('session_term', term);
-      if (scopeDept) docsQ = docsQ.eq('department', scopeDept);
+      if (scopeDepts) docsQ = docsQ.in('department', scopeDepts);
       if (scopeTrainer) docsQ = docsQ.eq('trainer_id', scopeTrainer);
 
       let cfgQ = supabase
@@ -66,7 +72,7 @@ export default function Reports() {
         .select('trainer_id, department, unit_code')
         .eq('session_year', year)
         .eq('session_term', term);
-      if (scopeDept) cfgQ = cfgQ.eq('department', scopeDept);
+      if (scopeDepts) cfgQ = cfgQ.in('department', scopeDepts);
       if (scopeTrainer) cfgQ = cfgQ.eq('trainer_id', scopeTrainer);
 
       const [docsRes, profilesRes, configsRes] = await Promise.all([
@@ -92,7 +98,7 @@ export default function Reports() {
     if (!data) return { docs: [] as ReportDoc[], configs: [] as ReportConfig[], profiles: [] as ReportProfile[] };
     let docs = data.docs;
     let configs = data.configs;
-    if (deptFilter !== 'ALL' && !scopeDept) {
+    if (deptFilter !== 'ALL') {
       docs = docs.filter((d) => d.department === deptFilter);
       configs = configs.filter((c) => c.department === deptFilter);
     }
@@ -101,9 +107,10 @@ export default function Reports() {
       configs = configs.filter((c) => c.trainer_id === trainerFilter);
     }
     return { ...data, docs, configs };
-  }, [data, deptFilter, scopeDept, trainerFilter]);
+  }, [data, deptFilter, trainerFilter]);
 
-  const allDepts = scopeDept ? [scopeDept] : deptFilter === 'ALL' ? DEPARTMENTS : [deptFilter];
+  const deptChoices = scopeDepts ?? DEPARTMENTS;
+  const allDepts = deptFilter === 'ALL' ? deptChoices : [deptFilter];
 
   const perTrainer = useMemo(() => trainerCoverage(scoped), [scoped]);
   const missingAll = useMemo(() => missingByUnit(scoped), [scoped]);
@@ -144,7 +151,7 @@ export default function Reports() {
 
   const canExport = activeRole === 'HOD' || activeRole === 'IQA' || activeRole === 'SUPER_ADMIN' || activeRole === 'DP_ACADEMICS';
   const scopeLabel = [
-    scopeDept ? scopeDept : scopeTrainer ? 'My submissions' : deptFilter === 'ALL' ? 'All departments' : deptFilter,
+    scopeTrainer ? 'My submissions' : deptFilter !== 'ALL' ? deptFilter : scopeDepts ? scopeDepts.join(' + ') : 'All departments',
     trainerFilter !== 'ALL' ? trainerOptions.find((t) => t.id === trainerFilter)?.name : null,
     typeFilter !== 'ALL' ? typeFilter : null,
   ].filter(Boolean).join(' • ');
@@ -206,12 +213,12 @@ export default function Reports() {
           </SelectContent>
         </Select>
 
-        {!scopeDept && !scopeTrainer && (
+        {!scopeTrainer && deptChoices.length > 1 && (
           <Select value={deptFilter} onValueChange={(v) => { setDeptFilter(v); setTrainerFilter('ALL'); }}>
             <SelectTrigger className="h-11 text-xs"><SelectValue /></SelectTrigger>
             <SelectContent>
-              <SelectItem value="ALL">All departments</SelectItem>
-              {DEPARTMENTS.map((d) => <SelectItem key={d} value={d}>{d}</SelectItem>)}
+              <SelectItem value="ALL">{scopeDepts ? 'All my departments' : 'All departments'}</SelectItem>
+              {deptChoices.map((d) => <SelectItem key={d} value={d}>{d}</SelectItem>)}
             </SelectContent>
           </Select>
         )}
@@ -333,7 +340,7 @@ export default function Reports() {
                   key={d.dept}
                   role="button"
                   tabIndex={0}
-                  onClick={() => { if (!scopeDept) { setDeptFilter((cur) => (cur === d.dept ? 'ALL' : d.dept)); setTrainerFilter('ALL'); } }}
+                  onClick={() => { if (deptChoices.length > 1) { setDeptFilter((cur) => (cur === d.dept ? 'ALL' : d.dept)); setTrainerFilter('ALL'); } }}
                   className={`cursor-pointer transition-colors ${deptFilter === d.dept ? 'border-primary' : 'hover:border-primary/50'}`}
                 >
                   <CardContent className="p-4">

@@ -26,20 +26,20 @@ export function PendingAccountsPanel() {
   const qc = useQueryClient();
   const isAdmin = activeRole === 'SUPER_ADMIN';
   const isHod = activeRole === 'HOD';
-  const dept = currentUser?.department ?? null;
+  const depts = currentUser?.hodDepartments ?? [];
   const [rejecting, setRejecting] = useState<string | null>(null);
   const [note, setNote] = useState('');
 
   const { data = [] } = useQuery({
-    queryKey: ['pending-accounts', activeRole, dept],
-    enabled: !!currentUser && (isAdmin || (isHod && !!dept)),
+    queryKey: ['pending-accounts', activeRole, depts.join('|')],
+    enabled: !!currentUser && (isAdmin || (isHod && depts.length > 0)),
     refetchInterval: 60_000,
     queryFn: async () => {
       let q = supabase.from('profiles')
         .select('user_id, full_name, email, department, pf_number, created_at')
         .eq('account_status' as never, 'PENDING' as never)
         .order('created_at', { ascending: true });
-      if (!isAdmin) q = q.eq('department', dept!);
+      if (!isAdmin) q = q.in('department', depts);
       const { data, error } = await q;
       if (error) return []; // column not there yet (before the migration)
       return (data || []) as unknown as PendingRow[];

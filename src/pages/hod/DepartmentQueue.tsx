@@ -4,6 +4,8 @@ import { useRoleGuard } from '@/hooks/useRoleGuard';
 import { useDocumentsByDepartment, useBulkUpdateDocumentStatus, useUpdateDocumentStatus, type ApprovalPlacement } from '@/hooks/useDocuments';
 import { PageHeader } from '@/components/common/PageHeader';
 import { TemplateLibraryPanel } from '@/components/common/TemplateLibraryPanel';
+import { HodDepartmentPicker } from '@/components/common/HodDepartmentPicker';
+import { useHodScope } from '@/hooks/useHodScope';
 
 import { DocumentCard } from '@/components/common/DocumentCard';
 import { BulkActionBar } from '@/components/common/BulkActionBar';
@@ -65,7 +67,8 @@ export default function DepartmentQueue() {
   const { currentUser, activeRole } = useAuth();
   const guard = useRoleGuard();
   const canAct = guard.canVerifyAsHOD();
-  const { data: queue, isLoading } = useDocumentsByDepartment(currentUser?.department || '');
+  const hod = useHodScope();
+  const { data: queue, isLoading } = useDocumentsByDepartment(hod.scope);
   const updateStatus = useUpdateDocumentStatus();
   const bulkUpdate = useBulkUpdateDocumentStatus();
   const [selected, setSelected] = useState<Set<string>>(new Set());
@@ -78,7 +81,11 @@ export default function DepartmentQueue() {
   const [courseFilter, setCourseFilter] = useState<string>('ALL');
   const [search, setSearch] = useState('');
   const [sortKey, setSortKey] = useState<SortKey>('RECENT');
-  const { data: deptCourses = [] } = useCourses(currentUser?.department || null);
+  const { data: allScopeCourses = [] } = useCourses(hod.scope.length === 1 ? hod.scope[0] : null);
+  const deptCourses = useMemo(
+    () => allScopeCourses.filter((c) => hod.scope.includes(c.department)),
+    [allScopeCourses, hod.scope],
+  );
 
   // Clear selection if user switches away from HOD role mid-session
   useEffect(() => { if (!canAct) setSelected(new Set()); }, [canAct, activeRole]);
@@ -243,8 +250,9 @@ export default function DepartmentQueue() {
 
   return (
     <div>
-      <PageHeader title="Department Queue" subtitle={`${currentUser?.department || ''} • ${filteredQueue.length} document(s)`} />
-      <TemplateLibraryPanel department={currentUser?.department || undefined} />
+      <PageHeader title="Department Queue" subtitle={`${hod.label} • ${filteredQueue.length} document(s)`} />
+      <HodDepartmentPicker className="mb-3" />
+      <TemplateLibraryPanel department={hod.scope.length === 1 ? hod.scope[0] : undefined} />
 
       {!canAct && (
         <div className="mb-3 p-2 rounded border border-amber-500/40 bg-amber-50 dark:bg-amber-950/20 text-xs text-amber-900 dark:text-amber-100">
@@ -323,7 +331,7 @@ export default function DepartmentQueue() {
             ) : groupBy === 'HIERARCHY' ? (
               <HierarchyView
                 docs={filteredQueue}
-                levels={hierarchyFor('HOD')}
+                levels={hod.scope.length > 1 ? hierarchyFor('DP_ACADEMICS') : hierarchyFor('HOD')}
                 pendingOf={(d) => canActOn(d.status)}
                 renderDoc={renderQueueDoc}
               />

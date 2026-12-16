@@ -2,7 +2,7 @@ import type { UserRole } from '@/contexts/AuthContext';
 import {
   Home, BookOpen, FileText, Users, Shield, ClipboardList, BarChart3, Settings, FileArchive, Upload,
   LayoutDashboard, ScrollText, ShieldCheck, UserCheck, Activity, CalendarDays, FileStack,
-  DatabaseBackup, ListChecks, HeartPulse, CloudUpload, HardDrive, Stamp, Gauge, UsersRound,
+  DatabaseBackup, ListChecks, HeartPulse, CloudUpload, HardDrive, Stamp, Gauge, UsersRound, Building2,
   type LucideIcon,
 } from 'lucide-react';
 
@@ -69,6 +69,7 @@ export const moreNavMap: Partial<Record<UserRole, NavItem[]>> = {
     { to: '/iqa/bulk-assign', icon: UsersRound, label: 'Bulk assign' },
   ],
   SUPER_ADMIN: [
+    { to: '/admin/departments', icon: Building2, label: 'Departments' },
     { to: '/admin/assignments', icon: ListChecks, label: 'Assignments' },
     { to: '/admin/policies', icon: Shield, label: 'Approval policies' },
     { to: '/admin/stamp-layouts', icon: Stamp, label: 'Stamp layouts' },

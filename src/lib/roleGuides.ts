@@ -116,6 +116,8 @@ export const ROLE_GUIDES: Record<UserRole, RoleGuide> = {
       'When you reject, say exactly what to fix. The trainer sees your comment and resubmits.',
       'Use the Trainers view and Reports to see who is behind before the session closes.',
       'If you also teach, switch to the Trainer role at the top of the screen to upload your own documents.',
+      'If you head more than one department, a Department selector appears on your queue and Trainers pages. Each department\'s reports stay separate.',
+      'Where your department has sections, you can set each trainer\'s section on the Trainers page.',
     ],
   },
   IQA: {
@@ -199,7 +201,7 @@ export const ROLE_GUIDES: Record<UserRole, RoleGuide> = {
       {
         id: 'approvers',
         title: 'Create users and assign approvers',
-        detail: 'Every document needs a HOD, an IQAO and a Deputy Principal (Academics). Assign at least one of each.',
+        detail: 'Every document needs a HOD, an IQAO and a Deputy Principal (Academics). Assign at least one of each. If one HOD heads two departments, assign the second one on the Departments page.',
         to: '/admin/users',
         cta: 'Users',
       },
@@ -213,6 +215,8 @@ export const ROLE_GUIDES: Record<UserRole, RoleGuide> = {
     ],
     tips: [
       'Departments decide where files are stored in Google Drive. Only you can change a user\'s department.',
+      'On the Departments page you add or switch off departments, add sections (such as the sections of a large department), and let one HOD head a second department with the same account.',
+      'Demo accounts: set a user\'s department to Demo in Manage Users. They see only demo data, and their uploads go to the separate demo Shared Drive.',
       'Approval policies set whether a document type needs a stamp as well as a signature.',
       'Efficiency and Reports show how quickly documents move and which trainers or departments are behind.',
       'A person can hold several roles (for example HOD and Trainer) and switch between them at the top of the screen.',

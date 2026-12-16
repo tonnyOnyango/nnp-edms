@@ -10,14 +10,16 @@ import { Textarea } from '@/components/ui/textarea';
 import { toast } from '@/hooks/use-toast';
 import { useTemplates, useUpsertTemplate, useToggleTemplate, useDeleteTemplate, getTemplateSignedUrl } from '@/hooks/useTemplates';
 import { useAllDocuments } from '@/hooks/useDocuments';
-import { DEPARTMENTS, ONE_TIME_DOC_TYPES, WEEKLY_DOC_TYPES } from '@/lib/sessions';
+import { ONE_TIME_DOC_TYPES, WEEKLY_DOC_TYPES } from '@/lib/sessions';
 import { useRoleGuard } from '@/hooks/useRoleGuard';
 import { supabase } from '@/integrations/supabase/client';
 import { Loader2, Upload, Trash2, Eye, EyeOff, ExternalLink, Copy } from 'lucide-react';
+import { useDepartments } from '@/hooks/useDepartments';
 
 const DOC_TYPES = [...ONE_TIME_DOC_TYPES, ...WEEKLY_DOC_TYPES];
 
 export default function Templates() {
+  const { active: DEPARTMENTS } = useDepartments();
   const guard = useRoleGuard();
   const { data: templates, isLoading } = useTemplates({ includeInactive: true });
   const upsert = useUpsertTemplate();

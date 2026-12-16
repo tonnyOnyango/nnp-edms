@@ -16,6 +16,10 @@ export interface AppUser {
   email: string;
   pfNumber: string | null;
   department: string | null;
+  /** Section within the department, where the department has sections. */
+  section: string | null;
+  /** Departments this person heads as HOD: their own plus any the admin assigned. Empty if not a HOD. */
+  hodDepartments: string[];
   roles: UserRole[];
   /** New self sign-ups wait for approval by their HOD or the system administrator. */
   accountStatus: 'PENDING' | 'APPROVED' | 'REJECTED';
@@ -61,6 +65,16 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
     const userRoles = (roles?.map(r => r.role) as UserRole[]) || ['TRAINER'];
 
+    // Departments headed (own + assigned). Falls back to the profile department
+    // if the database doesn't have hod_departments_of yet.
+    let hodDepartments: string[] = [];
+    if (userRoles.includes('HOD')) {
+      const { data: depts, error: deptErr } = await supabase.rpc('hod_departments_of' as never, { _user_id: authUser.id } as never);
+      hodDepartments = !deptErr && Array.isArray(depts)
+        ? (depts as string[])
+        : (profile?.department ? [profile.department] : []);
+    }
+
     setCurrentUser({
       id: authUser.id,
       profileId: profile?.id ?? authUser.id,
@@ -68,6 +82,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       email: profile?.email ?? authUser.email ?? '',
       pfNumber: profile?.pf_number ?? null,
       department: profile?.department ?? null,
+      section: (profile as { section?: string | null } | null)?.section ?? null,
+      hodDepartments,
       roles: userRoles.length > 0 ? userRoles : ['TRAINER'],
       // Missing column (before the migration) or a system administrator: approved.
       accountStatus: userRoles.includes('SUPER_ADMIN')

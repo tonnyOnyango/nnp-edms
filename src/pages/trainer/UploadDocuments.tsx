@@ -27,7 +27,6 @@ import { useCourses } from '@/hooks/useCourses';
 import { useProfileCompleteness } from '@/hooks/useProfileCompleteness';
 import { useAuth } from '@/contexts/AuthContext';
 import {
-  DEPARTMENTS,
   ONE_TIME_DOC_TYPES,
   SESSION_LEVEL_DOC_TYPES,
   WEEKLY_DOC_TYPES,

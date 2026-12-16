@@ -9,10 +9,10 @@ import { Badge } from '@/components/ui/badge';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { toast } from '@/hooks/use-toast';
 import { CheckCircle2, Circle, ShieldCheck, Users, Building2, FileDown, Loader2, AlertTriangle } from 'lucide-react';
-import { DEPARTMENTS } from '@/lib/sessions';
 import { Link, Navigate } from 'react-router-dom';
 import { SystemResetCard } from '@/components/admin/SystemResetCard';
 import { ActionGuardButton } from '@/components/common/ActionGuardButton';
+import { useDepartments } from '@/hooks/useDepartments';
 
 const SUPER_ADMIN_EMAIL = 'tonny.omondi@nyamirapoly.ac.ke';
 const ALL_ROLES: UserRole[] = ['TRAINER', 'HOD', 'DP_ACADEMICS', 'IQA', 'SUPER_ADMIN'];
@@ -29,6 +29,7 @@ interface AuditRow {
 }
 
 export default function SystemSetup() {
+  const { active: DEPARTMENTS } = useDepartments();
   const { currentUser, loading: authLoading } = useAuth();
   const [step, setStep] = useState<1 | 2 | 3 | 4 | 5>(1);
   const [hasSuperAdmin, setHasSuperAdmin] = useState<boolean | null>(null);

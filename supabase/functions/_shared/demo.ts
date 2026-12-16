@@ -23,3 +23,13 @@ export async function isDemoUser(admin: any, userId: string): Promise<boolean> {
 export async function sameDemoSide(admin: any, userId: string, department: unknown): Promise<boolean> {
   return (await isDemoUser(admin, userId)) === isDemoDepartment(department);
 }
+
+/** Departments a HOD heads today (their own plus any the administrator assigned). */
+// deno-lint-ignore no-explicit-any
+export async function hodDepartments(admin: any, userId: string): Promise<string[]> {
+  const { data, error } = await admin.rpc("hod_departments_of", { _user_id: userId });
+  if (!error && Array.isArray(data)) return data as string[];
+  // Before the multi-department migration: fall back to the profile department.
+  const { data: p } = await admin.from("profiles").select("department").eq("user_id", userId).maybeSingle();
+  return p?.department ? [p.department] : [];
+}
