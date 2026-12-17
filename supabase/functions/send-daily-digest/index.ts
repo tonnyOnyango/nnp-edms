@@ -56,7 +56,10 @@ async function allRows<T>(q: () => any): Promise<T[]> {
 }
 
 const hoursSince = (iso: string | null) => (iso ? (Date.now() - new Date(iso).getTime()) / 36e5 : 0);
-const age = (h: number) => (h >= 48 ? `${Math.floor(h / 24)} days` : `${Math.max(1, Math.round(h))} hours`);
+const age = (h: number) => {
+  const n = h >= 48 ? Math.floor(h / 24) : Math.max(1, Math.round(h));
+  return `${n} ${h >= 48 ? "day" : "hour"}${n === 1 ? "" : "s"}`;
+};
 const what = (d: Doc) => [d.document_type, d.unit_code, d.week_number ? `week ${d.week_number}` : null].filter(Boolean).join(" · ");
 
 async function loadPeople(db: SupabaseClient): Promise<Map<string, Person>> {
