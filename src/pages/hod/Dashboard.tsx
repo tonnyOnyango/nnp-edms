@@ -7,7 +7,9 @@ import { Card, CardContent } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
 import { Badge } from '@/components/ui/badge';
 import { Loader2, Search, AlertTriangle } from 'lucide-react';
-import { ONE_TIME_DOC_TYPES } from '@/lib/sessions';
+import { trainerCoverage, type ReportDoc } from '@/lib/reportMetrics';
+import { useCurrentSession } from '@/hooks/useAcademicSession';
+import { sessionLabel, type SessionTerm } from '@/lib/sessions';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { HodDepartmentPicker } from '@/components/common/HodDepartmentPicker';
 import { useHodScope } from '@/hooks/useHodScope';
@@ -20,23 +22,35 @@ export default function HodDashboard() {
   const { sectionsOf } = useDepartments();
   const qc = useQueryClient();
   const [search, setSearch] = useState('');
+  const { data: session } = useCurrentSession();
+  const year = session?.session_year;
+  const term = session?.session_term;
 
+  // Counts cover the current training session only.
   const { data, isLoading } = useQuery({
-    queryKey: ['hod-dashboard', hod.scope.join('|')],
-    enabled: hod.scope.length > 0,
+    queryKey: ['hod-dashboard', hod.scope.join('|'), year, term],
+    enabled: hod.scope.length > 0 && !!year && !!term,
     queryFn: async () => {
       const [trainersRes, docsRes, configsRes] = await Promise.all([
         supabase.from('profiles').select('*').in('department', hod.scope),
-        supabase.from('documents').select('*').in('department', hod.scope),
-        supabase.from('unit_session_config' as never).select('*').in('department', hod.scope),
+        supabase.from('documents').select('*').in('department', hod.scope).eq('session_year', year!).eq('session_term', term!),
+        supabase.from('unit_session_config' as never).select('*').in('department', hod.scope).eq('session_year' as never, year as never).eq('session_term' as never, term as never),
       ]);
       return {
         trainers: (trainersRes.data || []) as Array<{ user_id: string; full_name: string; email: string; pf_number: string | null; department: string | null; section?: string | null }>,
         docs: docsRes.data || [],
-        configs: (configsRes.data || []) as unknown as Array<{ trainer_id: string; unit_code: string; unit_name: string | null }>,
+        configs: (configsRes.data || []) as unknown as Array<{ trainer_id: string; department: string; unit_code: string; unit_name: string | null }>,
       };
     },
   });
+
+  // Same rules as the Reports page: each unit + document type counts once,
+  // and a rejected document is not counted until it is re-uploaded.
+  const coverage = useMemo(() => {
+    if (!data) return new Map<string, ReturnType<typeof trainerCoverage>[number]>();
+    const list = trainerCoverage({ docs: data.docs as unknown as ReportDoc[], configs: data.configs, profiles: data.trainers });
+    return new Map(list.map((c) => [c.id, c]));
+  }, [data]);
 
   const rows = useMemo(() => {
     if (!data) return [];
@@ -45,16 +59,15 @@ export default function HodDashboard() {
       .map((t) => {
         const tDocs = data.docs.filter((d) => d.trainer_id === t.user_id);
         const submitted = tDocs.filter((d) => d.status === 'SUBMITTED').length;
-        const approved = tDocs.filter((d) => ['HOD_APPROVED', 'DP_APPROVED', 'ARCHIVED'].includes(d.status)).length;
+        const approved = tDocs.filter((d) => ['HOD_APPROVED', 'IQA_REVIEWED', 'DP_APPROVED', 'ARCHIVED', 'EXPORTED'].includes(d.status)).length;
         const rejected = tDocs.filter((d) => d.status === 'REJECTED').length;
-        const tConfigs = data.configs.filter((c) => c.trainer_id === t.user_id);
-        const unitCount = new Set(tConfigs.map((c) => c.unit_code)).size;
-        const expectedOneTime = unitCount * ONE_TIME_DOC_TYPES.length;
-        const oneTimeSubmitted = tDocs.filter((d) => (ONE_TIME_DOC_TYPES as readonly string[]).includes(d.document_type)).length;
-        const missingOneTime = Math.max(0, expectedOneTime - oneTimeSubmitted);
+        const cov = coverage.get(t.user_id);
+        const unitCount = cov?.units ?? 0;
+        const expectedOneTime = cov?.expected ?? 0;
+        const missingOneTime = Math.max(0, expectedOneTime - (cov?.covered ?? 0));
         return { ...t, submitted, approved, rejected, unitCount, missingOneTime, expectedOneTime };
       });
-  }, [data, search]);
+  }, [data, search, coverage]);
 
   if (isLoading) {
     return <div className="flex justify-center py-8"><Loader2 className="w-6 h-6 animate-spin text-primary" /></div>;
@@ -62,7 +75,7 @@ export default function HodDashboard() {
 
   return (
     <div className="space-y-4">
-      <PageHeader title="Trainer Dashboard" subtitle={`${hod.label} • ${rows.length} trainer(s)`} />
+      <PageHeader title="Trainer Dashboard" subtitle={`${hod.label} • ${rows.length} trainer(s)${year && term ? ` • ${sessionLabel(year, term as SessionTerm)}` : ''}`} />
       <HodDepartmentPicker />
       <div className="relative">
         <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground" />
@@ -86,8 +99,8 @@ export default function HodDashboard() {
             <div className="grid grid-cols-4 gap-2 text-center text-xs">
               <Stat label="Pending" value={r.submitted} tone="muted" />
               <Stat label="Approved" value={r.approved} tone="primary" />
-              <Stat label="Rejected" value={r.rejected} tone="destructive" />
-              <Stat label="Missing one-time" value={`${r.missingOneTime}/${r.expectedOneTime}`} tone={r.missingOneTime > 0 ? 'warning' : 'primary'} />
+              <Stat label="Rejected, re-upload" value={r.rejected} tone="destructive" />
+              <Stat label="Still missing" value={`${r.missingOneTime}/${r.expectedOneTime}`} tone={r.missingOneTime > 0 ? 'warning' : 'primary'} />
             </div>
             {sectionsOf(r.department).length > 0 && (
               <div className="flex flex-wrap items-center gap-2 text-sm">

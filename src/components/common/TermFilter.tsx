@@ -47,14 +47,13 @@ export function TermFilter({ value, onChange, counts, className }: TermFilterPro
   );
 }
 
-/** Pick the most-frequent stage; fall back to 'ALL'. */
-export function pickDefaultTerm(docs: DocLike[]): TermFilterValue {
-  const counts = termCounts(docs);
-  const keys: TermFilterValue[] = [...TERM_KEYS, ...MODULE_KEYS];
-  let best: TermFilterValue = 'ALL';
-  let bestN = 0;
-  keys.forEach((k) => { if (counts[k] > bestN) { best = k; bestN = counts[k]; } });
-  return best;
+/**
+ * Queues open on every stage. Opening on the most common term hid modular
+ * documents (which have modules, not terms) and session documents (neither),
+ * so approvers missed work. Approvers narrow the list themselves.
+ */
+export function pickDefaultTerm(_docs: DocLike[]): TermFilterValue {
+  return 'ALL';
 }
 
 export function filterByTerm<T extends DocLike>(docs: T[], value: TermFilterValue): T[] {

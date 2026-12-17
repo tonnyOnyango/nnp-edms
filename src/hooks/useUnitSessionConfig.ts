@@ -60,7 +60,7 @@ export function useUpsertUnitConfig() {
       if (!user) throw new Error('Not authenticated');
       const normalized = {
         ...input,
-        course_type: input.course_type ?? 'CYCLE',
+        course_type: input.course_type ?? 'MODULAR',
         module_number: input.course_type === 'MODULAR' ? (input.module_number ?? null) : null,
         term_number: input.course_type === 'MODULAR' ? null : (input.term_number ?? null),
       };

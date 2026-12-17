@@ -76,7 +76,7 @@ export default function ReviewQueue() {
     }
     try {
       const [pdfUrl, sigUrl, stampUrl] = await Promise.all([
-        getCachedSignedUrl(doc.signed_file_url || doc.file_url || ''),
+        getCachedSignedUrl(doc.signed_file_url || doc.file_url || '', 3600, doc.updated_at),
         resolveSignatureUrl(profAny.signature_url),
         resolveSignatureUrl(profAny.stamp_url),
       ]);

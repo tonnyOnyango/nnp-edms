@@ -41,10 +41,11 @@ function StageRow({ label, approvedAt, approver, signatureUrl, stampUrl }: Stage
         )}
       </div>
       <div className="flex flex-col items-end gap-1">
-        {signatureUrl && (
+        {/* Stored signatures are private file paths; only legacy public links can be shown here. The signed PDF carries the real images. */}
+        {signatureUrl && /^https?:\/\//.test(signatureUrl) && (
           <img src={signatureUrl} alt={`${label} signature`} className="h-8 w-20 object-contain rounded border bg-background" />
         )}
-        {stampUrl && (
+        {stampUrl && /^https?:\/\//.test(stampUrl) && (
           <img src={stampUrl} alt={`${label} stamp`} className="h-10 w-10 object-contain rounded border bg-background" />
         )}
       </div>

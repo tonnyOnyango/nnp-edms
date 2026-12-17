@@ -21,7 +21,7 @@ export function PastApprovedCopies({ unitCode, sessionYear, sessionTerm }: Props
     queryFn: async () => {
       const { data } = await supabase
         .from('documents')
-        .select('id, document_type, session_year, session_term, week_number, signed_file_url, file_url')
+        .select('id, document_type, session_year, session_term, week_number, signed_file_url, file_url, updated_at')
         .eq('trainer_id', user!.id)
         .ilike('unit_code', unitCode)
         .in('status', APPROVED as never)
@@ -56,7 +56,7 @@ export function PastApprovedCopies({ unitCode, sessionYear, sessionTerm }: Props
                 {d.week_number ? ` · Week ${d.week_number}` : ''}
               </span>
             </span>
-            <DocPreviewLink fileRef={d.signed_file_url || d.file_url} label="View" />
+            <DocPreviewLink fileRef={d.signed_file_url || d.file_url} label="View" version={d.updated_at} />
           </li>
         ))}
       </ul>

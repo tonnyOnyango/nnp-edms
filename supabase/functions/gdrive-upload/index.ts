@@ -65,7 +65,7 @@ Deno.serve(async (req) => {
     // Load document row
     const { data: doc, error: docErr } = await admin
       .from("documents")
-      .select("id, status, file_url, signed_file_url, file_name, gdrive_file_id, trainer_id, department, unit_code, unit_name, course_id, session_year, session_term, term_number, module_number, course_type")
+      .select("id, status, version, file_url, signed_file_url, file_name, gdrive_file_id, trainer_id, department, unit_code, unit_name, course_id, session_year, session_term, term_number, module_number, course_type")
       .eq("id", documentId)
       .single();
 
@@ -212,10 +212,14 @@ Deno.serve(async (req) => {
     const body = new Uint8Array(head.length + bytes.length + tail.length);
     body.set(head, 0); body.set(bytes, head.length); body.set(tail, head.length + bytes.length);
 
+    // A resubmission (corrected PDF for a rejected document) is stored as a new
+    // file; the rejected file is kept, renamed, as the previous version, so
+    // approvers can compare the two and nothing the trainer sent is lost.
+    const keepPrevious = primaryMode && replace && !!doc.gdrive_file_id;
     let lastErr = "";
     for (let attempt = 1; attempt <= MAX_ATTEMPTS; attempt++) {
       try {
-        const existingId = (replace || primaryMode) ? (doc.gdrive_file_id as string | null) : null;
+        const existingId = keepPrevious ? null : (replace || primaryMode) ? (doc.gdrive_file_id as string | null) : null;
         let resp: Response;
         if (existingId && !primaryMode && bytes.length === 0) {
           // Finalize an already Drive-primary file by moving it into the
@@ -283,6 +287,18 @@ Deno.serve(async (req) => {
             gdrive_attempt_count: attempt,
           }).eq("id", documentId);
 
+          if (keepPrevious && doc.gdrive_file_id !== json_.id) {
+            const oldId = String(doc.gdrive_file_id);
+            const prevVersion = Math.max(1, Number(doc.version || 2) - 1);
+            const base = String(doc.file_name || "document.pdf").replace(/\.pdf$/i, "");
+            await fetch(`${GATEWAY}/drive/v3/files/${oldId}?supportsAllDrives=true&fields=id`, {
+              method: "PATCH",
+              headers: { "Authorization": `Bearer ${lovableKey}`, "X-Connection-Api-Key": gdriveKey, "Content-Type": "application/json" },
+              body: JSON.stringify({ name: `${base} (rejected version ${prevVersion}).pdf` }),
+            }).catch(() => {});
+            await admin.from("documents").update({ previous_file_url: `gdrive://${oldId}` }).eq("id", documentId);
+          }
+
           await admin.from("audit_logs").insert({
             document_id: documentId,
             action: primaryMode ? "GDRIVE_PRIMARY_UPLOAD" : "GDRIVE_FINALIZED",
@@ -340,7 +356,7 @@ async function ensureFolder(
   const safe = name.replace(/'/g, "\\'");
   const q = `name='${safe}' and mimeType='${FOLDER_MIME}' and trashed=false and ${parentId ? `'${parentId}' in parents` : `'root' in parents`}`;
   const listRes = await fetch(
-    `${GATEWAY}/drive/v3/files?q=${encodeURIComponent(q)}&fields=files(id,name)&pageSize=10&supportsAllDrives=true&includeItemsFromAllDrives=true`,
+    `${GATEWAY}/drive/v3/files?q=${encodeURIComponent(q)}&fields=files(id,name)&orderBy=createdTime&pageSize=10&supportsAllDrives=true&includeItemsFromAllDrives=true`,
     { headers: { Authorization: `Bearer ${lovableKey}`, "X-Connection-Api-Key": gdriveKey } },
   );
   if (listRes.ok) {
@@ -359,7 +375,26 @@ async function ensureFolder(
     body: JSON.stringify(body),
   });
   if (!createRes.ok) throw new Error(`Drive create folder "${name}" ${createRes.status}`);
-  return (await createRes.json()).id as string;
+  const createdId = (await createRes.json()).id as string;
+
+  // Two uploads can reach this point at the same moment (bulk signing runs
+  // documents in parallel) and both create the folder. Settle on the oldest
+  // folder of this name and remove our own copy if it lost; ours is new and
+  // still empty, so nothing is lost.
+  const again = await fetch(
+    `${GATEWAY}/drive/v3/files?q=${encodeURIComponent(q)}&fields=files(id,createdTime)&orderBy=createdTime&pageSize=10&supportsAllDrives=true&includeItemsFromAllDrives=true`,
+    { headers: { Authorization: `Bearer ${lovableKey}`, "X-Connection-Api-Key": gdriveKey } },
+  ).catch(() => null);
+  const oldest = again && again.ok ? (await again.json()).files?.[0]?.id as string | undefined : undefined;
+  if (oldest && oldest !== createdId) {
+    await fetch(`${GATEWAY}/drive/v3/files/${createdId}?supportsAllDrives=true`, {
+      method: "PATCH",
+      headers: { Authorization: `Bearer ${lovableKey}`, "X-Connection-Api-Key": gdriveKey, "Content-Type": "application/json" },
+      body: JSON.stringify({ trashed: true }),
+    }).catch(() => {});
+    return oldest;
+  }
+  return createdId;
 }
 
 /** Root "EDMS" folder id — from drive_folder_map when mapped, else resolved/created. */

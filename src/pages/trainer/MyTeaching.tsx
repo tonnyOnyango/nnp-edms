@@ -58,7 +58,7 @@ export default function MyTeaching() {
   const [unitName, setUnitName] = useState('');
   const [classCode, setClassCode] = useState('');
   const [sessionsPerWeek, setSessionsPerWeek] = useState(1);
-  const [courseType, setCourseType] = useState<CourseType>('CYCLE');
+  const [courseType, setCourseType] = useState<CourseType>('MODULAR');
   const [termNumber, setTermNumber] = useState(1);
   const [moduleNumber, setModuleNumber] = useState(1);
 
@@ -74,7 +74,7 @@ export default function MyTeaching() {
     setUnitName('');
     setClassCode('');
     setSessionsPerWeek(1);
-    setCourseType('CYCLE');
+    setCourseType('MODULAR');
     setTermNumber(1);
     setModuleNumber(1);
   };

@@ -236,7 +236,7 @@ function TrainerRow({ row, year, term, busy, disabled, onDownload }: {
     queryFn: async () => {
       const { data, error } = await supabase
         .from('documents')
-        .select('id, document_type, unit_code, unit_name, week_number, session_index, signed_file_url, file_url, dp_approved_at, status')
+        .select('id, document_type, unit_code, unit_name, week_number, session_index, signed_file_url, file_url, dp_approved_at, status, updated_at')
         .eq('trainer_id', row.trainer_id)
         .eq('department', row.department)
         .eq('session_year', year)
@@ -278,7 +278,7 @@ function TrainerRow({ row, year, term, busy, disabled, onDownload }: {
                   </span>
                 </span>
                 {d.status === 'DP_APPROVED' && <Badge variant="secondary" className="font-normal">Awaiting IQAO archiving</Badge>}
-                <DocPreviewLink fileRef={d.signed_file_url || d.file_url} label="View" />
+                <DocPreviewLink fileRef={d.signed_file_url || d.file_url} label="View" version={d.updated_at} />
               </li>
             ))}
           </ul>

@@ -104,7 +104,7 @@ export default function ArchiveScreen() {
       if (logErr) throw logErr;
 
       // 2) Fetch signed URL and trigger download
-      const url = await getCachedSignedUrl(earlyDoc.fileUrl);
+      const url = await getCachedSignedUrl(earlyDoc.fileUrl, 3600, `download-${Date.now()}`);
       const a = document.createElement('a');
       a.href = url;
       a.download = earlyDoc.fileName || 'document.pdf';
@@ -139,7 +139,7 @@ export default function ArchiveScreen() {
     }
     try {
       const [pdfUrl, sigUrl, stampUrl] = await Promise.all([
-        getCachedSignedUrl(doc.signed_file_url || doc.file_url || ''),
+        getCachedSignedUrl(doc.signed_file_url || doc.file_url || '', 3600, doc.updated_at),
         resolveSignatureUrl(profAny.signature_url),
         resolveSignatureUrl(profAny.stamp_url),
       ]);

@@ -45,20 +45,32 @@ interface SignedUrlState {
 // Module-level cache so multiple components viewing the same document don't
 // re-sign the URL repeatedly. Cached entries expire 60s before the signed URL
 // itself does, so we never hand out a stale URL.
-interface CacheEntry { url: string; expiresAt: number }
+interface CacheEntry { url: string; expiresAt: number; version: string }
 const signedUrlCache = new Map<string, CacheEntry>();
 const SAFETY_MARGIN_MS = 60_000;
+
+/**
+ * Every approval stage, rejection and resubmission rewrites the same Drive
+ * file, so a cached copy is only reused for the same document version (its
+ * last-changed time). A newer version replaces the cached copy.
+ */
+function cachedFor(key: string, version: string): string | null {
+  const hit = signedUrlCache.get(key);
+  if (!hit) return null;
+  if (hit.expiresAt > Date.now() && hit.version === version) return hit.url;
+  if (hit.url.startsWith('blob:')) URL.revokeObjectURL(hit.url);
+  signedUrlCache.delete(key);
+  return null;
+}
 
 export function clearSignedUrlCache(fileRef?: string) {
   if (!fileRef) { signedUrlCache.clear(); return; }
   const driveId = getGDriveFileId(fileRef);
-  if (driveId) {
-    signedUrlCache.delete(`gdrive:${driveId}`);
-    return;
-  }
-  const ref = parseStorageRef(fileRef);
-  if (!ref) return;
-  signedUrlCache.delete(`${ref.bucket}:${ref.path}`);
+  const key = driveId ? `gdrive:${driveId}` : (() => { const r = parseStorageRef(fileRef); return r ? `${r.bucket}:${r.path}` : null; })();
+  if (!key) return;
+  const hit = signedUrlCache.get(key);
+  if (hit?.url.startsWith('blob:')) URL.revokeObjectURL(hit.url);
+  signedUrlCache.delete(key);
 }
 
 /**
@@ -67,9 +79,10 @@ export function clearSignedUrlCache(fileRef?: string) {
  */
 export function useSignedDocUrl(
   fileRef: string | null | undefined,
-  options: { expiresIn?: number; enabled?: boolean } = {},
+  options: { expiresIn?: number; enabled?: boolean; version?: string | null } = {},
 ): SignedUrlState {
   const { expiresIn = 3600, enabled = true } = options;
+  const version = options.version ?? '';
   const [url, setUrl] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -93,10 +106,9 @@ export function useSignedDocUrl(
     }
 
     const cacheKey = driveId ? `gdrive:${driveId}` : `${ref!.bucket}:${ref!.path}`;
-    const cached = signedUrlCache.get(cacheKey);
-    const now = Date.now();
-    if (cached && cached.expiresAt > now) {
-      setUrl(cached.url);
+    const cachedUrl = nonce === 0 ? cachedFor(cacheKey, version) : (clearSignedUrlCache(fileRef), null);
+    if (cachedUrl) {
+      setUrl(cachedUrl);
       setLoading(false);
       setError(null);
       return;
@@ -127,6 +139,7 @@ export function useSignedDocUrl(
       signedUrlCache.set(cacheKey, {
         url: resolvedUrl,
         expiresAt: Date.now() + expiresIn * 1000 - SAFETY_MARGIN_MS,
+        version,
       });
       setUrl(resolvedUrl);
     })
@@ -140,7 +153,7 @@ export function useSignedDocUrl(
     return () => {
       cancelled = true;
     };
-  }, [fileRef, expiresIn, enabled, nonce]);
+  }, [fileRef, expiresIn, enabled, nonce, version]);
 
   return { url, loading, error, reload };
 }
@@ -167,12 +180,14 @@ export async function resolveSignatureUrl(
 export async function getCachedSignedUrl(
   fileRef: string | null | undefined,
   expiresIn = 3600,
+  version: string | null = null,
 ): Promise<string> {
+  const v = version ?? '';
   const driveId = getGDriveFileId(fileRef);
   if (driveId) {
     const cacheKey = `gdrive:${driveId}`;
-    const cached = signedUrlCache.get(cacheKey);
-    if (cached && cached.expiresAt > Date.now()) return cached.url;
+    const cached = cachedFor(cacheKey, v);
+    if (cached) return cached;
     const { data, error } = await supabase.functions.invoke('gdrive-download', { body: { fileId: driveId } });
     if (error) throw new Error(error.message || 'Could not load Google Drive document');
     if (!(data instanceof Blob)) throw new Error('Google Drive returned an invalid document');
@@ -180,6 +195,7 @@ export async function getCachedSignedUrl(
     signedUrlCache.set(cacheKey, {
       url: objectUrl,
       expiresAt: Date.now() + expiresIn * 1000 - SAFETY_MARGIN_MS,
+      version: v,
     });
     return objectUrl;
   }
@@ -187,13 +203,14 @@ export async function getCachedSignedUrl(
   const ref = parseStorageRef(fileRef);
   if (!ref) throw new Error('Storage reference is invalid');
   const cacheKey = `${ref.bucket}:${ref.path}`;
-  const cached = signedUrlCache.get(cacheKey);
-  if (cached && cached.expiresAt > Date.now()) return cached.url;
+  const cached = cachedFor(cacheKey, v);
+  if (cached) return cached;
   const { data, error } = await supabase.storage.from(ref.bucket).createSignedUrl(ref.path, expiresIn);
   if (error || !data?.signedUrl) throw new Error(error?.message || 'Could not sign URL');
   signedUrlCache.set(cacheKey, {
     url: data.signedUrl,
     expiresAt: Date.now() + expiresIn * 1000 - SAFETY_MARGIN_MS,
+    version: v,
   });
   return data.signedUrl;
 }

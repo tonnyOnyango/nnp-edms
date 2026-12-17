@@ -9,6 +9,8 @@ interface DocPreviewLinkProps {
   label?: string;
   /** When given, opening the PDF is remembered (some approvals need it). */
   docId?: string;
+  /** Document's last-changed time, so a newer version is never served from an old cached copy. */
+  version?: string | null;
 }
 
 /**
@@ -16,8 +18,8 @@ interface DocPreviewLinkProps {
  * storage object. Shows a friendly loader while fetching and a Retry button
  * on failure.
  */
-export function DocPreviewLink({ fileRef, variant = 'pill', label = 'View PDF', docId }: DocPreviewLinkProps) {
-  const { url, loading, error, reload } = useSignedDocUrl(fileRef);
+export function DocPreviewLink({ fileRef, variant = 'pill', label = 'View PDF', docId, version }: DocPreviewLinkProps) {
+  const { url, loading, error, reload } = useSignedDocUrl(fileRef, { version });
 
   if (!fileRef) return null;
 

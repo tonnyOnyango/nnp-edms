@@ -1,10 +1,11 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
+import { resolveSignatureUrl } from '@/hooks/useSignedDocUrl';
 import { Tables } from '@/integrations/supabase/types';
 import { StatusBadge } from './StatusBadge';
 import { Card, CardContent } from '@/components/ui/card';
 import { Checkbox } from '@/components/ui/checkbox';
 import { Button } from '@/components/ui/button';
-import { FileText, Calendar, ShieldCheck, ChevronDown, ChevronUp, RotateCcw, MoreHorizontal } from 'lucide-react';
+import { FileText, Calendar, ShieldCheck, CheckCircle2, ChevronDown, ChevronUp, RotateCcw, MoreHorizontal } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import { Link } from 'react-router-dom';
@@ -52,15 +53,41 @@ interface DocumentCardProps {
 }
 
 
+/** Signed link for a stored signature or stamp path; null while loading or when not allowed. */
+function useSignatureImage(value: string | null | undefined, enabled: boolean) {
+  const [url, setUrl] = useState<string | null>(null);
+  const [failed, setFailed] = useState(false);
+  useEffect(() => {
+    if (!enabled || !value) return;
+    let live = true;
+    resolveSignatureUrl(value).then((u) => { if (live) { if (u) setUrl(u); else setFailed(true); } });
+    return () => { live = false; };
+  }, [value, enabled]);
+  return { url, failed, setFailed };
+}
+
+function SignatureImage({ value, enabled, alt, className }: { value?: string | null; enabled: boolean; alt: string; className: string }) {
+  const { url, failed, setFailed } = useSignatureImage(value, enabled);
+  if (!value) return null;
+  if (failed) return <p className="text-xs text-muted-foreground">Shown on the approval sheet in the PDF.</p>;
+  if (!url) return <div className={cn(className, 'animate-pulse bg-muted')} />;
+  return <img src={url} alt={alt} className={className} onError={() => setFailed(true)} />;
+}
+
+/**
+ * One chip per approval stage. The chip itself shows a tick (signature files
+ * are private, so they are never put straight into an image tag); the images
+ * load through a signed link only when the chip is opened.
+ */
 function ApprovalThumb({ label, sig, stamp }: { label: string; sig?: string | null; stamp?: string | null }) {
+  const [open, setOpen] = useState(false);
   if (!sig && !stamp) return null;
   return (
-    <Popover>
+    <Popover open={open} onOpenChange={setOpen}>
       <PopoverTrigger asChild>
-        <button className="flex items-center gap-0.5 px-2 py-1 sm:px-1.5 sm:py-0.5 rounded bg-muted hover:bg-muted/70 transition-colors text-[0.6875rem] font-medium">
+        <button className="flex items-center gap-1 px-2 py-1 sm:px-1.5 sm:py-0.5 rounded bg-muted hover:bg-muted/70 transition-colors text-[0.6875rem] font-medium">
+          <CheckCircle2 className="w-3 h-3 text-emerald-600" aria-hidden />
           {label}
-          {sig && <img src={sig} alt={`${label} signature`} className="w-4 h-3 object-contain" />}
-          {stamp && <img src={stamp} alt={`${label} stamp`} className="w-3 h-3 object-contain" />}
         </button>
       </PopoverTrigger>
       <PopoverContent className="w-56 p-3 space-y-2">
@@ -68,13 +95,13 @@ function ApprovalThumb({ label, sig, stamp }: { label: string; sig?: string | nu
         {sig && (
           <div>
             <p className="text-[0.6875rem] text-muted-foreground mb-1">Signature</p>
-            <img src={sig} alt="signature" className="w-full h-12 object-contain bg-background rounded border" />
+            <SignatureImage value={sig} enabled={open} alt={`${label} signature`} className="w-full h-12 object-contain bg-background rounded border" />
           </div>
         )}
         {stamp && (
           <div>
             <p className="text-[0.6875rem] text-muted-foreground mb-1">Stamp</p>
-            <img src={stamp} alt="stamp" className="w-20 h-20 object-contain bg-background rounded border" />
+            <SignatureImage value={stamp} enabled={open} alt={`${label} stamp`} className="w-20 h-20 object-contain bg-background rounded border" />
           </div>
         )}
       </PopoverContent>
@@ -127,7 +154,7 @@ export function DocumentCard({ doc, showTrainer = false, actions, selectable, se
                 <ApprovalThumb label="HOD" sig={doc.hod_signature_url} stamp={doc.hod_stamp_url} />
                 <ApprovalThumb label="DP" sig={doc.dp_signature_url} stamp={doc.dp_stamp_url} />
                 <ApprovalThumb label="IQA" sig={doc.iqa_signature_url} stamp={doc.iqa_stamp_url} />
-                <DocPreviewLink fileRef={fileRef} docId={doc.id} />
+                <DocPreviewLink fileRef={fileRef} docId={doc.id} version={doc.updated_at} />
                 <button
                   type="button"
                   onClick={() => setShowMore((v) => !v)}

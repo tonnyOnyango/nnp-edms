@@ -97,7 +97,7 @@ export default function UploadDocuments() {
   const [unitName, setUnitName] = useState('');
   const [classCode, setClassCode] = useState('');
   const [sessionsPerWeek, setSessionsPerWeek] = useState<number>(1);
-  const [courseType, setCourseType] = useState<CourseType>('CYCLE');
+  const [courseType, setCourseType] = useState<CourseType>('MODULAR');
   const [termNumber, setTermNumber] = useState<number>(1);
   const [moduleNumber, setModuleNumber] = useState<number>(1);
   const [files, setFiles] = useState<FileEntry[]>([]);
@@ -144,6 +144,7 @@ export default function UploadDocuments() {
       if (data.session_term) setSessionTerm(data.session_term as SessionTerm);
       if (data.sessions_per_week) setSessionsPerWeek(data.sessions_per_week);
       if (data.course_type) setCourseType(data.course_type as CourseType);
+      if (data.course_id) setCourseId(data.course_id);
       if (data.term_number) setTermNumber(data.term_number);
       if (data.module_number) setModuleNumber(data.module_number);
       setFiles([{
@@ -184,7 +185,7 @@ export default function UploadDocuments() {
       setSessionsPerWeek(cfg.sessions_per_week);
       setDepartment(cfg.department);
       setCourseId(cfg.course_id ?? '');
-      const ct = (cfg.course_type as CourseType) || 'CYCLE';
+      const ct = (cfg.course_type as CourseType) || 'MODULAR';
       setCourseType(ct);
       if (ct === 'MODULAR' && cfg.module_number) setModuleNumber(cfg.module_number);
       if (ct !== 'MODULAR' && cfg.term_number) setTermNumber(cfg.term_number);
@@ -225,6 +226,21 @@ export default function UploadDocuments() {
 
   function addFiles(newFiles: FileList | null) {
     if (!newFiles) return;
+    // Correcting a rejected document: the corrected PDF always replaces the
+    // rejected record (one continuous history), whichever picker was used.
+    const resubmitRow = resubmitId ? files.find((f) => f.id === `resubmit-${resubmitId}`) : undefined;
+    if (resubmitRow) {
+      const pdf = Array.from(newFiles).find((f) => f.type === 'application/pdf');
+      if (!pdf) {
+        toast({ title: 'Attach a PDF', description: 'The corrected document must be a PDF.', variant: 'destructive' });
+        return;
+      }
+      reattachFile(resubmitRow.id, pdf);
+      if (newFiles.length > 1) {
+        toast({ title: 'One corrected file used', description: `${pdf.name} replaces the rejected document. Upload other documents separately after this one.` });
+      }
+      return;
+    }
     const valid: FileEntry[] = [];
     const rejected: { id: string; name: string; reason: string; fix: string }[] = [];
     Array.from(newFiles).forEach((f) => {
@@ -300,6 +316,13 @@ export default function UploadDocuments() {
       ...f, file, fileName: file.name, originalSize: file.size,
       needsReattach: false, stage: 'idle', stageMessage: undefined, eligibility: 'CHECKING',
     } : f));
+    // Same size check as a new file, so the row doesn't stay on "Checking…".
+    compressForUpload(file)
+      .then(({ finalSize }) => setFiles((prev) => prev.map((f) => f.id === id ? {
+        ...f, estimatedSize: finalSize, compressed: finalSize < file.size,
+        eligibility: finalSize > MAX_ELIGIBLE_BYTES ? 'OVERSIZE' : 'OK',
+      } : f)))
+      .catch(() => setFiles((prev) => prev.map((f) => f.id === id ? { ...f, eligibility: 'OK' } : f)));
   }
 
   function updateFile(id: string, patch: Partial<FileEntry>) {
@@ -389,17 +412,19 @@ export default function UploadDocuments() {
   // batch is allowed, but the unit fields are required because at least one
   // selected document is unit-scoped.
   const requiresUnit = files.some((f) => f.documentType && !isSessionLevel(f.documentType));
-  const headerValid = !!department && (!requiresUnit || (!!unitCode && !!classCode)) && (!hasWeeklyType || sessionsPerWeek >= 1);
+  // A unit document needs its course when the department has courses set up, so it
+  // files under the right course (never "No course selected").
+  const courseMissing = requiresUnit && deptCourses.length > 0 && !courseId;
+  const headerValid = !!department && (!requiresUnit || (!!unitCode && !!classCode)) && (!hasWeeklyType || sessionsPerWeek >= 1) && !courseMissing;
   const fileErrors = files.map((f) => ({ id: f.id, error: validateFile(f) }));
   const allFilesValid = files.length > 0 && fileErrors.every((e) => !e.error);
   const anyInFlight = files.some((f) => ['compressing', 'uploading_storage', 'mirroring_gdrive'].includes(f.stage));
   // Continuity lock: a rejected document for the same unit + type must be fixed
   // through "Edit & resubmit", never re-uploaded as a brand new submission.
   const rejectedBlocks = useMemo(() => {
-    if (resubmitId) return [] as { id: string; documentType: string; reason: string | null }[];
     return (existingDocs || [])
       .filter((d) => {
-        if (d.status !== 'REJECTED') return false;
+        if (d.status !== 'REJECTED' || d.id === resubmitId) return false;
         if (!files.some((f) => f.documentType === d.document_type)) return false;
         // Session-level documents (workload allocation) are not tied to a unit.
         if (isSessionLevel(d.document_type as string)) return true;
@@ -421,6 +446,7 @@ export default function UploadDocuments() {
       if (requiresUnit && !unitCode) missing.push('unit');
       if (!department) missing.push('department');
       if (requiresUnit && !classCode) missing.push('class code');
+      if (courseMissing) missing.push('course');
       if (hasWeeklyType && sessionsPerWeek < 1) missing.push('sessions per week');
       r.push(`Fill required header fields: ${missing.join(', ')}.`);
     }

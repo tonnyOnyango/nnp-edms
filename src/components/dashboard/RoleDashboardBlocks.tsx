@@ -101,44 +101,59 @@ export function DpBlock() {
 }
 
 /* ---------------- IQAO ---------------- */
+/**
+ * The IQAO does two jobs at different times: reviewing documents the HOD
+ * verified, and archiving documents the DP approved. Both queues show here.
+ */
 export function IqaBlock() {
   const { data, isLoading } = useQuery({
     queryKey: ['dash-iqa'],
     queryFn: async () => {
       const [docsRes, packsRes] = await Promise.all([
-        supabase.from('documents').select('id, department, status, dp_approved_at').in('status', ['DP_APPROVED', 'ARCHIVED']),
+        supabase.from('documents').select('id, department, status').in('status', ['HOD_APPROVED', 'DP_APPROVED']),
         supabase.from('verification_packs' as never).select('id, department, revoked_at, expires_at, download_count, created_at'),
       ]);
-      return { docs: (docsRes.data as { id: string; department: string; status: string; dp_approved_at: string | null }[]) || [], packs: (packsRes.data as { id: string; department: string; revoked_at: string | null; expires_at: string; download_count: number; created_at: string }[]) || [] };
+      return { docs: (docsRes.data as { id: string; department: string; status: string }[]) || [], packs: (packsRes.data as { id: string; department: string; revoked_at: string | null; expires_at: string; download_count: number; created_at: string }[]) || [] };
     },
   });
   if (isLoading) return <BlockLoader />;
   const rows = data!;
-  const pending = rows.docs.filter((d) => d.status === 'DP_APPROVED');
+  const toReview = rows.docs.filter((d) => d.status === 'HOD_APPROVED');
+  const toArchive = rows.docs.filter((d) => d.status === 'DP_APPROVED');
   const now = Date.now();
   const activePacks = rows.packs.filter((p) => !p.revoked_at && new Date(p.expires_at).getTime() > now);
-  const dl7 = rows.packs.filter((p) => now - new Date(p.created_at).getTime() < 7 * 86400_000)
-    .reduce((s, p) => s + (p.download_count || 0), 0);
-  const byDept: Record<string, number> = {};
-  pending.forEach((d) => { byDept[d.department] = (byDept[d.department] || 0) + 1; });
+  const byDept = (list: { department: string }[]) => {
+    const m: Record<string, number> = {};
+    list.forEach((d) => { m[d.department] = (m[d.department] || 0) + 1; });
+    return Object.entries(m).sort((x, y) => y[1] - x[1]).slice(0, 5);
+  };
+
+  const Queue = ({ to, title, hint, list }: { to: string; title: string; hint: string; list: { department: string }[] }) => (
+    <Link to={to} className="block rounded-md border p-3 hover:bg-muted/50 transition-colors">
+      <div className="flex items-baseline justify-between gap-2">
+        <p className="text-sm font-semibold">{title}</p>
+        <span className={`text-xl font-bold ${list.length > 10 ? 'text-amber-600' : ''}`}>{list.length}</span>
+      </div>
+      <p className="text-xs text-muted-foreground">{hint}</p>
+      {list.length > 0 && (
+        <div className="mt-2 text-xs space-y-1">
+          {byDept(list).map(([d, c]) => (
+            <div key={d} className="flex justify-between"><span className="truncate">{d}</span><Badge variant="secondary">{c}</Badge></div>
+          ))}
+        </div>
+      )}
+    </Link>
+  );
 
   return (
     <Card>
-      <CardHeader><CardTitle className="text-sm flex items-center gap-2"><Archive className="w-4 h-4 text-primary" /> Archive & packs</CardTitle></CardHeader>
+      <CardHeader><CardTitle className="text-sm flex items-center gap-2"><Archive className="w-4 h-4 text-primary" /> Your queues</CardTitle></CardHeader>
       <CardContent className="space-y-3">
-        <div className="grid grid-cols-3 gap-2">
-          <Stat label="Awaiting archive" value={pending.length} tone={pending.length > 10 ? 'warn' : 'default'} />
-          <Stat label="Active packs" value={activePacks.length} />
-          <Stat label="DL last 7d" value={dl7} />
+        <div className="grid gap-3 sm:grid-cols-2">
+          <Queue to="/iqa/review" title="Waiting for my review" hint="Verified by the HOD" list={toReview} />
+          <Queue to="/iqa/archive" title="Waiting to archive" hint="Approved by the Deputy Principal" list={toArchive} />
         </div>
-        {Object.keys(byDept).length > 0 && (
-          <div className="text-xs space-y-1">
-            <p className="text-muted-foreground">Pending by department:</p>
-            {Object.entries(byDept).sort((a, b) => b[1] - a[1]).slice(0, 5).map(([d, c]) => (
-              <div key={d} className="flex justify-between"><span>{d}</span><Badge variant="secondary">{c}</Badge></div>
-            ))}
-          </div>
-        )}
+        <p className="text-xs text-muted-foreground">{activePacks.length} active verifier pack{activePacks.length === 1 ? '' : 's'}</p>
       </CardContent>
     </Card>
   );

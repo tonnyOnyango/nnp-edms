@@ -523,7 +523,7 @@ export function useSubmitDocument() {
         sessions_per_week: sessionsPerWeek || null,
         session_index: sessionIndex || null,
         term_number: courseType === 'MODULAR' ? null : (termNumber ?? null),
-        course_type: courseType ?? 'CYCLE',
+        course_type: courseType ?? 'MODULAR',
         module_number: courseType === 'MODULAR' ? (moduleNumber ?? null) : null,
         course_id: courseId ?? null,
       };

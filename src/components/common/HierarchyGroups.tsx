@@ -61,7 +61,7 @@ function bucketOf(d: HierarchyDoc, level: HierarchyLevel, courses: CourseMap) {
     }
     case 'COURSE': {
       const id = d.course_id || '';
-      return { key: id || 'nocourse', label: courses[id] || 'Unassigned course', order: 0 };
+      return id ? { key: id, label: courses[id] || 'Course', order: 0 } : { key: 'nocourse', label: 'No course selected', order: 999 };
     }
     case 'UNIT': {
       const code = d.unit_code || 'unspecified';

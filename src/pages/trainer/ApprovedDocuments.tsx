@@ -67,7 +67,8 @@ export default function ApprovedDocuments() {
     }
     setBusy(doc.id);
     try {
-      const url = await getCachedSignedUrl(ref);
+      // Always the current file: approved copies are rewritten when archived.
+      const url = await getCachedSignedUrl(ref, 3600, `open-${Date.now()}`);
       if (download) {
         const a = document.createElement('a');
         a.href = url;
