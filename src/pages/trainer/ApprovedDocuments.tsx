@@ -52,6 +52,10 @@ export default function ApprovedDocuments() {
       const key = [d.unit_code, d.unit_name].filter(Boolean).join(' — ') || 'Unspecified unit';
       m.set(key, [...(m.get(key) || []), d]);
     });
+    // Within a unit: by document type, then week, so weeks read in order.
+    for (const list of m.values()) {
+      list.sort((a, b) => a.document_type.localeCompare(b.document_type) || (a.week_number ?? 0) - (b.week_number ?? 0));
+    }
     return Array.from(m.entries()).sort((a, b) => a[0].localeCompare(b[0]));
   }, [filtered]);
 
@@ -123,7 +127,10 @@ function ApprovedDocCard({ doc, busy, onOpen }: { doc: any; busy: boolean; onOpe
       <CardContent className="p-4 flex items-start gap-3">
         <div className="w-10 h-10 rounded-lg bg-primary/10 flex items-center justify-center shrink-0"><FileCheck2 className="w-5 h-5 text-primary" /></div>
         <div className="min-w-0 flex-1">
-          <p className="text-sm font-semibold truncate">{doc.document_type}</p>
+          <p className="text-sm font-semibold truncate">
+            {doc.document_type}
+            {doc.week_number ? <span className="font-normal text-muted-foreground"> · Week {doc.week_number}</span> : null}
+          </p>
           <p className="text-xs text-muted-foreground truncate">
             {doc.unit_code ? `${doc.unit_code}${doc.class_code ? ` • ${doc.class_code}` : ''}` : 'Session-level document'}
             {doc.session_year && doc.session_term ? ` • ${sessionLabel(doc.session_year, doc.session_term as SessionTerm)}` : ''}

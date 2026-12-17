@@ -197,8 +197,10 @@ export default function DepartmentQueue() {
   };
 
   const handleQuickApprove = (docId: string) => {
-    updateStatus.mutate({ docId, status: 'HOD_APPROVED', mode: 'TEXT_ONLY' }, {
-      onSuccess: () => toast({ title: 'Verified by HOD', description: 'Quick-verified and forwarded to IQAO for review.' }),
+    // Signature and stamp go on the approval sheet (slot 1), as with Sign &
+    // Approve, so Quick Verify meets a policy that requires a stamp.
+    updateStatus.mutate({ docId, status: 'HOD_APPROVED', mode: 'IMAGE', placement: null }, {
+      onSuccess: () => toast({ title: 'Verified by HOD', description: 'Signed on the approval sheet and forwarded to IQAO for review.' }),
       onError: (e) => toast({ title: 'Error', description: e.message, variant: 'destructive' }),
     });
   };
@@ -388,7 +390,7 @@ function QuickVerifyButton({ doc, disabled, onClick }: { doc: Parameters<typeof 
       onClick={onClick}
       disabled={disabled || !opened}
       className="flex-1 touch-target gap-1"
-      title={opened ? "Stamps 'VERIFIED BY HOD' with name & date" : 'Open the PDF (View PDF) first, then verify'}
+      title={opened ? 'Signs and stamps the approval sheet in one click' : 'Open the PDF (View PDF) first, then verify'}
     >
       <Zap className="w-4 h-4" /> {opened ? 'Quick Verify' : 'View PDF to verify'}
     </ActionGuardButton>
