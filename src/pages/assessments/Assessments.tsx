@@ -141,8 +141,10 @@ function PeriodsCard() {
                   {p.notes && <p className="text-sm text-muted-foreground mt-0.5">{p.notes}</p>}
                 </div>
                 <div className="flex items-center gap-2 flex-wrap">
-                  <Input type="date" className="h-9 w-[160px]" aria-label="Closing date" defaultValue={toDateInput(p.closes_at)}
-                    onBlur={(e) => { if (e.target.value !== toDateInput(p.closes_at)) setCloseDate(p, e.target.value); }} />
+                  <label className="flex items-center gap-2 text-sm text-muted-foreground">Closes
+                    <Input type="date" className="h-9 w-[160px]" aria-label="Closing date" defaultValue={toDateInput(p.closes_at)}
+                      onBlur={(e) => { if (e.target.value !== toDateInput(p.closes_at)) setCloseDate(p, e.target.value); }} />
+                  </label>
                   {p.status === 'OPEN'
                     ? <Button size="sm" variant="outline" onClick={() => setStatus(p, 'CLOSED')} disabled={save.isPending}>Close</Button>
                     : <Button size="sm" variant="outline" onClick={() => setStatus(p, 'OPEN')} disabled={save.isPending}>Reopen</Button>}
@@ -223,7 +225,7 @@ function SettingsCard({ canEdit }: { canEdit: boolean }) {
             <Switch checked={form.dp_stage_enabled} onCheckedChange={(v) => setForm({ ...form, dp_stage_enabled: v })} disabled={!canEdit} />
           </label>
           <div className="grid grid-cols-2 gap-3 max-w-xl">
-            <div><Label>Minimum per category</Label><Input className="mt-1.5" type="number" min={1} max={20} value={form.minimum_per_category} onChange={num('minimum_per_category')} /></div>
+            <div><Label>Minimum per unit each term</Label><Input className="mt-1.5" type="number" min={1} max={20} value={form.minimum_per_category} onChange={num('minimum_per_category')} /></div>
             <div><Label>Spare copies per paper</Label><Input className="mt-1.5" type="number" min={0} max={20} value={form.spare_copies} onChange={num('spare_copies')} /></div>
           </div>
           <div>
