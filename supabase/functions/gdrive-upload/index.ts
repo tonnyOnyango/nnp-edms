@@ -221,7 +221,7 @@ Deno.serve(async (req) => {
           // Finalize an already Drive-primary file by moving it into the
           // approved archive. The file ID stays unchanged.
           const fileInfo = await fetch(
-            `${GATEWAY}/drive/v3/files/${existingId}?fields=id,parents`,
+            `${GATEWAY}/drive/v3/files/${existingId}?fields=id,parents&supportsAllDrives=true`,
             { headers: { "Authorization": `Bearer ${lovableKey}`, "X-Connection-Api-Key": gdriveKey } },
           );
           const currentParents = fileInfo.ok ? ((await fileInfo.json()).parents || []) : [];

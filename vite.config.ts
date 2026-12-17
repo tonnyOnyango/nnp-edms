@@ -12,6 +12,19 @@ export default defineConfig(({ mode }) => ({
       overlay: false,
     },
   },
+  build: {
+    rollupOptions: {
+      output: {
+        // Emit .mjs assets (the pdf.js worker) as .js: many web servers, nginx
+        // included, serve .mjs as application/octet-stream, which browsers
+        // refuse for module scripts, and the PDF preview then stays blank.
+        assetFileNames: (info) => {
+          const name = (info as { names?: string[]; name?: string }).names?.[0] ?? info.name ?? "";
+          return name.endsWith(".mjs") ? "assets/[name]-[hash].js" : "assets/[name]-[hash][extname]";
+        },
+      },
+    },
+  },
   plugins: [react(), mode === "development" && componentTagger()].filter(Boolean),
   resolve: {
     alias: {
