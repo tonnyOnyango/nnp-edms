@@ -18,7 +18,7 @@ import { useDepartments } from '@/hooks/useDepartments';
 
 export default function ProfileSettings() {
   const { active: DEPARTMENTS, sectionsOf } = useDepartments();
-  const { currentUser, activeRole } = useAuth();
+  const { currentUser, activeRole, refreshProfile } = useAuth();
   const [fullName, setFullName] = useState('');
   const [pfNumber, setPfNumber] = useState('');
   const [department, setDepartment] = useState('');
@@ -167,6 +167,7 @@ export default function ProfileSettings() {
     else {
       if (!departmentLocked) setSavedDepartment(department);
       if (sectionChanged) setSavedSection(section);
+      void refreshProfile();
       toast({ title: 'Profile updated successfully' });
     }
   };

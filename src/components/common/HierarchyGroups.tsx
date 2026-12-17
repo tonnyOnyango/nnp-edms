@@ -49,32 +49,32 @@ function bucketOf(d: HierarchyDoc, level: HierarchyLevel, courses: CourseMap) {
       const termOrder = t === 'JAN_APR' ? 1 : t === 'MAY_AUG' ? 2 : t === 'SEP_DEC' ? 3 : 9;
       return {
         key: `${y}_${t || 'NA'}`,
-        label: y && t ? sessionLabel(y, t) : 'Unspecified session',
+        label: y && t ? sessionLabel(y, t) : 'Session not set',
         order: y ? -(y * 10 + (10 - termOrder)) : 9999,
       };
     }
     case 'DEPARTMENT':
-      return { key: d.department || 'unspecified', label: d.department || 'Unspecified department', order: 0 };
+      return { key: d.department || 'unspecified', label: d.department || 'Department not set', order: 0 };
     case 'TRAINER': {
-      const nm = d.profiles?.full_name || 'Unknown trainer';
+      const nm = d.profiles?.full_name || 'Trainer not found';
       const pf = d.profiles?.pf_number ? ` (${d.profiles.pf_number})` : '';
       return { key: d.trainer_id || nm, label: `${nm}${pf}`, order: 0 };
     }
     case 'COURSE': {
       const id = d.course_id || '';
-      return id ? { key: id, label: courses[id] || 'Course', order: 0 } : { key: 'nocourse', label: 'No course selected', order: 999 };
+      return id ? { key: id, label: courses[id] || 'Course removed', order: 0 } : { key: 'nocourse', label: 'Course not set', order: 999 };
     }
     case 'UNIT': {
       const code = d.unit_code || 'unspecified';
       return { key: code, label: d.unit_name ? `${code} — ${d.unit_name}` : code, order: 0 };
     }
     case 'DOC_TYPE':
-      return { key: d.document_type || 'unspecified', label: d.document_type || 'Unspecified type', order: 0 };
+      return { key: d.document_type || 'unspecified', label: d.document_type || 'Document type not set', order: 0 };
     case 'STAGE': {
       if (d.course_type === 'MODULAR' && d.module_number)
         return { key: `M${d.module_number}`, label: `Module ${d.module_number}`, order: 100 + d.module_number };
       if (d.term_number) return { key: `T${d.term_number}`, label: `Term ${d.term_number}`, order: d.term_number };
-      return { key: 'UNSPEC', label: 'Unspecified stage', order: 999 };
+      return { key: 'UNSPEC', label: 'Stage not set', order: 999 };
     }
   }
 }
@@ -113,7 +113,7 @@ export function buildHierarchy<T extends HierarchyDoc>(
     .map(([key, v]) => {
       // The workload allocation form covers the whole teaching load, so it has
       // no unit. Pin it to the trainer instead of burying it in an
-      // "Unspecified unit" bucket — approvers use it to check that every
+      // "Unit not set" bucket — approvers use it to check that every
       // allocated unit was actually registered.
       const pinned = level === 'TRAINER' ? v.docs.filter(isSessionLevelDoc) : [];
       const remaining = pinned.length ? v.docs.filter((d) => !isSessionLevelDoc(d)) : v.docs;

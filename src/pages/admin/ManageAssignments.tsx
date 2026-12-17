@@ -49,7 +49,7 @@ export default function ManageAssignments() {
 
   useEffect(() => { fetchData(); }, []);
 
-  const trainerName = (id: string) => profiles.find(p => p.user_id === id)?.full_name || 'Unknown';
+  const trainerName = (id: string) => profiles.find(p => p.user_id === id)?.full_name || 'Trainer not found';
 
   const openCreate = () => {
     setEditingId(null);

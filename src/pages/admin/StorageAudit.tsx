@@ -91,7 +91,7 @@ export default function StorageAudit() {
     queryFn: async () => {
       const { data } = await supabase.from('profiles').select('user_id, full_name, email').in('user_id', userIds);
       const m = new Map<string, string>();
-      (data || []).forEach((p: any) => m.set(p.user_id, p.full_name || p.email || 'Unknown'));
+      (data || []).forEach((p: any) => m.set(p.user_id, p.full_name || p.email || 'Person not found'));
       return m;
     },
   });

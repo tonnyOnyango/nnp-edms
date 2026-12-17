@@ -33,6 +33,8 @@ interface AuthContextType {
   setActiveRole: (role: UserRole) => void;
   loading: boolean;
   signOut: () => Promise<void>;
+  /** Reload the profile after the person changes it (department, section, name). */
+  refreshProfile: () => Promise<void>;
 }
 
 const AuthContext = createContext<AuthContextType | null>(null);
@@ -134,6 +136,10 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     return () => subscription.unsubscribe();
   }, [loadProfile]);
 
+  const refreshProfile = useCallback(async () => {
+    if (user) await loadProfile(user).catch(() => {});
+  }, [user, loadProfile]);
+
   const signOut = useCallback(async () => {
     // If the server can't be reached, still clear this browser's session.
     const { error } = await supabase.auth.signOut().catch((e) => ({ error: e }));
@@ -143,7 +149,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   }, []);
 
   return (
-    <AuthContext.Provider value={{ user, currentUser, activeRole, setActiveRole, loading, signOut }}>
+    <AuthContext.Provider value={{ user, currentUser, activeRole, setActiveRole, loading, signOut, refreshProfile }}>
       {children}
     </AuthContext.Provider>
   );

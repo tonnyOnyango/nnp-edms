@@ -59,7 +59,7 @@ function stageKeyOf(d: DocLike): { key: string; label: string; order: number } {
   if (d.term_number) {
     return { key: `T${d.term_number}`, label: `Term ${d.term_number}`, order: d.term_number };
   }
-  return { key: 'UNSPEC', label: 'Unspecified stage', order: 999 };
+  return { key: 'UNSPEC', label: 'Stage not set', order: 999 };
 }
 
 export function groupDocs<T extends DocLike>(
@@ -74,7 +74,7 @@ export function groupDocs<T extends DocLike>(
       const y = d.session_year ?? 0;
       const t = (d.session_term as SessionTerm) || null;
       key = `${y}_${t || 'NA'}`;
-      label = y && t ? sessionLabel(y, t) : 'Unspecified session';
+      label = y && t ? sessionLabel(y, t) : 'Session not set';
       const termOrder = t === 'JAN_APR' ? 1 : t === 'MAY_AUG' ? 2 : t === 'SEP_DEC' ? 3 : 9;
       order = y ? -(y * 10 + (10 - termOrder)) : 9999; // newest session first
     } else if (by === 'STAGE') {
@@ -82,13 +82,13 @@ export function groupDocs<T extends DocLike>(
       key = s.key; label = s.label; order = s.order;
 
     } else if (by === 'DEPARTMENT') {
-      key = d.department || 'unspecified'; label = d.department || 'Unspecified department';
+      key = d.department || 'unspecified'; label = d.department || 'Department not set';
     } else if (by === 'TRAINER') {
-      const nm = d.profiles?.full_name || 'Unknown';
+      const nm = d.profiles?.full_name || 'Trainer not found';
       const pf = d.profiles?.pf_number ? ` (${d.profiles.pf_number})` : '';
       key = d.trainer_id || nm; label = `${nm}${pf}`;
     } else if (by === 'DOC_TYPE') {
-      key = d.document_type || 'unspecified'; label = d.document_type || 'Unspecified type';
+      key = d.document_type || 'unspecified'; label = d.document_type || 'Document type not set';
     }
     const b = buckets.get(key) || { label, order, docs: [] };
     b.docs.push(d);

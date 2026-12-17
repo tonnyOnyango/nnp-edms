@@ -421,7 +421,7 @@ export default function UploadDocuments() {
   // selected document is unit-scoped.
   const requiresUnit = files.some((f) => f.documentType && !isSessionLevel(f.documentType));
   // A unit document needs its course when the department has courses set up, so it
-  // files under the right course (never "No course selected").
+  // files under the right course (never "Course not set").
   const courseMissing = requiresUnit && deptCourses.length > 0 && !courseId;
   const headerValid = !!department && (!requiresUnit || (!!unitCode && !!classCode)) && (!hasWeeklyType || sessionsPerWeek >= 1) && !courseMissing;
   const fileErrors = files.map((f) => ({ id: f.id, error: validateFile(f) }));

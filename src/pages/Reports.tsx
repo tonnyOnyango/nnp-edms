@@ -128,7 +128,7 @@ export default function Reports() {
     const ids = new Set([...scoped.configs.map((c) => c.trainer_id), ...scoped.docs.map((d) => d.trainer_id)]);
     if (trainerFilter !== 'ALL') ids.add(trainerFilter);
     return Array.from(ids)
-      .map((id) => ({ id, name: (data?.profiles || []).find((p) => p.user_id === id)?.full_name || 'Unknown trainer' }))
+      .map((id) => ({ id, name: (data?.profiles || []).find((p) => p.user_id === id)?.full_name || 'Trainer not found' }))
       .sort((a, b) => a.name.localeCompare(b.name));
   }, [scoped, data, trainerFilter]);
 

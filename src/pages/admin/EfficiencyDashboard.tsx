@@ -242,14 +242,14 @@ export default function EfficiencyDashboard() {
     return docs.filter((d) => {
       const t = d.submitted_at ? new Date(d.submitted_at).getTime() : 0;
       if (t < from || t > to) return false;
-      if (deptFilter !== 'all' && (d.department || '—') !== deptFilter) return false;
+      if (deptFilter !== 'all' && (d.department || 'Department not set') !== deptFilter) return false;
       return true;
     });
   }, [docs, dateFrom, dateTo, deptFilter]);
 
   const departments = useMemo(() => {
     const set = new Set<string>();
-    docs.forEach((d) => set.add(d.department || '—'));
+    docs.forEach((d) => set.add(d.department || 'Department not set'));
     return [...set].sort();
   }, [docs]);
 
@@ -263,7 +263,7 @@ export default function EfficiencyDashboard() {
   const { rows, overall } = useMemo(() => {
     const byDept = new Map<string, Doc[]>();
     for (const d of filteredDocs) {
-      const dept = d.department || '—';
+      const dept = d.department || 'Department not set';
       const list = byDept.get(dept) || [];
       list.push(d);
       byDept.set(dept, list);

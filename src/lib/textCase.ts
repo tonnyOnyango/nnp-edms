@@ -3,7 +3,8 @@
 // them when a field loses focus so people see the result; the database
 // applies them again on save, so every route ends up the same.
 
-const SMALL = new Set(['a', 'an', 'and', 'as', 'at', 'but', 'by', 'for', 'from', 'in', 'into', 'nor', 'of', 'on', 'or', 'the', 'to', 'via', 'with']);
+// "a" is left out: in names a lone A is an initial (John A Kamau).
+const SMALL = new Set(['an', 'and', 'as', 'at', 'but', 'by', 'for', 'from', 'in', 'into', 'nor', 'of', 'on', 'or', 'the', 'to', 'via', 'with']);
 const ACRONYMS = new Set(['ICT', 'ICTA', 'IT', 'TVET', 'CDACC', 'KNQF', 'CBET', 'CBT', 'HOD', 'IQA', 'IQAO', 'DP', 'PLC', 'CNC', 'HIV', 'AIDS', 'ECDE',
   'KCSE', 'KCPE', 'KNEC', 'KASNEB', 'NITA', 'CPA', 'CPS', 'ATD', 'ACCA', 'ICDL', 'CCNA', 'GIS', 'SQL', 'HTML', 'CSS', 'PHP', 'API',
   'II', 'III', 'IV', 'VI', 'VII', 'VIII', 'IX', 'XI', 'XII']);

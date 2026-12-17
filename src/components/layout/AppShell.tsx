@@ -7,6 +7,7 @@ import { IdleLogout } from './IdleLogout';
 import { NotificationPopups } from './NotificationPopups';
 import { WaitingReminder } from './WaitingReminder';
 import { DemoBanner } from '@/components/common/DemoBanner';
+import { ProfileGapBanner } from '@/components/common/ProfileGapBanner';
 
 /**
  * Layout:
@@ -19,6 +20,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
       <TopBar />
       <SystemLockBanner />
       <DemoBanner />
+      <ProfileGapBanner />
       <div className="flex flex-1 min-h-0">
         <SideNav />
         <div className="flex flex-col flex-1 min-w-0">

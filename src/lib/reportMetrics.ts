@@ -125,8 +125,8 @@ export function trainerCoverage({ docs, configs, profiles }: Input): TrainerCove
 
     byTrainer.set(tid, {
       id: tid,
-      name: profile?.full_name || 'Unknown trainer',
-      department: profile?.department || tConfigs[0]?.department || tDocs[0]?.department || '—',
+      name: profile?.full_name || 'Trainer not found',
+      department: profile?.department || tConfigs[0]?.department || tDocs[0]?.department || 'Department not set',
       units: units.length,
       expected,
       covered: coveredCount,
@@ -157,7 +157,7 @@ export function missingByUnit({ docs, configs, profiles }: Input): MissingRow[] 
     if (missing.length === 0) return;
     rows.push({
       trainerId: c.trainer_id,
-      trainer: profiles.find((p) => p.user_id === c.trainer_id)?.full_name || 'Unknown trainer',
+      trainer: profiles.find((p) => p.user_id === c.trainer_id)?.full_name || 'Trainer not found',
       department: c.department,
       unit: c.unit_code,
       missing: [...missing],

@@ -49,7 +49,7 @@ export default function ApprovedDocuments() {
     const m = new Map<string, typeof filtered>();
     filtered.forEach((d) => {
       if ((SESSION_LEVEL_DOC_TYPES as readonly string[]).includes(d.document_type)) return;
-      const key = [d.unit_code, d.unit_name].filter(Boolean).join(' — ') || 'Unspecified unit';
+      const key = [d.unit_code, d.unit_name].filter(Boolean).join(' — ') || 'Unit not set';
       m.set(key, [...(m.get(key) || []), d]);
     });
     // Within a unit: by document type, then week, so weeks read in order.
