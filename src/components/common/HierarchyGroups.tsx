@@ -3,7 +3,8 @@
 // session) so long queues stay readable instead of one flat list.
 
 import { ReactNode, useState, useMemo } from 'react';
-import { ChevronDown, ChevronRight, ClipboardList, AlertTriangle } from 'lucide-react';
+import { ChevronDown, ChevronRight } from 'lucide-react';
+import { TrainerSessionPanel } from '@/components/common/TrainerSessionPanel';
 import { sessionLabel, SESSION_LEVEL_DOC_TYPES, type SessionTerm } from '@/lib/sessions';
 import { useCourses } from '@/hooks/useCourses';
 
@@ -174,26 +175,14 @@ function NodeView<T extends HierarchyDoc>({
       </button>
       {open && (
         <div className="p-1.5 sm:p-2 space-y-2">
-          {node.level === 'TRAINER' && (
-            <div className="rounded-md border border-primary/30 bg-primary/5 p-2 space-y-2">
-              <div className="flex flex-wrap items-center gap-2">
-                <ClipboardList className="w-3.5 h-3.5 text-primary" />
-                <span className="text-xs font-semibold">Workload allocation</span>
-                <span className="text-xs text-muted-foreground">
-                  {node.units.length
-                    ? `Units registered this session: ${node.units.join(', ')}`
-                    : 'No units registered yet'}
-                </span>
-              </div>
-              {node.pinned.length
-                ? node.pinned.map((d) => <div key={d.id}>{renderDoc(d)}</div>)
-                : (
-                  <p className="flex items-center gap-1.5 text-xs text-amber-700 dark:text-amber-400">
-                    <AlertTriangle className="w-3.5 h-3.5" />
-                    No workload allocation submitted — you cannot confirm every allocated unit was registered.
-                  </p>
-                )}
-            </div>
+          {node.level === 'TRAINER' && node.docs[0]?.trainer_id && (
+            <TrainerSessionPanel
+              trainerId={node.docs[0].trainer_id}
+              sessionYear={node.docs[0].session_year ?? null}
+              sessionTerm={node.docs[0].session_term ?? null}
+              inQueue={node.pinned}
+              renderDoc={renderDoc}
+            />
           )}
           {node.children.length
             ? node.children.map((c) => (

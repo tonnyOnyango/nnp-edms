@@ -65,7 +65,7 @@ Deno.serve(async (req) => {
     // Load document row
     const { data: doc, error: docErr } = await admin
       .from("documents")
-      .select("id, status, version, file_url, signed_file_url, file_name, gdrive_file_id, trainer_id, department, unit_code, unit_name, course_id, session_year, session_term, term_number, module_number, course_type")
+      .select("id, status, file_url, signed_file_url, file_name, gdrive_file_id, trainer_id, department, unit_code, unit_name, course_id, session_year, session_term, term_number, module_number, course_type")
       .eq("id", documentId)
       .single();
 
@@ -212,14 +212,13 @@ Deno.serve(async (req) => {
     const body = new Uint8Array(head.length + bytes.length + tail.length);
     body.set(head, 0); body.set(bytes, head.length); body.set(tail, head.length + bytes.length);
 
-    // A resubmission (corrected PDF for a rejected document) is stored as a new
-    // file; the rejected file is kept, renamed, as the previous version, so
-    // approvers can compare the two and nothing the trainer sent is lost.
-    const keepPrevious = primaryMode && replace && !!doc.gdrive_file_id;
+    // A resubmission (corrected PDF for a rejected document) overwrites the
+    // rejected file in place: one file per document in Drive, never a second
+    // copy. The rejection reasons stay in the database with the document.
     let lastErr = "";
     for (let attempt = 1; attempt <= MAX_ATTEMPTS; attempt++) {
       try {
-        const existingId = keepPrevious ? null : (replace || primaryMode) ? (doc.gdrive_file_id as string | null) : null;
+        const existingId = (replace || primaryMode) ? (doc.gdrive_file_id as string | null) : null;
         let resp: Response;
         if (existingId && !primaryMode && bytes.length === 0) {
           // Finalize an already Drive-primary file by moving it into the
@@ -286,18 +285,6 @@ Deno.serve(async (req) => {
             gdrive_last_attempt_at: new Date().toISOString(),
             gdrive_attempt_count: attempt,
           }).eq("id", documentId);
-
-          if (keepPrevious && doc.gdrive_file_id !== json_.id) {
-            const oldId = String(doc.gdrive_file_id);
-            const prevVersion = Math.max(1, Number(doc.version || 2) - 1);
-            const base = String(doc.file_name || "document.pdf").replace(/\.pdf$/i, "");
-            await fetch(`${GATEWAY}/drive/v3/files/${oldId}?supportsAllDrives=true&fields=id`, {
-              method: "PATCH",
-              headers: { "Authorization": `Bearer ${lovableKey}`, "X-Connection-Api-Key": gdriveKey, "Content-Type": "application/json" },
-              body: JSON.stringify({ name: `${base} (rejected version ${prevVersion}).pdf` }),
-            }).catch(() => {});
-            await admin.from("documents").update({ previous_file_url: `gdrive://${oldId}` }).eq("id", documentId);
-          }
 
           await admin.from("audit_logs").insert({
             document_id: documentId,

@@ -531,7 +531,7 @@ export function useSubmitDocument() {
       if (resubmitOf) {
         // Continuity: keep one document record across rejection + resubmission so
         // the audit trail, notifications and timeline stay on a single history.
-        // The superseded file is kept as previous_file_url (read-only) and the
+        // The corrected PDF replaces the rejected file and the
         // version is bumped so approvers can see this is a corrected round.
         const { data: old } = await supabase
           .from('documents').select('file_url, gdrive_file_id, version').eq('id', resubmitOf).maybeSingle();
@@ -547,7 +547,9 @@ export function useSubmitDocument() {
             signed_file_url: null,
             submitted_at: new Date().toISOString(),
             version: (oldRow?.version ?? 1) + 1,
-            previous_file_url: oldRow?.file_url ?? null,
+            // Drive files are overwritten in place (no second copy); an old
+            // server copy is recorded so storage cleanup can remove it.
+            previous_file_url: oldRow?.file_url?.startsWith('gdrive://') ? null : (oldRow?.file_url ?? null),
             file_url: oldRow?.file_url ?? null,
             gdrive_file_id: oldRow?.gdrive_file_id ?? null,
             file_drive_id: oldRow?.gdrive_file_id ?? null,
