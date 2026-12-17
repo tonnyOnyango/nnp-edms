@@ -19,14 +19,18 @@ export function toTitleCase(v: string): string {
   const s = v.replace(/\s+/g, ' ').trim();
   if (!s) return '';
   const mixed = s !== s.toUpperCase() && s !== s.toLowerCase();
-  return s.split(' ').map((w, i) => {
+  const words = s.split(' ');
+  const letterWords = words.filter((w) => /\p{L}/u.test(w));
+  const capsWords = letterWords.filter((w) => w === w.toUpperCase() && w.replace(/[^\p{L}]/gu, '').length >= 2);
+  const shouting = capsWords.length * 2 > letterWords.length;
+  return words.map((w, i) => {
     const lead = w.match(/^[^\p{L}\p{N}]*/u)![0];
     const trail = w.slice(lead.length).match(/[^\p{L}\p{N}]*$/u)![0];
     let core = w.slice(lead.length, w.length - trail.length);
     if (!core) return w;
     if (ACRONYMS.has(core.toUpperCase()) || /\d/.test(core)) core = core.toUpperCase();
-    else if (mixed && core === core.toUpperCase() && /\p{L}/u.test(core) && core.length >= 2) { /* typed in capitals on purpose */ }
     else if (i > 0 && !lead && SMALL.has(core.toLowerCase())) core = core.toLowerCase();
+    else if (mixed && !shouting && core === core.toUpperCase() && /\p{L}/u.test(core) && core.length >= 2 && core.length <= 4) { /* an abbreviation typed on purpose */ }
     else {
       core = core.toLowerCase().split('-').map((p) => {
         let q = p.charAt(0).toUpperCase() + p.slice(1);
