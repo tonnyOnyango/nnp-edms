@@ -8,6 +8,7 @@ import { corsHeaders } from "npm:@supabase/supabase-js@2/cors";
 import { createClient } from "npm:@supabase/supabase-js@2.95.0";
 
 import { DRIVE_BASE as GATEWAY, driveCredentials } from "../_shared/drive.ts";
+import { DEMO_VIEW_ONLY, isDemoUser } from "../_shared/demo.ts";
 
 function json(payload: unknown, status = 200) {
   return new Response(JSON.stringify(payload), {
@@ -52,6 +53,8 @@ Deno.serve(async (req) => {
       const { data: roles } = await admin.from("user_roles").select("role").eq("user_id", actorId);
       const roleSet = new Set((roles || []).map((r) => r.role));
       if (!roleSet.has("IQA") && !roleSet.has("SUPER_ADMIN")) return json({ error: "Forbidden" }, 403);
+      // Demo accounts (Demo department) may not act on the whole institution.
+      if (await isDemoUser(admin, actorId)) return json({ error: DEMO_VIEW_ONLY }, 403);
     }
 
     const body = await req.json().catch(() => ({}));

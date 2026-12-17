@@ -7,6 +7,7 @@ const corsHeaders = {
 };
 
 import { DRIVE_BASE as GATEWAY, driveCredentials } from "../_shared/drive.ts";
+import { DEMO_VIEW_ONLY, isDemoUser } from "../_shared/demo.ts";
 const FOLDER_MIME = "application/vnd.google-apps.folder";
 
 async function driveList(lovableKey: string, gdriveKey: string, q: string) {
@@ -52,6 +53,9 @@ Deno.serve(async (req) => {
     const admin = createClient(supabaseUrl, serviceKey);
     const { data: isSuper } = await admin.rpc("has_role", { _user_id: userId, _role: "SUPER_ADMIN" });
     if (!isSuper) return new Response(JSON.stringify({ error: "Forbidden" }), { status: 403, headers: { ...corsHeaders, "Content-Type": "application/json" } });
+    if (await isDemoUser(admin, userId)) {
+      return new Response(JSON.stringify({ error: DEMO_VIEW_ONLY }), { status: 403, headers: { ...corsHeaders, "Content-Type": "application/json" } });
+    }
 
     const body = await req.json().catch(() => ({}));
     const mode: "discover" | "create" = body?.mode === "create" ? "create" : "discover";

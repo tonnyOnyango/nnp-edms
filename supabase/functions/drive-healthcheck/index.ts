@@ -7,6 +7,7 @@ const corsHeaders = {
 };
 
 import { DRIVE_BASE as GATEWAY, DRIVE_MODE, driveCredentials, driveCredentialError } from "../_shared/drive.ts";
+import { DEMO_VIEW_ONLY, isDemoUser } from "../_shared/demo.ts";
 
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: corsHeaders });
@@ -28,6 +29,9 @@ Deno.serve(async (req) => {
   const { data: isSuper } = await admin.rpc("has_role", { _user_id: userId, _role: "SUPER_ADMIN" });
   if (!isSuper) {
     return new Response(JSON.stringify({ error: "Forbidden" }), { status: 403, headers: { ...corsHeaders, "Content-Type": "application/json" } });
+  }
+  if (await isDemoUser(admin, userId)) {
+    return new Response(JSON.stringify({ error: DEMO_VIEW_ONLY }), { status: 403, headers: { ...corsHeaders, "Content-Type": "application/json" } });
   }
 
   const steps: Array<Record<string, unknown>> = [];

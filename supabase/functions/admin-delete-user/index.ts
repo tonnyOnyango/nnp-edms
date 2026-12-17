@@ -2,6 +2,7 @@
 // Documents are retained (they carry approval history) — only the account goes.
 import { corsHeaders } from "npm:@supabase/supabase-js@2.95.0/cors";
 import { createClient } from "npm:@supabase/supabase-js@2.95.0";
+import { isDemoUser } from "../_shared/demo.ts";
 
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: corsHeaders });
@@ -26,11 +27,14 @@ Deno.serve(async (req) => {
       .from("user_roles").select("role")
       .eq("user_id", u.user.id).eq("role", "SUPER_ADMIN").maybeSingle();
     if (!roleRow) return json({ error: "Only Super Admin may remove users" }, 403);
+    const demoCaller = await isDemoUser(admin, u.user.id);
 
     const body = (await req.json().catch(() => ({}))) as { user_id?: string };
     const targetId = (body.user_id || "").trim();
     if (!/^[0-9a-f-]{36}$/i.test(targetId)) return json({ error: "Valid user_id is required" }, 400);
     if (targetId === u.user.id) return json({ error: "You cannot remove your own account" }, 400);
+    // A demo administrator removes demo accounts only.
+    if (demoCaller && !(await isDemoUser(admin, targetId))) return json({ error: "Account not found" }, 404);
 
     const { data: target } = await admin.from("profiles").select("email, full_name").eq("user_id", targetId).maybeSingle();
 

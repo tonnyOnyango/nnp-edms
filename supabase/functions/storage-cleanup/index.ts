@@ -2,6 +2,7 @@
 // The rejection HISTORY is never touched — only the raw bytes of old versions go.
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.58.0";
 import { corsHeaders } from "npm:@supabase/supabase-js@2/cors";
+import { DEMO_VIEW_ONLY, isDemoUser } from "../_shared/demo.ts";
 
 interface Body {
   graceDays?: number;
@@ -44,6 +45,8 @@ Deno.serve(async (req) => {
       admin.rpc("has_role", { _user_id: userId, _role: "IQA" }),
     ]);
     if (!isSuper && !isIqa) return json({ error: "Forbidden" }, 403);
+    // Demo accounts (Demo department) may not act on the whole institution.
+    if (await isDemoUser(admin, userId)) return json({ error: DEMO_VIEW_ONLY }, 403);
 
     const { graceDays = 14, dryRun = false } = ((await req.json().catch(() => ({}))) || {}) as Body;
     const grace = Math.min(Math.max(Number(graceDays) || 14, 0), 365);

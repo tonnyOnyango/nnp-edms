@@ -7,6 +7,7 @@ const corsHeaders = {
 };
 
 import { DRIVE_BASE as GATEWAY, driveCredentials } from "../_shared/drive.ts";
+import { DEMO_VIEW_ONLY, isDemoUser } from "../_shared/demo.ts";
 
 // Minimal valid 1-page PDF
 function makeTinyPdf(text: string): Uint8Array {
@@ -154,6 +155,9 @@ Deno.serve(async (req) => {
   const admin = createClient(supabaseUrl, serviceKey);
   const { data: isSuper } = await admin.rpc("has_role", { _user_id: userId, _role: "SUPER_ADMIN" });
   if (!isSuper) return new Response(JSON.stringify({ error: "Forbidden" }), { status: 403, headers: { ...corsHeaders, "Content-Type": "application/json" } });
+  if (await isDemoUser(admin, userId)) {
+    return new Response(JSON.stringify({ error: DEMO_VIEW_ONLY }), { status: 403, headers: { ...corsHeaders, "Content-Type": "application/json" } });
+  }
 
   const body = await req.json().catch(() => ({})) as { departments?: string[] };
   const departments = Array.isArray(body?.departments)

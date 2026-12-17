@@ -8,6 +8,10 @@ export const DEMO_DEPARTMENT = "Demo";
 /** The demo Shared Drive. Set DEMO_DRIVE_ROOT_FOLDER_ID to override. */
 export const DEMO_DRIVE_ROOT_FOLDER_ID = Deno.env.get("DEMO_DRIVE_ROOT_FOLDER_ID") || "0AGZhMUN2ZEOSUk9PVA";
 
+/** Refusal for demo accounts asking for something that affects the whole institution. */
+export const DEMO_VIEW_ONLY =
+  "Not available in the demo: this affects the whole institution. Demo accounts can view these settings but not change them.";
+
 export function isDemoDepartment(department: unknown): boolean {
   return String(department ?? "").trim() === DEMO_DEPARTMENT;
 }

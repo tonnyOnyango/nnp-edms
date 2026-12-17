@@ -6,6 +6,7 @@
 
 import { corsHeaders } from "npm:@supabase/supabase-js@2.95.0/cors";
 import { createClient } from "npm:@supabase/supabase-js@2.95.0";
+import { DEMO_VIEW_ONLY, isDemoUser } from "../_shared/demo.ts";
 
 const TABLES = [
   "documents",
@@ -31,6 +32,8 @@ Deno.serve(async (req) => {
     if (!u.user) return j({ error: "Invalid token" }, 401);
     const { data: role } = await admin.from("user_roles").select("role").eq("user_id", u.user.id).eq("role", "SUPER_ADMIN").maybeSingle();
     if (!role) return j({ error: "Only Super Admin may create backups" }, 403);
+    // Demo accounts (Demo department) may not act on the whole institution.
+    if (await isDemoUser(admin, u.user.id)) return j({ error: DEMO_VIEW_ONLY }, 403);
 
     const body = await req.json().catch(() => ({}));
     const note: string | null = body?.note ?? null;

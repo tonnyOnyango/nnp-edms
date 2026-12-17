@@ -1,5 +1,6 @@
 import { corsHeaders } from "npm:@supabase/supabase-js@2.95.0/cors";
 import { createClient } from "npm:@supabase/supabase-js@2.95.0";
+import { DEMO_DEPARTMENT, isDemoUser } from "../_shared/demo.ts";
 
 interface Body {
   email: string;
@@ -27,9 +28,18 @@ Deno.serve(async (req) => {
     // Must be SUPER_ADMIN
     const { data: roleRow } = await admin.from("user_roles").select("role").eq("user_id", u.user.id).eq("role", "SUPER_ADMIN").maybeSingle();
     if (!roleRow) return json({ error: "Only Super Admin may create users" }, 403);
+    const demoCaller = await isDemoUser(admin, u.user.id);
 
     const body = (await req.json()) as Body;
     if (!body.email || !body.full_name || !body.department) return json({ error: "email, full_name, department required" }, 400);
+    // A demo administrator creates demo accounts only, on the demo address
+    // domain, so no real inbox receives mail and no real person is affected.
+    if (demoCaller) {
+      if (!/@demo\.edms\.test$/i.test(body.email.trim())) {
+        return json({ error: "In the demo, new accounts use an address ending in @demo.edms.test" }, 403);
+      }
+      body.department = DEMO_DEPARTMENT;
+    }
 
     const tempPassword = crypto.randomUUID().replace(/-/g, "").slice(0, 14) + "A1!";
     const { data: created, error: cErr } = await admin.auth.admin.createUser({
@@ -58,7 +68,7 @@ Deno.serve(async (req) => {
     }
 
     // Send password-reset email so the user sets their own password
-    await admin.auth.resetPasswordForEmail(body.email).catch(() => {});
+    if (!demoCaller) await admin.auth.resetPasswordForEmail(body.email).catch(() => {});
 
     return json({ user_id: created.user.id, email: body.email, temp_password: tempPassword });
   } catch (e) {

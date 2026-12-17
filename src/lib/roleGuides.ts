@@ -220,6 +220,7 @@ export const ROLE_GUIDES: Record<UserRole, RoleGuide> = {
       'Departments decide where files are stored in Google Drive. Only you can change a user\'s department.',
       'On the Departments page you add or switch off departments, add sections (such as the sections of a large department), and let one HOD head a second department with the same account.',
       'Demo accounts: set a user\'s department to Demo in Manage Users. They see only demo data, and their uploads go to the separate demo Shared Drive.',
+      'A demo administrator (an administrator account in the Demo department) can show every admin screen for training and tutorials: it manages demo people only, and institution-wide settings are view-only.',
       'Download approved documents for any session, department or trainer from Approved documents.',
       'Approval policies set whether a document type needs a stamp as well as a signature, and which roles may approve in bulk (HODs off by default; IQAO and Deputy Principal on).',
       'Efficiency and Reports show how quickly documents move and which trainers or departments are behind.',

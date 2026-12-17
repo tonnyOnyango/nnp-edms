@@ -1,5 +1,6 @@
 import { corsHeaders } from "npm:@supabase/supabase-js@2.95.0/cors";
 import { createClient } from "npm:@supabase/supabase-js@2.95.0";
+import { DEMO_VIEW_ONLY, isDemoUser } from "../_shared/demo.ts";
 
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: corsHeaders });
@@ -16,6 +17,8 @@ Deno.serve(async (req) => {
     if (uErr || !u.user) return json({ error: "Invalid token" }, 401);
     const { data: roleRow } = await admin.from("user_roles").select("role").eq("user_id", u.user.id).eq("role", "SUPER_ADMIN").maybeSingle();
     if (!roleRow) return json({ error: "Only Super Admin may reset the system" }, 403);
+    // Demo accounts (Demo department) may not act on the whole institution.
+    if (await isDemoUser(admin, u.user.id)) return json({ error: DEMO_VIEW_ONLY }, 403);
 
     const body = await req.json().catch(() => ({}));
     const today = new Date().toISOString().slice(0, 10);

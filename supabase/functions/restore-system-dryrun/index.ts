@@ -8,6 +8,7 @@
 
 import { corsHeaders } from "npm:@supabase/supabase-js@2.95.0/cors";
 import { createClient } from "npm:@supabase/supabase-js@2.95.0";
+import { DEMO_VIEW_ONLY, isDemoUser } from "../_shared/demo.ts";
 
 // Tables the real restore wipes before re-inserting.
 const WIPED_TABLES = new Set([
@@ -34,6 +35,8 @@ Deno.serve(async (req) => {
     if (!u.user) return j({ error: "Invalid token" }, 401);
     const { data: role } = await admin.from("user_roles").select("role").eq("user_id", u.user.id).eq("role", "SUPER_ADMIN").maybeSingle();
     if (!role) return j({ error: "Only Super Admin may preview restores" }, 403);
+    // Demo accounts (Demo department) may not act on the whole institution.
+    if (await isDemoUser(admin, u.user.id)) return j({ error: DEMO_VIEW_ONLY }, 403);
 
     const { snapshot_key: key } = await req.json().catch(() => ({}));
     if (!key) return j({ error: "snapshot_key is required" }, 400);
