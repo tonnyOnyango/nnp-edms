@@ -198,8 +198,8 @@ function SettingsCard({ canEdit }: { canEdit: boolean }) {
     if (!checklist.length) { toast({ title: 'The validation checklist needs at least one item', variant: 'destructive' }); return; }
     try {
       await update.mutateAsync({
-        dp_stage_enabled: form.dp_stage_enabled, spare_copies: form.spare_copies, written_min_marks: form.written_min_marks,
-        written_max_minutes: form.written_max_minutes, minimum_per_category: form.minimum_per_category, levels: form.levels, checklist,
+        dp_stage_enabled: form.dp_stage_enabled, spare_copies: form.spare_copies,
+        minimum_per_category: form.minimum_per_category, levels: form.levels, checklist,
       });
       toast({ title: 'Assessment settings saved' });
     } catch (e) {
@@ -222,11 +222,9 @@ function SettingsCard({ canEdit }: { canEdit: boolean }) {
             </span>
             <Switch checked={form.dp_stage_enabled} onCheckedChange={(v) => setForm({ ...form, dp_stage_enabled: v })} disabled={!canEdit} />
           </label>
-          <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
+          <div className="grid grid-cols-2 gap-3 max-w-xl">
             <div><Label>Minimum per category</Label><Input className="mt-1.5" type="number" min={1} max={20} value={form.minimum_per_category} onChange={num('minimum_per_category')} /></div>
             <div><Label>Spare copies per paper</Label><Input className="mt-1.5" type="number" min={0} max={20} value={form.spare_copies} onChange={num('spare_copies')} /></div>
-            <div><Label>Written paper: at least (marks)</Label><Input className="mt-1.5" type="number" min={1} max={500} value={form.written_min_marks} onChange={num('written_min_marks')} /></div>
-            <div><Label>Written paper: at most (minutes)</Label><Input className="mt-1.5" type="number" min={10} max={600} value={form.written_max_minutes} onChange={num('written_max_minutes')} /></div>
           </div>
           <div>
             <Label>Levels offered</Label>

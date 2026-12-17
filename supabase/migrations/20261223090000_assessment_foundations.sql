@@ -7,8 +7,8 @@
 --    once confirmed it is fixed for every trainer, and only an HOD or the
 --    system admin can correct it. Demo accounts keep their own rows.
 -- 3. assessment_settings: one row of institution settings (DP stage on/off,
---    spare copies, written paper limits, minimum per category, levels
---    offered, the validation checklist wording).
+--    spare copies, minimum per category, levels offered, the validation
+--    checklist wording).
 -- 4. assessment_periods: formative assessment periods opened per term by the
 --    system admin or an Exam Officer.
 --
@@ -39,8 +39,6 @@ CREATE TABLE IF NOT EXISTS public.assessment_settings (
   id smallint PRIMARY KEY DEFAULT 1 CHECK (id = 1),
   dp_stage_enabled boolean NOT NULL DEFAULT true,
   spare_copies integer NOT NULL DEFAULT 1 CHECK (spare_copies BETWEEN 0 AND 20),
-  written_min_marks integer NOT NULL DEFAULT 30 CHECK (written_min_marks BETWEEN 1 AND 500),
-  written_max_minutes integer NOT NULL DEFAULT 60 CHECK (written_max_minutes BETWEEN 10 AND 600),
   minimum_per_category integer NOT NULL DEFAULT 3 CHECK (minimum_per_category BETWEEN 1 AND 20),
   levels integer[] NOT NULL DEFAULT '{4,5,6}' CHECK (cardinality(levels) > 0),
   checklist jsonb NOT NULL DEFAULT '[
