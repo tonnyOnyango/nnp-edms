@@ -1,11 +1,14 @@
 import { ExternalLink, Loader2, RefreshCw, AlertCircle } from 'lucide-react';
 import { useSignedDocUrl } from '@/hooks/useSignedDocUrl';
+import { markDocOpened } from '@/lib/openedDocs';
 
 interface DocPreviewLinkProps {
   fileRef: string | null | undefined;
   /** Tailwind size variant — defaults to compact pill matching DocumentCard */
   variant?: 'pill' | 'button';
   label?: string;
+  /** When given, opening the PDF is remembered (some approvals need it). */
+  docId?: string;
 }
 
 /**
@@ -13,7 +16,7 @@ interface DocPreviewLinkProps {
  * storage object. Shows a friendly loader while fetching and a Retry button
  * on failure.
  */
-export function DocPreviewLink({ fileRef, variant = 'pill', label = 'View PDF' }: DocPreviewLinkProps) {
+export function DocPreviewLink({ fileRef, variant = 'pill', label = 'View PDF', docId }: DocPreviewLinkProps) {
   const { url, loading, error, reload } = useSignedDocUrl(fileRef);
 
   if (!fileRef) return null;
@@ -53,6 +56,8 @@ export function DocPreviewLink({ fileRef, variant = 'pill', label = 'View PDF' }
       target="_blank"
       rel="noreferrer"
       className={baseClass}
+      onClick={() => markDocOpened(docId)}
+      onAuxClick={() => markDocOpened(docId)}
     >
       {label} <ExternalLink className="w-2.5 h-2.5" />
     </a>

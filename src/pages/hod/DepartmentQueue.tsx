@@ -15,7 +15,8 @@ import { TermFilter, type TermFilterValue, filterByTerm, termCounts, pickDefault
 import { GroupByControl, groupDocs, GroupSection, type GroupByKey } from '@/components/common/GroupByControl';
 import { HierarchyView, hierarchyFor } from '@/components/common/HierarchyGroups';
 
-import { BulkSignButton } from '@/components/common/BulkSignButton';
+import { ApprovalJobsPanel } from '@/components/common/ApprovalJobsPanel';
+import { useDocOpened } from '@/lib/openedDocs';
 import { QueueFilterBar, applyQueueFilter, DEFAULT_QUEUE_FILTER, type QueueFilterValue } from '@/components/common/QueueFilterBar';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { Button } from '@/components/ui/button';
@@ -228,9 +229,7 @@ export default function DepartmentQueue() {
         showAiReview={showActions}
         actions={showActions ? (
           <>
-            <ActionGuardButton action="approve" doc={doc} size="sm" onClick={() => handleQuickApprove(doc.id)} disabled={updateStatus.isPending} className="flex-1 touch-target gap-1" title="Stamps 'VERIFIED BY HOD' with name & date">
-              <Zap className="w-4 h-4" /> Quick Verify
-            </ActionGuardButton>
+            <QuickVerifyButton doc={doc} disabled={updateStatus.isPending} onClick={() => handleQuickApprove(doc.id)} />
             <ActionGuardButton action="approve" doc={doc} size="sm" variant="outline" onClick={() => handleApprove(doc.id)} disabled={updateStatus.isPending} className="flex-1 touch-target gap-1" title="Place your signature & stamp on the PDF">
               <CheckCircle2 className="w-4 h-4" /> Sign & Approve
             </ActionGuardButton>
@@ -303,6 +302,7 @@ export default function DepartmentQueue() {
 
         <TabsContent value="queue">
           <QueueFilterBar value={filter} onChange={setFilter} docs={baseQueue} />
+          <ApprovalJobsPanel targets={['HOD_APPROVED']} />
           <BulkActionBar
             selectedCount={selected.size}
             totalCount={actionable.length}
@@ -313,18 +313,10 @@ export default function DepartmentQueue() {
             approveLabel="Approve all"
             onBulkAction={(s, r) => handleBulk(s as 'HOD_APPROVED' | 'REJECTED', r)}
             isPending={bulkUpdate.isPending}
+            selectedIds={Array.from(selected)}
+            queueLabel={hod.label}
+            onQueued={() => setSelected(new Set())}
           />
-          {canAct && selected.size > 0 && (
-            <div className="mt-2 flex justify-end">
-              <BulkSignButton
-                docs={actionable.filter((d) => selected.has(d.id))}
-                status="HOD_APPROVED"
-                stage="HOD"
-                label="Sign & verify selected"
-                onDone={() => setSelected(new Set())}
-              />
-            </div>
-          )}
           <div className="space-y-3 mt-3">
             {filteredQueue.length === 0 ? (
               <p className="text-sm text-muted-foreground text-center py-8">No documents match the current filters</p>
@@ -379,5 +371,26 @@ export default function DepartmentQueue() {
         />
       )}
     </div>
+  );
+}
+
+/**
+ * HODs are the first real check on a document, so Quick Verify unlocks only
+ * once the PDF has been opened. (Sign & Approve shows the PDF anyway.)
+ */
+function QuickVerifyButton({ doc, disabled, onClick }: { doc: Parameters<typeof ActionGuardButton>[0]['doc']; disabled: boolean; onClick: () => void }) {
+  const opened = useDocOpened(doc?.id);
+  return (
+    <ActionGuardButton
+      action="approve"
+      doc={doc}
+      size="sm"
+      onClick={onClick}
+      disabled={disabled || !opened}
+      className="flex-1 touch-target gap-1"
+      title={opened ? "Stamps 'VERIFIED BY HOD' with name & date" : 'Open the PDF (View PDF) first, then verify'}
+    >
+      <Zap className="w-4 h-4" /> {opened ? 'Quick Verify' : 'View PDF to verify'}
+    </ActionGuardButton>
   );
 }

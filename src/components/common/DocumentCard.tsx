@@ -127,7 +127,7 @@ export function DocumentCard({ doc, showTrainer = false, actions, selectable, se
                 <ApprovalThumb label="HOD" sig={doc.hod_signature_url} stamp={doc.hod_stamp_url} />
                 <ApprovalThumb label="DP" sig={doc.dp_signature_url} stamp={doc.dp_stamp_url} />
                 <ApprovalThumb label="IQA" sig={doc.iqa_signature_url} stamp={doc.iqa_stamp_url} />
-                <DocPreviewLink fileRef={fileRef} />
+                <DocPreviewLink fileRef={fileRef} docId={doc.id} />
                 <button
                   type="button"
                   onClick={() => setShowMore((v) => !v)}

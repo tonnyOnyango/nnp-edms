@@ -112,7 +112,7 @@ export const ROLE_GUIDES: Record<UserRole, RoleGuide> = {
     ],
     tips: [
       'Your queue lists documents from your department that are waiting for verification. Group them by trainer, course or stage to work through them.',
-      'To approve many at once, select several documents and sign once: your signature is placed on each of them.',
+      'Open each document (View PDF) before you verify it: Quick Verify unlocks once you have opened the PDF. You are the first check, so approval is one document at a time unless the system admin turns bulk approval on.',
       'When you reject, say exactly what to fix. The trainer sees your comment and resubmits.',
       'Use the Trainers view and Reports to see who is behind before the session closes.',
       'If you also teach, switch to the Trainer role at the top of the screen to upload your own documents.',
@@ -138,7 +138,7 @@ export const ROLE_GUIDES: Record<UserRole, RoleGuide> = {
       {
         id: 'first-archive',
         title: 'Archive your first approved document',
-        detail: 'Documents approved by the Deputy Principal (Academics) wait in the archive. Archive them one by one or in bulk.',
+        detail: 'Documents approved by the Deputy Principal (Academics) wait in the archive. Archive them one by one, or select many and sign them all in the background.',
         to: '/iqa/archive',
         cta: 'Archive',
       },
@@ -146,6 +146,7 @@ export const ROLE_GUIDES: Record<UserRole, RoleGuide> = {
     tips: [
       'Review comes before the Deputy Principal: only documents you have reviewed reach the approval queue.',
       'On Approved documents you can download final stamped copies for auditors: one trainer, one department, or the whole institution (large downloads come in parts).',
+      'To review or archive many documents, select them and choose Sign & review or Sign & archive. Signing runs in the background; progress shows above your queue and a notification arrives when it finishes.',
       'Verifier packs bundle a department\'s documents for external verifiers, who open them through a secure link. Assign verifiers to many packs at once with Bulk assign.',
       'Downloading archived files before the session ends needs a recorded reason.',
     ],
@@ -167,7 +168,7 @@ export const ROLE_GUIDES: Record<UserRole, RoleGuide> = {
     ],
     tips: [
       'Only documents the IQAO has reviewed reach your queue.',
-      'Group the queue by department or stage, and approve several documents at once when they are in order.',
+      'Group the queue by department or stage. To approve many, select them (Select all takes the whole filtered list) and choose Sign & approve: the server signs and stamps them one by one, and you can leave the page while it works.',
       'Approved documents (Archive) lets you download final stamped copies per trainer, per department or for the whole institution.',
       'After your approval the IQAO archives the document and the trainer is notified.',
       'Reports show how many documents each department has submitted and approved.',
@@ -220,7 +221,7 @@ export const ROLE_GUIDES: Record<UserRole, RoleGuide> = {
       'On the Departments page you add or switch off departments, add sections (such as the sections of a large department), and let one HOD head a second department with the same account.',
       'Demo accounts: set a user\'s department to Demo in Manage Users. They see only demo data, and their uploads go to the separate demo Shared Drive.',
       'Download approved documents for any session, department or trainer from Approved documents.',
-      'Approval policies set whether a document type needs a stamp as well as a signature.',
+      'Approval policies set whether a document type needs a stamp as well as a signature, and which roles may approve in bulk (HODs off by default; IQAO and Deputy Principal on).',
       'Efficiency and Reports show how quickly documents move and which trainers or departments are behind.',
       'A person can hold several roles (for example HOD and Trainer) and switch between them at the top of the screen.',
     ],

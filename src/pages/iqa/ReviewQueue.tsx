@@ -12,7 +12,7 @@ import { RejectDialog } from '@/components/common/RejectDialog';
 import { GroupByControl, groupDocs, GroupSection, type GroupByKey } from '@/components/common/GroupByControl';
 import { HierarchyView, hierarchyFor } from '@/components/common/HierarchyGroups';
 
-import { BulkSignButton } from '@/components/common/BulkSignButton';
+import { ApprovalJobsPanel } from '@/components/common/ApprovalJobsPanel';
 import { QueueFilterBar, applyQueueFilter, DEFAULT_QUEUE_FILTER, type QueueFilterValue } from '@/components/common/QueueFilterBar';
 import { ActionGuardButton } from '@/components/common/ActionGuardButton';
 import { toast } from '@/hooks/use-toast';
@@ -161,6 +161,7 @@ export default function ReviewQueue() {
         <GroupByControl value={groupBy} onChange={setGroupBy} />
       </div>
       <QueueFilterBar value={filter} onChange={setFilter} docs={baseDocs} />
+      <ApprovalJobsPanel targets={['IQA_REVIEWED']} />
       <BulkActionBar
         selectedCount={selected.size}
         totalCount={actionable.length}
@@ -171,18 +172,9 @@ export default function ReviewQueue() {
         approveLabel="Mark reviewed"
         onBulkAction={(s, r) => handleBulk(s as 'IQA_REVIEWED' | 'REJECTED', r)}
         isPending={bulkUpdate.isPending}
-      />
-      {canAct && selected.size > 0 && (
-        <div className="mt-2 flex justify-end">
-          <BulkSignButton
-            docs={actionable.filter((d) => selected.has(d.id))}
-            status="IQA_REVIEWED"
-            stage="IQA_REVIEW"
-            label="Sign & review selected"
-            onDone={() => setSelected(new Set())}
+        selectedIds={Array.from(selected)}
+            onQueued={() => setSelected(new Set())}
           />
-        </div>
-      )}
 
       <div className="space-y-3 mt-3">
         {docs.length === 0 ? (

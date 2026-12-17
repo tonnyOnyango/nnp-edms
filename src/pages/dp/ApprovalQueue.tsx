@@ -14,7 +14,7 @@ import { TermFilter, type TermFilterValue, filterByTerm, termCounts, pickDefault
 import { GroupByControl, groupDocs, GroupSection, type GroupByKey } from '@/components/common/GroupByControl';
 import { HierarchyView, hierarchyFor } from '@/components/common/HierarchyGroups';
 
-import { BulkSignButton } from '@/components/common/BulkSignButton';
+import { ApprovalJobsPanel } from '@/components/common/ApprovalJobsPanel';
 import { QueueFilterBar, applyQueueFilter, DEFAULT_QUEUE_FILTER, type QueueFilterValue } from '@/components/common/QueueFilterBar';
 import { Button } from '@/components/ui/button';
 import { ActionGuardButton } from '@/components/common/ActionGuardButton';
@@ -180,6 +180,7 @@ export default function ApprovalQueue() {
         <TermFilter value={termFilter} onChange={(v) => { setTermFilter(v); setTermInitialized(true); }} counts={counts} />
       </div>
       <QueueFilterBar value={filter} onChange={setFilter} docs={baseDocs} />
+      <ApprovalJobsPanel targets={['DP_APPROVED']} />
       <BulkActionBar
         selectedCount={selected.size}
         totalCount={actionable.length}
@@ -190,17 +191,9 @@ export default function ApprovalQueue() {
         approveLabel="Approve all"
         onBulkAction={(s, r) => handleBulk(s as 'DP_APPROVED' | 'REJECTED', r)}
         isPending={bulkUpdate.isPending}
-      />
-      {canAct && selected.size > 0 && (
-        <div className="mt-2 flex justify-end">
-          <BulkSignButton
-            docs={actionable.filter((d) => selected.has(d.id))}
-            status="DP_APPROVED"
-            stage="DP"
-            onDone={() => setSelected(new Set())}
+        selectedIds={Array.from(selected)}
+            onQueued={() => setSelected(new Set())}
           />
-        </div>
-      )}
       <div className="space-y-3 mt-3">
         {docs.length === 0 ? (
           <p className="text-sm text-muted-foreground text-center py-8">No documents match the current filters</p>

@@ -18,6 +18,7 @@ import { useRoleGuard } from '@/hooks/useRoleGuard';
 import { ActionGuardButton } from '@/components/common/ActionGuardButton';
 import { TemplateLibraryPanel } from '@/components/common/TemplateLibraryPanel';
 import { ApprovalSheetPreview } from '@/components/common/ApprovalSheetPreview';
+import { PastApprovedCopies } from '@/components/trainer/PastApprovedCopies';
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@/components/ui/collapsible';
 import { checkSubmissionWindow, useCurrentSession } from '@/hooks/useAcademicSession';
 
@@ -678,6 +679,12 @@ export default function UploadDocuments() {
                 <p className="text-xs text-muted-foreground">Derived from the unit you selected. Edit it under My Units.</p>
               </div>
             </div>
+
+            {unitCode && (
+              <div className="sm:col-span-2">
+                <PastApprovedCopies unitCode={unitCode} sessionYear={sessionYear} sessionTerm={sessionTerm} />
+              </div>
+            )}
 
 
             <div>

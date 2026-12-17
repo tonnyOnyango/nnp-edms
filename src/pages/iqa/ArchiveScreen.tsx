@@ -11,7 +11,7 @@ import { TermFilter, type TermFilterValue, filterByTerm, termCounts, pickDefault
 import { GroupByControl, groupDocs, GroupSection, type GroupByKey } from '@/components/common/GroupByControl';
 import { HierarchyView, hierarchyFor } from '@/components/common/HierarchyGroups';
 
-import { BulkSignButton } from '@/components/common/BulkSignButton';
+import { ApprovalJobsPanel } from '@/components/common/ApprovalJobsPanel';
 import { Button } from '@/components/ui/button';
 import { ActionGuardButton } from '@/components/common/ActionGuardButton';
 import { Textarea } from '@/components/ui/textarea';
@@ -316,6 +316,7 @@ export default function ArchiveScreen() {
           <TabsTrigger value="early" className="flex-1 gap-1"><ShieldAlert className="w-3 h-3" /> Early Access ({earlyPool.length})</TabsTrigger>
         </TabsList>
         <TabsContent value="pending" className="space-y-3">
+          <ApprovalJobsPanel targets={['ARCHIVED']} />
           <BulkActionBar
             selectedCount={selected.size}
             totalCount={pending.length}
@@ -327,18 +328,9 @@ export default function ArchiveScreen() {
             showReject={false}
             onBulkAction={(s, r) => handleBulk(s as 'ARCHIVED' | 'REJECTED', r)}
             isPending={bulkUpdate.isPending}
+            selectedIds={Array.from(selected)}
+            onQueued={() => setSelected(new Set())}
           />
-          {selected.size > 0 && (
-            <div className="flex justify-end">
-              <BulkSignButton
-                docs={pending.filter((d) => selected.has(d.id))}
-                status="ARCHIVED"
-                stage="IQA"
-                label="Sign & archive selected"
-                onDone={async () => { setSelected(new Set()); }}
-              />
-            </div>
-          )}
           {pending.length === 0 ? (
             <p className="text-sm text-muted-foreground text-center py-8">No documents pending archive</p>
           ) : groupBy === 'HIERARCHY' ? (

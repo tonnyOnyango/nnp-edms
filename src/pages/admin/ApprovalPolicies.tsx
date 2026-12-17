@@ -8,6 +8,7 @@ import { supabase } from '@/integrations/supabase/client';
 import { useAuth } from '@/contexts/AuthContext';
 import { useDocTypePolicies, type DocTypePolicy, type DocumentType } from '@/hooks/useDocTypePolicy';
 import { PageHeader } from '@/components/common/PageHeader';
+import { BulkApprovalSettingsCard } from '@/components/admin/BulkApprovalSettingsCard';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Switch } from '@/components/ui/switch';
 import { Label } from '@/components/ui/label';
@@ -88,7 +89,8 @@ export default function ApprovalPolicies() {
 
   return (
     <div className="space-y-4 pb-8">
-      <PageHeader title="Approval Policies" subtitle="Control whether each document type can be approved with just a signature." />
+      <PageHeader title="Approval Policies" subtitle="Who may approve in bulk, and the signature and stamp rules for each document type." />
+      <BulkApprovalSettingsCard />
       <Card>
         <CardHeader>
           <CardTitle className="text-base flex items-center gap-2">
