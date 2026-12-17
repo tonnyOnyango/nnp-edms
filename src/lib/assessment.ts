@@ -3,7 +3,9 @@
 // Unit type and level decide which categories a unit is assessed in:
 //   Basic and Common units: theory only (Oral at Level 4 and below, Written from Level 5).
 //   Core units: the same theory category plus Practical.
-// Each category is counted separately against the minimum (default 3).
+// Counted per unit, per class, per term. Theory must reach the minimum
+// (default 3); for core units practical must too, and the two counts must be
+// equal (3 and 3, 4 and 4, ...).
 
 export type UnitType = 'BASIC' | 'COMMON' | 'CORE';
 export type AssessmentCategory = 'ORAL' | 'WRITTEN' | 'PRACTICAL';
@@ -51,10 +53,12 @@ export function categoriesFor(type: UnitType | null | undefined, level: number |
   return type === 'CORE' ? [theory, 'PRACTICAL'] : [theory];
 }
 
-/** e.g. "Core unit, Level 4: Oral (FO) and Practical (FP), at least 3 of each". */
+/** e.g. "Core unit, Level 4: Oral (FO) and Practical (FP), at least 3 of each per term and the same number of each". */
 export function describeRequirement(type: UnitType | null | undefined, level: number | null | undefined, minimum = 3): string {
   const cats = categoriesFor(type, level);
   if (!cats.length) return '';
   const list = cats.map((c) => `${CATEGORY[c].label} (${CATEGORY[c].code})`).join(' and ');
-  return `${unitTypeLabel(type)} unit, Level ${level}: ${list}, at least ${minimum}${cats.length > 1 ? ' of each' : ''} per term`;
+  return cats.length > 1
+    ? `${unitTypeLabel(type)} unit, Level ${level}: ${list}, at least ${minimum} of each per term and the same number of each`
+    : `${unitTypeLabel(type)} unit, Level ${level}: ${list} only, at least ${minimum} per term`;
 }

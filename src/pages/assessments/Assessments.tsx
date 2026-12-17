@@ -165,7 +165,7 @@ function RulesCard() {
     <Card>
       <CardHeader className="pb-3">
         <CardTitle className="text-base">How each unit is assessed</CardTitle>
-        <p className="text-sm text-muted-foreground">Trainers confirm each unit's type and level once, when they register the unit. At least {min} assessments are needed in each category, every term.</p>
+        <p className="text-sm text-muted-foreground">Trainers confirm each unit's type and level once, when they register the unit. Each unit needs at least {min} theory assessments per class each term (oral at Level 4, written from Level 5). Core units also need practicals: at least {min}, and the same number as theory (3 and 3, 4 and 4).</p>
       </CardHeader>
       <CardContent className="overflow-x-auto">
         <table className="w-full text-sm">
