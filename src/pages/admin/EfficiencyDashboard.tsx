@@ -3,6 +3,7 @@
 // insights and CSV export.
 
 import { useEffect, useMemo, useState } from 'react';
+import { EmailSummaryCard } from '@/components/admin/EmailSummaryCard';
 import { supabase } from '@/integrations/supabase/client';
 import { PageHeader } from '@/components/common/PageHeader';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
@@ -465,6 +466,8 @@ export default function EfficiencyDashboard() {
         <StatTile icon={<Flag className="w-4 h-4" />} label="SLA breaches" value={totalBreaches.toString()} tone={totalBreaches > 0 ? 'warn' : undefined} />
         <StatTile icon={<AlertTriangle className="w-4 h-4" />} label="Bottleneck" value={globalBottleneck || 'None'} tone={globalBottleneck ? 'warn' : undefined} />
       </div>
+
+      <EmailSummaryCard />
 
       <Tabs defaultValue="overview">
         <TabsList>

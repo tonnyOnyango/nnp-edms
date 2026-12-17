@@ -33,8 +33,8 @@ export function EmailSummaryCard() {
         <div className="space-y-1">
           <h2 className="font-semibold">Email reminders</h2>
           <p className="text-sm text-muted-foreground">
-            On weekday mornings each approver gets one summary email, only when documents are waiting for them.
-            Documents past their target time are also listed for the next office (HOD stage to the IQAO, IQAO stage to the DP).
+            At 7:30 am on weekdays each approver gets one summary email, only when documents are waiting for them.
+            Documents past their target time (set in the SLA targets tab below) are also listed for the next office (HOD stage to the IQAO, IQAO stage to the DP).
             Trainers get an email only when a document of theirs is rejected. Demo accounts are never emailed.
           </p>
         </div>
