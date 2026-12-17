@@ -195,12 +195,12 @@ function UnitCard({ unit, details, tools, minimum, canAdd, onOpen }: {
               return (
                 <li key={t.id}>
                   <button type="button" onClick={() => onOpen(t.category, t)}
-                    className="flex w-full flex-wrap items-center gap-x-3 gap-y-1 px-3 py-2 text-left text-sm hover:bg-muted/50">
-                    <span className="w-10 font-semibold">{toolLabel(t)}</span>
-                    <span className="min-w-0 flex-1 truncate text-muted-foreground">
+                    className="flex w-full flex-col gap-1 px-3 py-2 text-left text-sm hover:bg-muted/50 sm:flex-row sm:items-center sm:gap-3">
+                    <span className="font-semibold sm:w-12">{toolLabel(t)}</span>
+                    <span className="min-w-0 text-muted-foreground sm:flex-1 sm:truncate">
                       {day(t.administer_on)} · {t.candidates} candidates{t.covers ? ` · ${t.covers}` : ''}
                     </span>
-                    <Badge variant="outline" className={cn(
+                    <Badge variant="outline" className={cn('w-fit',
                       st.tone === 'info' && 'border-sky-300 text-sky-800 dark:text-sky-200',
                       st.tone === 'warn' && 'border-amber-400 text-amber-800 dark:text-amber-200',
                     )}>{st.label}</Badge>
