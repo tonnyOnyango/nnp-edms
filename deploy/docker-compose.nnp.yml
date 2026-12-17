@@ -11,3 +11,11 @@ services:
       # ...except these, which check access themselves (they were
       # verify_jwt = false in supabase/config.toml on Lovable Cloud).
       NNP_PUBLIC_FUNCTIONS: "download-verification-pack,verifier-review-submit,send-verifier-reminders,archive-download,send-daily-digest"
+      # Mail: the same SMTP settings as sign-in emails, from Supabase's .env,
+      # so the mailbox password is kept in one place only.
+      SMTP_HOST: ${SMTP_HOST:-}
+      SMTP_PORT: ${SMTP_PORT:-587}
+      SMTP_USER: ${SMTP_USER:-}
+      SMTP_PASS: ${SMTP_PASS:-}
+      SMTP_ADMIN_EMAIL: ${SMTP_ADMIN_EMAIL:-}
+      SMTP_SENDER_NAME: ${SMTP_SENDER_NAME:-}
