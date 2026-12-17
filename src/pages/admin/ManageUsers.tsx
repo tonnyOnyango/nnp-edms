@@ -19,6 +19,7 @@ import { Link } from 'react-router-dom';
 import { DEMO_DEPARTMENT, isDemoDepartment } from '@/lib/demo';
 import { ClearDemoDataCard } from '@/components/admin/ClearDemoDataCard';
 import { useDepartments } from '@/hooks/useDepartments';
+import { functionErrorMessage } from '@/lib/errorMessage';
 
 const ALL_ROLES: UserRole[] = ['TRAINER', 'HOD', 'DP_ACADEMICS', 'IQA', 'SUPER_ADMIN'];
 
@@ -114,7 +115,7 @@ export default function ManageUsers() {
       const { data, error } = await supabase.functions.invoke('admin-delete-user', {
         body: { user_id: pendingRemoval.userId },
       });
-      if (error) throw error;
+      if (error) throw new Error(await functionErrorMessage(error, data));
       if ((data as { error?: string })?.error) throw new Error((data as { error: string }).error);
       toast({ title: 'User removed', description: `${pendingRemoval.fullName} no longer has access.` });
       setPendingRemoval(null);

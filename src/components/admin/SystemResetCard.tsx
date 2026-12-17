@@ -12,6 +12,7 @@ import { Label } from '@/components/ui/label';
 import { ActionGuardButton } from '@/components/common/ActionGuardButton';
 import { Loader2, AlertTriangle } from 'lucide-react';
 import { toast } from '@/hooks/use-toast';
+import { functionErrorMessage } from '@/lib/errorMessage';
 
 interface Props {
   onAfterReset?: () => void;
@@ -47,7 +48,7 @@ export function SystemResetCard({ onAfterReset }: Props) {
     });
     setBusy(false);
     if (error || (data as { error?: string })?.error) {
-      toast({ title: 'Reset failed', description: error?.message || (data as { error?: string })?.error, variant: 'destructive' });
+      toast({ title: 'Reset failed', description: await functionErrorMessage(error, data), variant: 'destructive' });
       return;
     }
     toast({ title: 'System reset complete', description: 'All documents, configs and audit data cleared.' });

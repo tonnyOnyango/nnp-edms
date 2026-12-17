@@ -11,6 +11,7 @@ import { useAcademicSessions, useUpsertSession, useSetCurrentSession } from '@/h
 import { SESSION_TERMS, sessionLabel, type SessionTerm } from '@/lib/sessions';
 import { useRoleGuard } from '@/hooks/useRoleGuard';
 import { Loader2, CheckCircle2, Lock, CalendarPlus } from 'lucide-react';
+import { errorMessage } from '@/lib/errorMessage';
 
 export default function SessionConfig() {
   const guard = useRoleGuard();
@@ -52,7 +53,7 @@ export default function SessionConfig() {
       });
       toast({ title: 'Session saved', description: sessionLabel(yearNum, term) });
     } catch (e) {
-      toast({ title: 'Save failed', description: e instanceof Error ? e.message : String(e), variant: 'destructive' });
+      toast({ title: 'Save failed', description: errorMessage(e), variant: 'destructive' });
     }
   };
 
@@ -69,7 +70,7 @@ export default function SessionConfig() {
       }
       toast({ title: `Created the three ${y} sessions`, description: 'Open the one that is running and mark it current.' });
     } catch (e) {
-      toast({ title: 'Could not create sessions', description: e instanceof Error ? e.message : String(e), variant: 'destructive' });
+      toast({ title: 'Could not create sessions', description: errorMessage(e), variant: 'destructive' });
     } finally {
       setBulkBusy(false);
     }

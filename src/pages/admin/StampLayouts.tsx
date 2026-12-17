@@ -17,6 +17,7 @@ import {
   DEFAULT_STAGES, type StampLayout, type StampStageLayout,
 } from '@/hooks/useStampLayouts';
 import { CheckCircle2, Copy, Loader2, Plus, Save, Trash2 } from 'lucide-react';
+import { errorMessage } from '@/lib/errorMessage';
 
 const STAGE_HINT: Record<string, string> = {
   HOD: 'Head of Department',
@@ -100,7 +101,7 @@ export default function StampLayouts() {
       setSelectedId(saved.id);
       toast({ title: 'Layout saved' });
     } catch (e) {
-      toast({ title: 'Could not save layout', description: e instanceof Error ? e.message : 'Unknown error', variant: 'destructive' });
+      toast({ title: 'Could not save layout', description: errorMessage(e), variant: 'destructive' });
     }
   };
 
@@ -114,7 +115,7 @@ export default function StampLayouts() {
       await activate.mutateAsync(id);
       toast({ title: 'Layout activated', description: 'New approvals will use this version.' });
     } catch (e) {
-      toast({ title: 'Could not activate', description: e instanceof Error ? e.message : 'Unknown error', variant: 'destructive' });
+      toast({ title: 'Could not activate', description: errorMessage(e), variant: 'destructive' });
     }
   };
 
@@ -129,7 +130,7 @@ export default function StampLayouts() {
       if (selectedId === l.id) { setSelectedId(null); setDraft(blankDraft()); }
       toast({ title: 'Layout deleted' });
     } catch (e) {
-      toast({ title: 'Could not delete', description: e instanceof Error ? e.message : 'Unknown error', variant: 'destructive' });
+      toast({ title: 'Could not delete', description: errorMessage(e), variant: 'destructive' });
     }
   };
 

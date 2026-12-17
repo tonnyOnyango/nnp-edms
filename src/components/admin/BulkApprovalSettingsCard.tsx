@@ -5,6 +5,7 @@ import { Label } from '@/components/ui/label';
 import { Layers } from 'lucide-react';
 import { toast } from 'sonner';
 import { useBulkApprovalSettings, useSetBulkApproval, type BulkRole } from '@/hooks/useBulkApproval';
+import { errorMessage } from '@/lib/errorMessage';
 
 const ROWS: { role: BulkRole; label: string; hint: string }[] = [
   { role: 'HOD', label: 'Heads of department', hint: 'Recommended off: HODs are the first check and should open each document.' },
@@ -38,7 +39,7 @@ export function BulkApprovalSettingsCard() {
               disabled={isLoading || set.isPending}
               onCheckedChange={(enabled) => set.mutate({ role: r.role, enabled }, {
                 onSuccess: () => toast.success(`Bulk approval ${enabled ? 'on' : 'off'} for ${r.label}`),
-                onError: (e) => toast.error(e instanceof Error ? e.message : 'Could not save'),
+                onError: (e) => toast.error(errorMessage(e, 'Could not save')),
               })}
             />
           </div>

@@ -12,6 +12,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { Loader2, Play, Save } from 'lucide-react';
 import { Navigate } from 'react-router-dom';
 import { toast } from 'sonner';
+import { errorMessage, functionErrorMessage } from '@/lib/errorMessage';
 
 interface Schedule {
   id?: string;
@@ -74,7 +75,7 @@ export default function OffloadSchedules() {
       toast.success(`Saved schedule for ${dept}`);
       qc.invalidateQueries({ queryKey: ['offload-schedules'] });
     } catch (e) {
-      toast.error(e instanceof Error ? e.message : 'Save failed');
+      toast.error(errorMessage(e, 'Save failed'));
     } finally {
       setBusyDept(null);
     }
@@ -86,7 +87,7 @@ export default function OffloadSchedules() {
       const { data, error } = await supabase.functions.invoke('run-offload-schedules', {
         body: { department: dept, dryRun },
       });
-      if (error) throw error;
+      if (error) throw new Error(await functionErrorMessage(error, data));
       const r = data?.runs?.[0];
       if (!r) toast.info('No enabled schedule for this department');
       else toast.success(`${dryRun ? 'Would offload' : 'Offloaded'} ${r.offloaded} of ${r.eligible} eligible file(s)`);

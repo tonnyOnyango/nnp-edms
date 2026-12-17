@@ -10,6 +10,7 @@ import { toast } from '@/hooks/use-toast';
 import { DriveRetryPanel } from '@/components/admin/DriveRetryPanel';
 import { Loader2, CheckCircle2, XCircle, RefreshCw, PlayCircle, FolderCog, Search, Building2 } from 'lucide-react';
 import { useDepartments } from '@/hooks/useDepartments';
+import { functionErrorMessage } from '@/lib/errorMessage';
 
 
 type Step = { name: string; ok?: boolean; latency_ms?: number; detail?: unknown };
@@ -62,7 +63,7 @@ export default function IntegrationHealth() {
 
   async function invoke(name: 'drive-healthcheck' | 'drive-smoke-test' | 'drive-relink-folders', body?: Record<string, unknown>) {
     const { data, error } = await supabase.functions.invoke(name, { body: body ?? {} });
-    if (error) throw new Error(error.message);
+    if (error) throw new Error(await functionErrorMessage(error, data));
     return data;
   }
 

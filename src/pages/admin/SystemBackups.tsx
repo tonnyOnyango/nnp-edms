@@ -10,6 +10,7 @@ import { Textarea } from '@/components/ui/textarea';
 import { Badge } from '@/components/ui/badge';
 import { toast } from '@/hooks/use-toast';
 import { Loader2, Archive, RotateCcw, Database, Plus, Eye, Lock, AlertTriangle } from 'lucide-react';
+import { functionErrorMessage } from '@/lib/errorMessage';
 
 interface BackupRow {
   id: string;
@@ -82,7 +83,7 @@ export default function SystemBackups() {
     const { data, error } = await supabase.functions.invoke('backup-system', { body: { note: note || null, includeFiles: true } });
     setBusy(false);
     if (error || (data as { error?: string })?.error) {
-      toast({ title: 'Backup failed', description: error?.message || (data as { error?: string })?.error, variant: 'destructive' });
+      toast({ title: 'Backup failed', description: await functionErrorMessage(error, data), variant: 'destructive' });
     } else {
       toast({ title: 'Backup created', description: (data as { snapshot_key: string }).snapshot_key });
       setNote('');
@@ -97,7 +98,7 @@ export default function SystemBackups() {
     const { data, error } = await supabase.functions.invoke('restore-system-dryrun', { body: { snapshot_key: key } });
     setDryRunLoading(false);
     if (error || (data as { error?: string })?.error) {
-      toast({ title: 'Preview failed', description: error?.message || (data as { error?: string })?.error, variant: 'destructive' });
+      toast({ title: 'Preview failed', description: await functionErrorMessage(error, data), variant: 'destructive' });
       setDryRunKey(null);
     } else {
       setDryRun(data as DryRun);
@@ -113,7 +114,7 @@ export default function SystemBackups() {
     const { data, error } = await supabase.functions.invoke('restore-system', { body: { snapshot_key: key, confirm: restoreText } });
     setBusy(false);
     if (error || (data as { error?: string })?.error) {
-      toast({ title: 'Restore failed', description: error?.message || (data as { error?: string })?.error, variant: 'destructive' });
+      toast({ title: 'Restore failed', description: await functionErrorMessage(error, data), variant: 'destructive' });
     } else {
       toast({ title: 'System restored', description: `From ${key}` });
       setRestoreFor(null); setRestoreText(''); setDryRun(null); setDryRunKey(null); load();
@@ -127,7 +128,7 @@ export default function SystemBackups() {
     });
     setBusy(false);
     if (error || (data as { error?: string })?.error) {
-      toast({ title: 'Lock change failed', description: error?.message || (data as { error?: string })?.error, variant: 'destructive' });
+      toast({ title: 'Lock change failed', description: await functionErrorMessage(error, data), variant: 'destructive' });
     } else {
       toast({ title: active ? 'System locked' : 'System unlocked' });
       load();

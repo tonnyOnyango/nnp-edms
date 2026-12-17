@@ -10,6 +10,7 @@ import { Navigate } from 'react-router-dom';
 import { Button } from '@/components/ui/button';
 import { toast } from 'sonner';
 import { Loader2, Trash2 } from 'lucide-react';
+import { functionErrorMessage } from '@/lib/errorMessage';
 
 const ACTIONS = [
   'ALL',
@@ -49,7 +50,7 @@ export default function StorageAudit() {
       const { data, error } = await supabase.functions.invoke('storage-cleanup', {
         body: { graceDays, dryRun },
       });
-      if (error) throw error;
+      if (error) throw new Error(await functionErrorMessage(error, data));
       if (dryRun) {
         setPreview({ candidates: data?.candidates ?? 0, graceDays: data?.graceDays ?? graceDays, oldest: data?.oldest, byDepartment: data?.byDepartment });
         toast.success(`${data?.candidates ?? 0} superseded file(s) older than ${data?.graceDays ?? graceDays} days can be purged`);

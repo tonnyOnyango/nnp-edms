@@ -12,6 +12,7 @@ import { toast } from '@/hooks/use-toast';
 import { GraduationCap, Loader2, Plus, Trash2 } from 'lucide-react';
 import { CourseBulkImport } from '@/components/admin/CourseBulkImport';
 import { useDepartments } from '@/hooks/useDepartments';
+import { errorMessage } from '@/lib/errorMessage';
 
 /**
  * Courses sit between a department and the units trainers key in.
@@ -59,7 +60,7 @@ export default function Courses() {
       setCode(''); setName('');
       toast({ title: 'Course saved' });
     } catch (e) {
-      toast({ title: 'Could not save course', description: e instanceof Error ? e.message : 'Unknown error', variant: 'destructive' });
+      toast({ title: 'Could not save course', description: errorMessage(e), variant: 'destructive' });
     }
   };
 
