@@ -4,11 +4,12 @@ import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { useNotifications, useMarkNotificationsRead } from '@/hooks/useNotifications';
 import { Link } from 'react-router-dom';
-import { Bell, CheckCheck, CheckCircle2, XCircle, RotateCcw, Loader2 } from 'lucide-react';
+import { Bell, CheckCheck, CheckCircle2, ClipboardCheck, XCircle, RotateCcw, Loader2 } from 'lucide-react';
 
 const KIND_META: Record<string, { icon: typeof CheckCircle2; label: string; tone: string }> = {
   APPROVED: { icon: CheckCircle2, label: 'Approved', tone: 'text-emerald-600' },
   REJECTED: { icon: XCircle, label: 'Rejected', tone: 'text-destructive' },
+  ASSESSMENT: { icon: ClipboardCheck, label: 'Assessment', tone: 'text-primary' },
   RETURNED: { icon: RotateCcw, label: 'Returned', tone: 'text-amber-600' },
 };
 
@@ -69,6 +70,13 @@ export default function Notifications() {
                       {new Date(n.created_at).toLocaleString()}
                     </div>
                   </div>
+                  {n.kind === 'ASSESSMENT' && n.note?.startsWith('/') && (
+                    <div className="flex justify-end mt-2">
+                      <Button size="sm" variant="outline" className="h-7 text-xs" asChild>
+                        <Link to={n.note}>Open</Link>
+                      </Button>
+                    </div>
+                  )}
                   {n.kind === 'REJECTED' && n.document_id && (
                     <div className="flex justify-end mt-2">
                       <Button size="sm" variant="outline" className="h-7 text-xs" asChild>

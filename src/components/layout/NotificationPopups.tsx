@@ -46,7 +46,9 @@ export function NotificationPopups() {
     const open = () => navigate('/notifications');
     // A rejection opens the document's Review & fix screen directly.
     const openFor = (n: NotificationRow) => () =>
-      navigate(n.kind === 'REJECTED' && n.document_id ? `/fix/${n.document_id}` : '/notifications');
+      navigate(n.kind === 'REJECTED' && n.document_id ? `/fix/${n.document_id}`
+        // Assessment notices carry the page to open in note.
+        : n.kind === 'ASSESSMENT' && n.note?.startsWith('/') ? n.note : '/notifications');
 
     if (seen === null) {
       if (unread.length > 0) {

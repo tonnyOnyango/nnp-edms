@@ -9,13 +9,14 @@ export interface AssessmentSettings {
   dp_stage_enabled: boolean;
   spare_copies: number;
   minimum_per_category: number;
+  minimum_committee_size: number;
   levels: number[];
   checklist: string[];
   updated_at: string;
 }
 export const DEFAULT_SETTINGS: AssessmentSettings = {
   dp_stage_enabled: true, spare_copies: 1,
-  minimum_per_category: 3, levels: [4, 5, 6], checklist: [], updated_at: '',
+  minimum_per_category: 3, minimum_committee_size: 3, levels: [4, 5, 6], checklist: [], updated_at: '',
 };
 
 export interface UnitDetails {

@@ -71,7 +71,12 @@ export const navMap: Record<UserRole, NavItem[]> = {
  * room to list them, so they no longer need to be found through other pages.
  */
 export const moreNavMap: Partial<Record<UserRole, NavItem[]>> = {
+  TRAINER: [
+    { to: '/committee', icon: UsersRound, label: 'Validation committee' },
+  ],
   HOD: [
+    { to: '/hod/committees', icon: UsersRound, label: 'Validation committees' },
+    { to: '/committee', icon: UsersRound, label: 'My committee' },
     { to: '/assessments/mine', icon: ClipboardCheck, label: 'My assessments' },
     { to: '/archive', icon: FileArchive, label: 'Approved documents' },
   ],
@@ -83,6 +88,7 @@ export const moreNavMap: Partial<Record<UserRole, NavItem[]>> = {
   SUPER_ADMIN: [
     { to: '/admin/departments', icon: Building2, label: 'Departments' },
     { to: '/assessments', icon: ClipboardCheck, label: 'Assessments' },
+    { to: '/hod/committees', icon: UsersRound, label: 'Validation committees' },
     { to: '/archive', icon: FileArchive, label: 'Approved documents' },
     { to: '/admin/assignments', icon: ListChecks, label: 'Assignments' },
     { to: '/admin/policies', icon: Shield, label: 'Approval policies' },

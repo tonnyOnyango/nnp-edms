@@ -197,11 +197,12 @@ function SettingsCard({ canEdit }: { canEdit: boolean }) {
   const saveAll = async () => {
     const checklist = checklistText.split('\n').map((x) => x.trim()).filter(Boolean);
     if (!form.levels.length) { toast({ title: 'Keep at least one level', variant: 'destructive' }); return; }
+    if (form.minimum_committee_size < 3 || form.minimum_committee_size % 2 === 0) { toast({ title: 'Committee size must be an odd number, 3 or more', variant: 'destructive' }); return; }
     if (!checklist.length) { toast({ title: 'The validation checklist needs at least one item', variant: 'destructive' }); return; }
     try {
       await update.mutateAsync({
         dp_stage_enabled: form.dp_stage_enabled, spare_copies: form.spare_copies,
-        minimum_per_category: form.minimum_per_category, levels: form.levels, checklist,
+        minimum_per_category: form.minimum_per_category, minimum_committee_size: form.minimum_committee_size, levels: form.levels, checklist,
       });
       toast({ title: 'Assessment settings saved' });
     } catch (e) {
@@ -227,6 +228,8 @@ function SettingsCard({ canEdit }: { canEdit: boolean }) {
           <div className="grid grid-cols-2 gap-3 max-w-xl">
             <div><Label>Minimum per unit each term</Label><Input className="mt-1.5" type="number" min={1} max={20} value={form.minimum_per_category} onChange={num('minimum_per_category')} /></div>
             <div><Label>Spare copies per paper</Label><Input className="mt-1.5" type="number" min={0} max={20} value={form.spare_copies} onChange={num('spare_copies')} /></div>
+            <div><Label>Smallest validation committee</Label><Input className="mt-1.5" type="number" min={3} max={15} step={2} value={form.minimum_committee_size} onChange={num('minimum_committee_size')} />
+              <p className="mt-1 text-sm text-muted-foreground">An odd number, so decisions can't tie.</p></div>
           </div>
           <div>
             <Label>Levels offered</Label>
