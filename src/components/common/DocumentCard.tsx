@@ -154,7 +154,13 @@ export function DocumentCard({ doc, showTrainer = false, actions, selectable, se
                 <ApprovalThumb label="HOD" sig={doc.hod_signature_url} stamp={doc.hod_stamp_url} />
                 <ApprovalThumb label="DP" sig={doc.dp_signature_url} stamp={doc.dp_stamp_url} />
                 <ApprovalThumb label="IQA" sig={doc.iqa_signature_url} stamp={doc.iqa_stamp_url} />
-                <DocPreviewLink fileRef={fileRef} docId={doc.id} version={doc.updated_at} />
+                <DocPreviewLink
+                  fileRef={fileRef}
+                  docId={doc.id}
+                  version={doc.updated_at}
+                  title={[doc.document_type, unitCode, doc.week_number ? `Week ${doc.week_number}` : null].filter(Boolean).join(' · ')}
+                  fileName={doc.file_name || undefined}
+                />
                 <button
                   type="button"
                   onClick={() => setShowMore((v) => !v)}
