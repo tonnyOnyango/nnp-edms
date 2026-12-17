@@ -62,3 +62,49 @@ export function describeRequirement(type: UnitType | null | undefined, level: nu
     ? `${unitTypeLabel(type)} unit, Level ${level}: ${list}, at least ${minimum} of each per term and the same number of each`
     : `${unitTypeLabel(type)} unit, Level ${level}: ${list} only, at least ${minimum} per term`;
 }
+
+// --- Step 2: assessment tools submitted by trainers ---------------------------
+
+export type PaperKind = 'CANDIDATE_TOOL' | 'ASSESSOR_GUIDE' | 'CHECKLIST';
+export type ToolStatus = 'DRAFT' | 'SUBMITTED' | 'RETURNED';
+
+export const PAPERS: Record<PaperKind, { label: string; hint: string }> = {
+  CANDIDATE_TOOL: { label: "Candidate's tool", hint: 'Question paper or task sheet, one per candidate' },
+  ASSESSOR_GUIDE: { label: "Assessor's guide", hint: 'Marking guide or expected answers, for the assessor' },
+  CHECKLIST: { label: 'Observation checklist', hint: 'Filled in for each candidate' },
+};
+
+/** The papers a tool of this category takes, and which must be attached before submitting. Same rule as submit_assessment_tool(). */
+export function papersFor(category: AssessmentCategory): { kind: PaperKind; required: boolean }[] {
+  if (category === 'WRITTEN') return [{ kind: 'CANDIDATE_TOOL', required: true }, { kind: 'ASSESSOR_GUIDE', required: true }];
+  if (category === 'PRACTICAL') return [
+    { kind: 'CANDIDATE_TOOL', required: true }, { kind: 'ASSESSOR_GUIDE', required: true }, { kind: 'CHECKLIST', required: true },
+  ];
+  return [{ kind: 'ASSESSOR_GUIDE', required: true }, { kind: 'CANDIDATE_TOOL', required: false }, { kind: 'CHECKLIST', required: false }];
+}
+
+/** Suggested copies: one candidate's tool each plus spares, one guide, one checklist per candidate. */
+export function defaultCopies(kind: PaperKind, candidates: number, spare = 1): number {
+  const n = Math.max(0, Math.floor(candidates || 0));
+  if (kind === 'CANDIDATE_TOOL') return n ? n + spare : 0;
+  if (kind === 'CHECKLIST') return n;
+  return 1;
+}
+
+export const TOOL_STATUS: Record<ToolStatus, { label: string; tone: 'muted' | 'info' | 'warn' }> = {
+  DRAFT: { label: 'Draft, not submitted', tone: 'muted' },
+  SUBMITTED: { label: 'Waiting for the validation committee', tone: 'info' },
+  RETURNED: { label: 'Returned for changes', tone: 'warn' },
+};
+
+/** Count of tools per category, and what is still short of the rule. */
+export function toolProgress(
+  type: UnitType | null | undefined, level: number | null | undefined,
+  tools: { category: AssessmentCategory }[], minimum = 3,
+) {
+  const cats = categoriesFor(type, level);
+  const counts = Object.fromEntries(cats.map((c) => [c, tools.filter((t) => t.category === c).length])) as Record<AssessmentCategory, number>;
+  const short = cats.filter((c) => counts[c] < minimum);
+  const unequal = cats.length > 1 && counts[cats[0]] !== counts[cats[1]];
+  return { cats, counts, short, unequal, done: cats.length > 0 && !short.length && !unequal };
+}

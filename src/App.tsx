@@ -25,6 +25,7 @@ import ApprovedArchive from "./pages/ApprovedArchive";
 import ManageAssignments from "./pages/admin/ManageAssignments";
 import SystemSetup from "./pages/admin/SystemSetup";
 import Assessments from "./pages/assessments/Assessments";
+import MyAssessments from "./pages/assessments/MyAssessments";
 import SystemBackups from "./pages/admin/SystemBackups";
 import ApprovalPolicies from "./pages/admin/ApprovalPolicies";
 import AuditLog from "./pages/admin/AuditLog";
@@ -121,6 +122,7 @@ function ProtectedRoutes() {
         <Route path="/admin/stamp-layouts" element={<StampLayouts />} />
 
         <Route path="/assessments" element={<Assessments />} />
+        <Route path="/assessments/mine" element={<MyAssessments />} />
         <Route path="/reports" element={<Reports />} />
         <Route path="/profile" element={<ProfileSettings />} />
         <Route path="/notifications" element={<Notifications />} />

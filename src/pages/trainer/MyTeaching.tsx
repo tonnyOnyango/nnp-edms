@@ -179,7 +179,11 @@ export default function MyTeaching() {
 
   return (
     <div className="pb-8">
-      <PageHeader title="My teaching" subtitle={`${sessionLabel(year, term)} • ${units.length} unit(s)`} />
+      <PageHeader
+        title="My teaching"
+        subtitle={`${sessionLabel(year, term)} • ${units.length} unit(s)`}
+        action={<Button asChild variant="outline" size="sm"><Link to="/assessments/mine"><ClipboardCheck className="mr-1 h-4 w-4" />Formative assessments</Link></Button>}
+      />
 
       <div className="flex items-center gap-3 mb-4">
         {adminSession ? (

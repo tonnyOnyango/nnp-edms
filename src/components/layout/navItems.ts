@@ -13,6 +13,7 @@ const trainerItems: NavItem[] = [
   { to: '/teaching', icon: BookOpen, label: 'My teaching' },
   { to: '/upload', icon: Upload, label: 'Upload' },
   { to: '/submissions', icon: FileText, label: 'Submissions' },
+  { to: '/assessments/mine', icon: ClipboardCheck, label: 'Assessments' },
   { to: '/approved', icon: FileArchive, label: 'Approved' },
 ];
 
@@ -71,6 +72,7 @@ export const navMap: Record<UserRole, NavItem[]> = {
  */
 export const moreNavMap: Partial<Record<UserRole, NavItem[]>> = {
   HOD: [
+    { to: '/assessments/mine', icon: ClipboardCheck, label: 'My assessments' },
     { to: '/archive', icon: FileArchive, label: 'Approved documents' },
   ],
   IQA: [

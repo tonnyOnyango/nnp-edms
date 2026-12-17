@@ -1,0 +1,466 @@
+import { useEffect, useState } from 'react';
+import { Link } from 'react-router-dom';
+import { AlertTriangle, CalendarRange, CheckCircle2, Eye, FileText, Loader2, Lock, Plus, Trash2, Upload, UserCog } from 'lucide-react';
+import { PageHeader } from '@/components/common/PageHeader';
+import { PdfViewerDialog } from '@/components/common/PdfViewer';
+import { UnitTypeLevelChip } from '@/components/assessment/UnitTypeLevelFields';
+import { Card, CardContent } from '@/components/ui/card';
+import { Button } from '@/components/ui/button';
+import { Input } from '@/components/ui/input';
+import { Label } from '@/components/ui/label';
+import { Textarea } from '@/components/ui/textarea';
+import { Badge } from '@/components/ui/badge';
+import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
+import {
+  AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription,
+  AlertDialogFooter, AlertDialogHeader, AlertDialogTitle,
+} from '@/components/ui/alert-dialog';
+import { toast } from '@/hooks/use-toast';
+import { cn } from '@/lib/utils';
+import { useCurrentSession } from '@/hooks/useAcademicSession';
+import { useMyUnitConfigs, type UnitSessionConfigRow } from '@/hooks/useUnitSessionConfig';
+import { useAssessmentPeriods, useAssessmentSettings, useUnitDetails, type AssessmentPeriod } from '@/hooks/useAssessment';
+import {
+  isPaperFile, isWordFile, pdfPageCount, toolLabel, useDeleteDraftTool, vaultDownloadUrl, useMyAssessmentTools, useSaveAssessmentTool, vaultRef,
+  type AssessmentTool, type PaperInput,
+} from '@/hooks/useAssessmentTools';
+import { useProfileGaps } from '@/components/common/ProfileGapBanner';
+import {
+  CATEGORY, PAPERS, TOOL_STATUS, defaultCopies, describeRequirement, normalizeUnitCode, papersFor, toolProgress,
+  type AssessmentCategory, type PaperKind,
+} from '@/lib/assessment';
+import { sessionLabel, type SessionTerm } from '@/lib/sessions';
+
+const day = (iso: string | null | undefined) =>
+  iso ? new Date(iso.length === 10 ? `${iso}T00:00:00` : iso).toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' }) : '';
+const todayInput = () => {
+  const d = new Date();
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+};
+const isOpen = (p: AssessmentPeriod | undefined) =>
+  !!p && p.status === 'OPEN' && new Date(p.opens_at) <= new Date() && (!p.closes_at || new Date(p.closes_at) >= new Date());
+
+export default function MyAssessments() {
+  const { data: session, isLoading: sessionLoading } = useCurrentSession();
+  const year = session?.session_year;
+  const term = session?.session_term as SessionTerm | undefined;
+  const { data: units = [], isLoading: unitsLoading } = useMyUnitConfigs(year, term);
+  const { data: tools = [], isLoading: toolsLoading } = useMyAssessmentTools(year, term);
+  const { data: periods = [] } = useAssessmentPeriods();
+  const { data: settings } = useAssessmentSettings();
+  const { data: details = {} } = useUnitDetails(units.map((u) => u.unit_code));
+  const { gap } = useProfileGaps();
+  const period = periods.find((p) => p.kind === 'FORMATIVE' && p.session_year === year && p.session_term === term);
+  const open = isOpen(period);
+  const minimum = settings?.minimum_per_category ?? 3;
+
+  const [editing, setEditing] = useState<{ unit: UnitSessionConfigRow; category: AssessmentCategory; tool: AssessmentTool | null } | null>(null);
+
+  if (sessionLoading || unitsLoading || toolsLoading) {
+    return <div className="flex justify-center py-12"><Loader2 className="h-6 w-6 animate-spin text-muted-foreground" /></div>;
+  }
+
+  return (
+    <div className="space-y-4">
+      <PageHeader
+        title="Formative assessments"
+        subtitle={year && term ? `Your assessment tools for ${sessionLabel(year, term)}, sent to the validation committee` : undefined}
+      />
+
+      <PeriodNotice period={period} open={open} />
+
+      {gap && gap !== 'unknown' && (
+        <Card className="border-sky-300 bg-sky-50 dark:bg-sky-950">
+          <CardContent className="flex flex-wrap items-center gap-3 p-4 text-sm">
+            <UserCog className="h-5 w-5 shrink-0" aria-hidden />
+            <span className="flex-1 min-w-0">
+              {gap === 'section'
+                ? 'Your department has sections. Choose yours before adding assessments, so they go to the right validation committee.'
+                : 'Choose your department before adding assessments.'}
+            </span>
+            <Button asChild size="sm"><Link to="/profile">Open my profile</Link></Button>
+          </CardContent>
+        </Card>
+      )}
+
+      {!units.length ? (
+        <Card><CardContent className="p-6 text-sm text-muted-foreground">
+          You have no units for this term yet. Add them in <Link to="/teaching" className="font-medium text-primary underline underline-offset-2">My teaching</Link> first.
+        </CardContent></Card>
+      ) : (
+        units.map((u) => (
+          <UnitCard
+            key={u.id}
+            unit={u}
+            details={details[normalizeUnitCode(u.unit_code)]}
+            tools={tools.filter((t) => t.unit_config_id === u.id || (t.unit_code === u.unit_code && t.class_code === u.class_code))}
+            minimum={minimum}
+            canAdd={open && !gap}
+            onOpen={(category, tool) => setEditing({ unit: u, category, tool })}
+          />
+        ))
+      )}
+
+      {editing && (
+        <ToolDialog
+          key={editing.tool?.id ?? `${editing.unit.id}-${editing.category}`}
+          open
+          onOpenChange={(o) => !o && setEditing(null)}
+          unit={editing.unit}
+          category={editing.category}
+          tool={editing.tool}
+          nextNumber={tools.filter((t) => t.unit_config_id === editing.unit.id && t.category === editing.category).length + 1}
+          canEdit={!editing.tool || editing.tool.status === 'RETURNED' || (editing.tool.status === 'DRAFT' && open)}
+          spare={settings?.spare_copies ?? 1}
+        />
+      )}
+    </div>
+  );
+}
+
+function PeriodNotice({ period, open }: { period: AssessmentPeriod | undefined; open: boolean }) {
+  if (open && period) {
+    return (
+      <div className="flex items-start gap-2 rounded-lg border border-emerald-300 bg-emerald-50 p-3 text-sm text-emerald-950 dark:bg-emerald-950 dark:text-emerald-100">
+        <CalendarRange className="mt-0.5 h-4 w-4 shrink-0" aria-hidden />
+        <span><strong>Open for submissions</strong>{period.closes_at ? ` until ${day(period.closes_at)}` : ''}. Once you submit an assessment you can view it, but not change it.</span>
+      </div>
+    );
+  }
+  return (
+    <div className="flex items-start gap-2 rounded-lg border bg-muted/50 p-3 text-sm">
+      <Lock className="mt-0.5 h-4 w-4 shrink-0" aria-hidden />
+      <span>
+        {period && period.status === 'OPEN' && new Date(period.opens_at) > new Date()
+          ? `Submissions open on ${day(period.opens_at)}.`
+          : period ? 'Submissions for this term are closed.' : 'Submissions are not open yet. The Exam Officer opens them for the term.'}
+        {' '}You can still view what you have submitted.
+      </span>
+    </div>
+  );
+}
+
+function UnitCard({ unit, details, tools, minimum, canAdd, onOpen }: {
+  unit: UnitSessionConfigRow;
+  details?: { unit_type: string; level: number };
+  tools: AssessmentTool[];
+  minimum: number;
+  canAdd: boolean;
+  onOpen: (category: AssessmentCategory, tool: AssessmentTool | null) => void;
+}) {
+  const type = details?.unit_type as 'BASIC' | 'COMMON' | 'CORE' | undefined;
+  const submitted = tools.filter((t) => t.status !== 'DRAFT');
+  const prog = toolProgress(type, details?.level, submitted, minimum);
+  const drafts = tools.filter((t) => t.status === 'DRAFT').length;
+
+  return (
+    <Card>
+      <CardContent className="space-y-3 p-4">
+        <div className="flex flex-wrap items-start justify-between gap-2">
+          <div className="min-w-0">
+            <p className="font-semibold">{unit.unit_code}{unit.unit_name ? ` · ${unit.unit_name}` : ''}</p>
+            <p className="text-sm text-muted-foreground">Class {unit.class_code || 'not set'}</p>
+          </div>
+          <UnitTypeLevelChip unitCode={unit.unit_code} unitName={unit.unit_name} />
+        </div>
+
+        {details ? (
+          <>
+            <p className="text-sm text-muted-foreground">{describeRequirement(type, details.level, minimum)}.</p>
+            <div className="flex flex-wrap gap-2 text-sm">
+              {prog.cats.map((c) => (
+                <span key={c} className={cn('rounded-full border px-2.5 py-0.5',
+                  prog.counts[c] >= minimum ? 'border-emerald-300 bg-emerald-50 text-emerald-900 dark:bg-emerald-950 dark:text-emerald-100' : 'bg-muted/50')}>
+                  {CATEGORY[c].label}: {prog.counts[c]} of {minimum}
+                </span>
+              ))}
+              {prog.done && <span className="inline-flex items-center gap-1 text-emerald-700 dark:text-emerald-300"><CheckCircle2 className="h-4 w-4" />Requirement met</span>}
+              {drafts > 0 && <span className="text-muted-foreground">{drafts} draft{drafts > 1 ? 's' : ''} not submitted</span>}
+            </div>
+            {prog.unequal && prog.cats.every((c) => prog.counts[c] > 0) && (
+              <p className="flex items-start gap-1.5 text-sm text-amber-800 dark:text-amber-300">
+                <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" />
+                Theory and practical must end up equal: {prog.counts[prog.cats[0]]} and {prog.counts[prog.cats[1]]} so far.
+              </p>
+            )}
+          </>
+        ) : (
+          <p className="text-sm text-amber-800 dark:text-amber-300">Set the unit type and level first. They decide which assessments this unit takes.</p>
+        )}
+
+        {tools.length > 0 && (
+          <ul className="divide-y rounded-md border">
+            {tools.map((t) => {
+              const st = TOOL_STATUS[t.status];
+              return (
+                <li key={t.id}>
+                  <button type="button" onClick={() => onOpen(t.category, t)}
+                    className="flex w-full flex-wrap items-center gap-x-3 gap-y-1 px-3 py-2 text-left text-sm hover:bg-muted/50">
+                    <span className="w-10 font-semibold">{toolLabel(t)}</span>
+                    <span className="min-w-0 flex-1 truncate text-muted-foreground">
+                      {day(t.administer_on)} · {t.candidates} candidates{t.covers ? ` · ${t.covers}` : ''}
+                    </span>
+                    <Badge variant="outline" className={cn(
+                      st.tone === 'info' && 'border-sky-300 text-sky-800 dark:text-sky-200',
+                      st.tone === 'warn' && 'border-amber-400 text-amber-800 dark:text-amber-200',
+                    )}>{st.label}</Badge>
+                  </button>
+                </li>
+              );
+            })}
+          </ul>
+        )}
+
+        {details && canAdd && (
+          <div className="flex flex-wrap gap-2">
+            {prog.cats.map((c) => {
+              const n = tools.filter((t) => t.category === c).length + 1;
+              return (
+                <Button key={c} size="sm" variant="outline" onClick={() => onOpen(c, null)}>
+                  <Plus className="mr-1 h-4 w-4" />Add {CATEGORY[c].label.toLowerCase()} ({CATEGORY[c].code}{n})
+                </Button>
+              );
+            })}
+          </div>
+        )}
+      </CardContent>
+    </Card>
+  );
+}
+
+type PaperState = { copies: number; touched: boolean; file: File | null; pages: number | null };
+
+function ToolDialog({ open, onOpenChange, unit, category, tool, nextNumber, canEdit, spare }: {
+  open: boolean;
+  onOpenChange: (o: boolean) => void;
+  unit: UnitSessionConfigRow;
+  category: AssessmentCategory;
+  tool: AssessmentTool | null;
+  nextNumber: number;
+  canEdit: boolean;
+  spare: number;
+}) {
+  const save = useSaveAssessmentTool();
+  const del = useDeleteDraftTool();
+  const papers = papersFor(category);
+  const label = tool ? toolLabel(tool) : `${CATEGORY[category].code}${nextNumber}`;
+  const [covers, setCovers] = useState(tool?.covers ?? '');
+  const [date, setDate] = useState(tool?.administer_on ?? '');
+  const [candidates, setCandidates] = useState<number | ''>(tool?.candidates ?? '');
+  const [state, setState] = useState<Record<PaperKind, PaperState>>(() => Object.fromEntries(papers.map(({ kind }) => {
+    const cur = tool?.papers.find((p) => p.kind === kind);
+    return [kind, { copies: cur?.copies ?? 0, touched: !!cur, file: null, pages: cur?.pages ?? null }];
+  })) as Record<PaperKind, PaperState>);
+  const [confirmSubmit, setConfirmSubmit] = useState(false);
+  const [confirmDelete, setConfirmDelete] = useState(false);
+  const [viewing, setViewing] = useState<{ path: string; title: string; name: string } | null>(null);
+
+  // Suggested copies follow the number of candidates until the trainer changes them.
+  useEffect(() => {
+    setState((s) => Object.fromEntries(Object.entries(s).map(([k, v]) => [k,
+      v.touched ? v : { ...v, copies: defaultCopies(k as PaperKind, Number(candidates) || 0, spare) }])) as Record<PaperKind, PaperState>);
+  }, [candidates, spare]);
+
+  const current = (kind: PaperKind) => tool?.papers.find((p) => p.kind === kind);
+  const attached = (kind: PaperKind) => !!state[kind]?.file || !!current(kind);
+  const missing = papers.filter((p) => p.required && !attached(p.kind)).map((p) => PAPERS[p.kind].label);
+  const totalPages = papers.reduce((sum, p) => {
+    const st = state[p.kind];
+    return attached(p.kind) && st?.pages ? sum + st.pages * st.copies : sum;
+  }, 0);
+  const detailsOk = !!date && date >= todayInput() && Number(candidates) >= 1;
+
+  const pick = async (kind: PaperKind, file: File | null) => {
+    if (file && !isPaperFile(file.name)) {
+      toast({
+        title: 'PDF or Word only',
+        description: /\.doc$/i.test(file.name) ? 'Open it in Word, choose Save As, pick Word Document (.docx), then attach it again.' : 'Attach the paper as a PDF or Word (.docx) file.',
+        variant: 'destructive',
+      });
+      return;
+    }
+    if (file && file.size > 25 * 1024 * 1024) {
+      toast({ title: 'File too large', description: 'Each paper can be up to 25 MB.', variant: 'destructive' });
+      return;
+    }
+    const pages = file ? await pdfPageCount(file) : current(kind)?.pages ?? null;
+    setState((s) => ({ ...s, [kind]: { ...s[kind], file, pages } }));
+  };
+
+  const download = async (path: string, name: string) => {
+    try { window.location.assign(await vaultDownloadUrl(path, name)); }
+    catch (e) { toast({ title: 'Could not open the file', description: e instanceof Error ? e.message : String(e), variant: 'destructive' }); }
+  };
+
+  const run = async (submit: boolean) => {
+    const input: PaperInput[] = papers
+      .filter((p) => attached(p.kind))
+      .map((p) => ({ kind: p.kind, copies: state[p.kind].copies, file: state[p.kind].file, pages: state[p.kind].pages }));
+    try {
+      const saved = await save.mutateAsync({
+        id: tool?.id, unit_config_id: unit.id, category, covers, administer_on: date,
+        candidates: Number(candidates), papers: input, submit,
+      });
+      toast({
+        title: submit ? `${toolLabel(saved)} submitted` : `${toolLabel(saved)} saved as a draft`,
+        description: submit ? 'It now waits for the validation committee. You can view it but not change it.' : 'Submit it when all the papers are attached.',
+      });
+      onOpenChange(false);
+    } catch (e) {
+      toast({ title: 'Not saved', description: e instanceof Error ? e.message : String(e), variant: 'destructive' });
+    }
+  };
+
+  const busy = save.isPending || del.isPending;
+
+  return (
+    <>
+      <Dialog open={open} onOpenChange={onOpenChange}>
+        <DialogContent className="max-h-[92vh] max-w-2xl overflow-y-auto">
+          <DialogHeader>
+            <DialogTitle>{label} · {CATEGORY[category].label} assessment</DialogTitle>
+            <DialogDescription>
+              {unit.unit_code}{unit.unit_name ? ` · ${unit.unit_name}` : ''} · Class {unit.class_code}
+              {tool && <> · <span className="font-medium">{TOOL_STATUS[tool.status].label}</span></>}
+            </DialogDescription>
+          </DialogHeader>
+
+          {!canEdit && tool && (
+            <div className="flex items-start gap-2 rounded-md border bg-muted/50 p-3 text-sm">
+              <Lock className="mt-0.5 h-4 w-4 shrink-0" />
+              {tool.status === 'DRAFT'
+                ? 'Submissions are closed, so this draft can no longer be changed.'
+                : `Submitted on ${day(tool.submitted_at)}. You can view it, but not change it.`}
+            </div>
+          )}
+
+          <div className="grid gap-4 sm:grid-cols-2">
+            <div className="sm:col-span-2">
+              <Label htmlFor="covers">What it covers <span className="font-normal text-muted-foreground">(optional)</span></Label>
+              <Textarea id="covers" rows={2} value={covers} disabled={!canEdit} onChange={(e) => setCovers(e.target.value)}
+                placeholder="e.g. Learning outcome 2: prepare financial statements" className="mt-1" />
+            </div>
+            <div>
+              <Label htmlFor="date">Date it will be given</Label>
+              <Input id="date" type="date" min={todayInput()} value={date} disabled={!canEdit} onChange={(e) => setDate(e.target.value)} className="mt-1" />
+            </div>
+            <div>
+              <Label htmlFor="cand">Number of candidates</Label>
+              <Input id="cand" type="number" inputMode="numeric" min={1} max={500} value={candidates} disabled={!canEdit}
+                onChange={(e) => setCandidates(e.target.value === '' ? '' : Math.max(0, Math.min(500, Number(e.target.value))))} className="mt-1" />
+            </div>
+          </div>
+
+          <div className="space-y-2">
+            <p className="text-sm font-semibold">Papers <span className="font-normal text-muted-foreground">(PDF or Word)</span></p>
+            {papers.map(({ kind, required }) => {
+              const cur = current(kind);
+              const st = state[kind];
+              return (
+                <div key={kind} className="rounded-md border p-3">
+                  <div className="flex flex-wrap items-start justify-between gap-2">
+                    <div className="min-w-0">
+                      <p className="text-sm font-medium">{PAPERS[kind].label}{' '}
+                        <span className="font-normal text-muted-foreground">{required ? '(required)' : '(optional)'}</span></p>
+                      <p className="text-sm text-muted-foreground">{PAPERS[kind].hint}</p>
+                    </div>
+                    <div className="flex items-center gap-2">
+                      <Label htmlFor={`copies-${kind}`} className="text-sm font-normal text-muted-foreground">Copies</Label>
+                      <Input id={`copies-${kind}`} type="number" min={0} max={1000} className="h-9 w-20" value={st.copies} disabled={!canEdit}
+                        onChange={(e) => setState((s) => ({ ...s, [kind]: { ...s[kind], copies: Math.max(0, Math.min(1000, Number(e.target.value) || 0)), touched: true } }))} />
+                    </div>
+                  </div>
+                  <div className="mt-2 flex flex-wrap items-center gap-2 text-sm">
+                    {st.file ? (
+                      <span className="inline-flex min-w-0 items-center gap-1"><FileText className="h-4 w-4 shrink-0" /><span className="truncate">{st.file.name}</span>
+                        <span className="text-muted-foreground">{st.pages ? ` · ${st.pages} page${st.pages > 1 ? 's' : ''}` : ''} · new</span></span>
+                    ) : cur ? (
+                      <Button type="button" size="sm" variant="ghost" className="h-8 px-2"
+                        onClick={() => (isWordFile(cur.file_name) ? download(cur.storage_path, cur.file_name)
+                          : setViewing({ path: cur.storage_path, title: `${label} · ${PAPERS[kind].label}`, name: cur.file_name }))}>
+                        <Eye className="mr-1 h-4 w-4" />{cur.file_name}{cur.pages ? ` · ${cur.pages} page${cur.pages > 1 ? 's' : ''}` : ''}
+                      </Button>
+                    ) : (
+                      <span className="text-muted-foreground">Not attached</span>
+                    )}
+                    {canEdit && (
+                      <label className="inline-flex cursor-pointer items-center gap-1 rounded-md border px-2.5 py-1 hover:bg-muted">
+                        <Upload className="h-4 w-4" />{cur || st.file ? 'Replace' : 'Attach'}
+                        <input type="file" accept="application/pdf,.pdf,.docx,application/vnd.openxmlformats-officedocument.wordprocessingml.document" className="sr-only"
+                          onChange={(e) => { void pick(kind, e.target.files?.[0] ?? null); e.target.value = ''; }} />
+                      </label>
+                    )}
+                  </div>
+                </div>
+              );
+            })}
+            {totalPages > 0 && (
+              <p className="text-sm text-muted-foreground">
+                About {totalPages} pages to print{papers.some((p) => (state[p.kind]?.file ? isWordFile(state[p.kind].file!.name) : current(p.kind) && isWordFile(current(p.kind)!.file_name))) ? ', not counting Word files' : ''}.
+              </p>
+            )}
+          </div>
+
+          {canEdit && (
+            <DialogFooter className="gap-2 sm:justify-between">
+              <div>
+                {tool?.status === 'DRAFT' && (
+                  <Button type="button" variant="ghost" className="text-destructive" disabled={busy} onClick={() => setConfirmDelete(true)}>
+                    <Trash2 className="mr-1 h-4 w-4" />Delete draft
+                  </Button>
+                )}
+              </div>
+              <div className="flex flex-col-reverse gap-2 sm:flex-row">
+                <Button type="button" variant="outline" disabled={busy || !detailsOk} onClick={() => run(false)}>Save as draft</Button>
+                <Button type="button" disabled={busy || !detailsOk || missing.length > 0} onClick={() => setConfirmSubmit(true)}>
+                  {save.isPending && <Loader2 className="mr-1 h-4 w-4 animate-spin" />}Submit for validation
+                </Button>
+              </div>
+            </DialogFooter>
+          )}
+          {canEdit && (!detailsOk || missing.length > 0) && (
+            <p className="text-right text-sm text-muted-foreground">
+              {!detailsOk ? 'Enter the date (today or later) and the number of candidates.' : `Attach the ${missing.join(' and ').toLowerCase()} to submit.`}
+            </p>
+          )}
+        </DialogContent>
+      </Dialog>
+
+      <AlertDialog open={confirmSubmit} onOpenChange={setConfirmSubmit}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Submit {label} for validation?</AlertDialogTitle>
+            <AlertDialogDescription>
+              After submitting you can view {label} but not change it, replace its papers or withdraw it. Check the papers first.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>Check again</AlertDialogCancel>
+            <AlertDialogAction onClick={() => run(true)}>Submit</AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
+
+      <AlertDialog open={confirmDelete} onOpenChange={setConfirmDelete}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Delete the draft {label}?</AlertDialogTitle>
+            <AlertDialogDescription>Its papers are removed too. This cannot be undone.</AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>Keep it</AlertDialogCancel>
+            <AlertDialogAction className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
+              onClick={async () => {
+                try { await del.mutateAsync(tool!); toast({ title: `Draft ${label} deleted` }); onOpenChange(false); }
+                catch (e) { toast({ title: 'Not deleted', description: e instanceof Error ? e.message : String(e), variant: 'destructive' }); }
+              }}>Delete</AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
+
+      <PdfViewerDialog open={!!viewing} onOpenChange={(o) => !o && setViewing(null)}
+        fileRef={viewing ? vaultRef(viewing.path) : null} title={viewing?.title} fileName={viewing?.name} />
+    </>
+  );
+}
+
