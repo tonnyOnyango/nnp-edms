@@ -144,7 +144,7 @@ function RejectionDetail({ doc }: { doc: { rejection_reason: string | null; retu
       <p className="text-muted-foreground">{new Date(doc.updated_at).toLocaleString()}</p>
       <p><span className="font-medium">Reason: </span>{doc.rejection_reason || 'No comment provided'}</p>
       {doc.return_note && <p><span className="font-medium">Return note: </span>{doc.return_note}</p>}
-      <p className="text-muted-foreground">Use “Edit &amp; Resubmit” below — this keeps one continuous history for the document.</p>
+      <p className="text-muted-foreground">Use “Review &amp; fix” below to see the document and upload the corrected copy.</p>
     </div>
   );
 }

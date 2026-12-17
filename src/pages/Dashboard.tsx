@@ -32,7 +32,8 @@ export default function Dashboard() {
 
   const submitted = docs.filter(d => d.status === 'SUBMITTED').length;
   const approved = docs.filter(d => ['HOD_APPROVED', 'DP_APPROVED', 'ARCHIVED'].includes(d.status)).length;
-  const rejected = docs.filter(d => d.status === 'REJECTED').length;
+  const rejectedDocs = docs.filter(d => d.status === 'REJECTED');
+  const rejected = rejectedDocs.length;
   const recentDocs = docs.slice(0, 5);
 
   return (
@@ -85,13 +86,23 @@ export default function Dashboard() {
               <h2 className="text-sm font-semibold">What needs your attention?</h2>
               {rejected > 0 ? (
                 <Card className="border-destructive/40 bg-destructive/5">
-                  <CardContent className="p-4 flex items-center gap-3">
-                    <AlertTriangle className="w-5 h-5 text-destructive shrink-0" />
-                    <div className="flex-1 min-w-0">
-                      <p className="text-sm font-semibold">{rejected} document{rejected === 1 ? '' : 's'} need correction</p>
-                      <p className="text-xs text-muted-foreground">Open My Submissions to see the reason and resubmit.</p>
-                    </div>
-                    <Link to="/submissions" className="text-xs font-medium underline shrink-0">Review</Link>
+                  <CardContent className="p-3 sm:p-4 space-y-2">
+                    <p className="flex items-center gap-2 text-sm font-semibold">
+                      <AlertTriangle className="w-4 h-4 text-destructive shrink-0" />
+                      {rejected} document{rejected === 1 ? '' : 's'} to correct
+                    </p>
+                    <ul className="divide-y divide-destructive/15">
+                      {rejectedDocs.slice(0, 5).map((d) => (
+                        <li key={d.id} className="flex items-center gap-2 py-1.5">
+                          <div className="min-w-0 flex-1">
+                            <p className="text-sm truncate">{[d.document_type, d.unit_code, d.week_number ? `Week ${d.week_number}` : null].filter(Boolean).join(' · ')}</p>
+                            {d.rejection_reason && <p className="text-xs text-muted-foreground truncate">{d.rejection_reason}</p>}
+                          </div>
+                          <Link to={`/fix/${d.id}`} className="text-xs font-medium underline shrink-0">Review &amp; fix</Link>
+                        </li>
+                      ))}
+                    </ul>
+                    {rejected > 5 && <Link to="/submissions" className="text-xs underline">See all {rejected} in My Submissions</Link>}
                   </CardContent>
                 </Card>
               ) : (

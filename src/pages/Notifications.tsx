@@ -3,6 +3,7 @@ import { Card, CardContent } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { useNotifications, useMarkNotificationsRead } from '@/hooks/useNotifications';
+import { Link } from 'react-router-dom';
 import { Bell, CheckCheck, CheckCircle2, XCircle, RotateCcw, Loader2 } from 'lucide-react';
 
 const KIND_META: Record<string, { icon: typeof CheckCircle2; label: string; tone: string }> = {
@@ -68,6 +69,13 @@ export default function Notifications() {
                       {new Date(n.created_at).toLocaleString()}
                     </div>
                   </div>
+                  {n.kind === 'REJECTED' && n.document_id && (
+                    <div className="flex justify-end mt-2">
+                      <Button size="sm" variant="outline" className="h-7 text-xs" asChild>
+                        <Link to={`/fix/${n.document_id}`}>Review &amp; fix</Link>
+                      </Button>
+                    </div>
+                  )}
                   {!n.read_at && (
                     <div className="flex justify-end mt-2">
                       <Button size="sm" variant="ghost" className="h-7 text-xs" onClick={() => markRead.mutate([n.id])}>

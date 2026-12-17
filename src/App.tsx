@@ -10,6 +10,7 @@ import ResetPassword from "./pages/ResetPassword";
 import Dashboard from "./pages/Dashboard";
 import MyTeaching from "./pages/trainer/MyTeaching";
 import UploadDocuments from "./pages/trainer/UploadDocuments";
+import FixRejected from "./pages/trainer/FixRejected";
 import MySubmissions from "./pages/trainer/MySubmissions";
 import ApprovedDocuments from "./pages/trainer/ApprovedDocuments";
 import DepartmentQueue from "./pages/hod/DepartmentQueue";
@@ -87,6 +88,7 @@ function ProtectedRoutes() {
         <Route path="/upload" element={<UploadDocuments />} />
         <Route path="/teaching/:assignmentId" element={<UploadDocuments />} />
         <Route path="/submissions" element={<MySubmissions />} />
+        <Route path="/fix/:id" element={<FixRejected />} />
         <Route path="/approved" element={<ApprovedDocuments />} />
         <Route path="/hod/queue" element={<DepartmentQueue />} />
         <Route path="/hod/dashboard" element={<HodDashboard />} />

@@ -44,6 +44,9 @@ export function NotificationPopups() {
     const newest = data[0]?.created_at ?? null;
     const unread = data.filter((n) => !n.read_at);
     const open = () => navigate('/notifications');
+    // A rejection opens the document's Review & fix screen directly.
+    const openFor = (n: NotificationRow) => () =>
+      navigate(n.kind === 'REJECTED' && n.document_id ? `/fix/${n.document_id}` : '/notifications');
 
     if (seen === null) {
       if (unread.length > 0) {
@@ -60,7 +63,7 @@ export function NotificationPopups() {
         });
       } else {
         // Oldest first, so they stack in the order they happened.
-        [...fresh].reverse().forEach((n) => show(n, open));
+        [...fresh].reverse().forEach((n) => show(n, openFor(n)));
       }
     }
 

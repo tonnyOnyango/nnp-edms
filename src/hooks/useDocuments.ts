@@ -533,35 +533,10 @@ export function useSubmitDocument() {
         // the audit trail, notifications and timeline stay on a single history.
         // The corrected PDF replaces the rejected file and the
         // version is bumped so approvers can see this is a corrected round.
-        const { data: old } = await supabase
-          .from('documents').select('file_url, gdrive_file_id, version').eq('id', resubmitOf).maybeSingle();
-        const oldRow = old as { file_url?: string | null; gdrive_file_id?: string | null; version?: number | null } | null;
-        const { data: updated, error: updErr } = await supabase
-          .from('documents')
-          .update({
-            ...insertPayload,
-            status: 'SUBMITTED',
-            rejection_reason: null,
-            return_note: null,
-            returned_at: null,
-            signed_file_url: null,
-            submitted_at: new Date().toISOString(),
-            version: (oldRow?.version ?? 1) + 1,
-            // Drive files are overwritten in place (no second copy); an old
-            // server copy is recorded so storage cleanup can remove it.
-            previous_file_url: oldRow?.file_url?.startsWith('gdrive://') ? null : (oldRow?.file_url ?? null),
-            file_url: oldRow?.file_url ?? null,
-            gdrive_file_id: oldRow?.gdrive_file_id ?? null,
-            file_drive_id: oldRow?.gdrive_file_id ?? null,
-            storage_tier: oldRow?.gdrive_file_id ? 'drive' : 'cloud',
-            gdrive_sync_status: oldRow?.gdrive_file_id ? 'pending' : 'pending',
-            resubmission_note: resubmissionNote?.trim() || null,
-          } as never)
-          .eq('id', resubmitOf)
-          .select()
-          .single();
-        if (updErr) throw updErr;
-
+        // Send the corrected file to Drive first, while the record is still
+        // rejected: if the upload fails, approvers never see the old rejected
+        // file presented as a new submission. The Drive file is overwritten in
+        // place (one file per document).
         const form = new FormData();
         form.append('documentId', resubmitOf);
         form.append('replace', 'true');
@@ -570,6 +545,19 @@ export function useSubmitDocument() {
         if (driveErr || (driveResp as { error?: string } | null)?.error) {
           throw new Error((driveResp as { error?: string } | null)?.error || driveErr?.message || 'Google Drive upload failed');
         }
+
+        // Trainers cannot update documents directly; this server function
+        // accepts only their own rejected document and the details a trainer
+        // may correct, restarts the approval chain and clears the rejection
+        // notice. file_url and the Drive fields were set by the upload above.
+        const { file_url: _fileUrl, trainer_id: _trainer, department: _dept, session_year: _y, session_term: _t, ...details } = insertPayload;
+        const { error: updErr } = await supabase.rpc('resubmit_document' as never, {
+          p_document_id: resubmitOf,
+          p_details: details,
+          p_note: resubmissionNote?.trim() || null,
+        } as never);
+        if (updErr) throw updErr;
+        queryClient.invalidateQueries({ queryKey: ['notifications'] });
         return driveResp;
       }
 
