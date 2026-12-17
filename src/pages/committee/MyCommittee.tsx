@@ -1,3 +1,4 @@
+import { Navigate } from 'react-router-dom';
 import { CheckCircle2, Info, Loader2, UsersRound } from 'lucide-react';
 import { PageHeader } from '@/components/common/PageHeader';
 import { Card, CardContent } from '@/components/ui/card';
@@ -9,15 +10,14 @@ const day = (iso: string) => new Date(iso).toLocaleDateString(undefined, { day: 
 /** The committees the signed-in person sits on, and the papers waiting for them. */
 export default function MyCommittee() {
   const { data: committees = [], isLoading, error } = useMyCommittees();
+  // Only members of a committee may open this page.
+  if (!isLoading && !error && !committees.length) return <Navigate to="/" replace />;
 
   return (
     <div className="space-y-4">
       <PageHeader title="Validation committee" subtitle="Committees you sit on and the papers waiting for them" />
       {isLoading && <div className="flex justify-center py-8"><Loader2 className="h-6 w-6 animate-spin text-muted-foreground" /></div>}
       {error && <p className="text-sm text-destructive">{(error as Error).message}</p>}
-      {!isLoading && !committees.length && (
-        <Card><CardContent className="p-6 text-sm text-muted-foreground">You are not on a validation committee. Your HOD sets them up.</CardContent></Card>
-      )}
 
       {committees.length > 0 && (
         <div className="flex items-start gap-2 rounded-lg border bg-muted/40 p-3 text-sm">

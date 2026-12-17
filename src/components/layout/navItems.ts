@@ -6,7 +6,8 @@ import {
   type LucideIcon,
 } from 'lucide-react';
 
-export type NavItem = { to: string; icon: LucideIcon; label: string };
+/** committeeOnly: shown only to people the HOD has put on a validation committee. */
+export type NavItem = { to: string; icon: LucideIcon; label: string; committeeOnly?: boolean };
 
 const trainerItems: NavItem[] = [
   { to: '/', icon: Home, label: 'Home' },
@@ -72,11 +73,11 @@ export const navMap: Record<UserRole, NavItem[]> = {
  */
 export const moreNavMap: Partial<Record<UserRole, NavItem[]>> = {
   TRAINER: [
-    { to: '/committee', icon: UsersRound, label: 'Validation committee' },
+    { to: '/committee', icon: UsersRound, label: 'Validation committee', committeeOnly: true },
   ],
   HOD: [
     { to: '/hod/committees', icon: UsersRound, label: 'Validation committees' },
-    { to: '/committee', icon: UsersRound, label: 'My committee' },
+    { to: '/committee', icon: UsersRound, label: 'My committee', committeeOnly: true },
     { to: '/assessments/mine', icon: ClipboardCheck, label: 'My assessments' },
     { to: '/archive', icon: FileArchive, label: 'Approved documents' },
   ],

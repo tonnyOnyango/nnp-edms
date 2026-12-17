@@ -8,6 +8,8 @@
 -- * Each committee has one Chair, one Secretary and members. It is ready to
 --   validate when it has an odd number of members (no tied decisions), at
 --   least the minimum (default 3), with a Chair and a Secretary.
+-- * Only the committee's members (and the HOD and administrator) see a
+--   committee and the papers sent to it; other trainers see only their own.
 -- * Committees stay until the HOD changes or switches them off. A committee
 --   that has had papers is switched off, never deleted.
 -- * A submitted paper goes to the ready committee covering the trainer's
@@ -82,8 +84,9 @@ $$;
 REVOKE ALL ON FUNCTION public.can_manage_committees(text, boolean) FROM public, anon;
 GRANT EXECUTE ON FUNCTION public.can_manage_committees(text, boolean) TO authenticated, service_role;
 
--- Committees and their members are visible to the department (who sits on
--- which committee is not secret), the HOD and the administrator.
+-- A committee is visible only to its own members, the department's HOD and
+-- the administrator. Other trainers never see committees or other people's
+-- papers; they only get feedback on their own.
 CREATE OR REPLACE FUNCTION public.can_see_committee(_committee_id uuid)
 RETURNS boolean
 LANGUAGE sql
@@ -96,7 +99,6 @@ AS $$
      WHERE c.id = _committee_id
        AND c.demo = public.demo_caller()
        AND (public.can_manage_committees(c.department, c.demo)
-            OR EXISTS (SELECT 1 FROM public.profiles p WHERE p.user_id = auth.uid() AND p.department = c.department)
             OR EXISTS (SELECT 1 FROM public.validation_committee_members m WHERE m.committee_id = c.id AND m.user_id = auth.uid()))
   );
 $$;
@@ -136,9 +138,7 @@ DROP POLICY IF EXISTS "See committees" ON public.validation_committees;
 CREATE POLICY "See committees" ON public.validation_committees
   FOR SELECT TO authenticated USING (
     demo = (SELECT public.demo_caller())
-    AND (public.can_manage_committees(department, demo)
-         OR department = (SELECT p.department FROM public.profiles p WHERE p.user_id = auth.uid())
-         OR public.is_committee_member(id)));
+    AND (public.can_manage_committees(department, demo) OR public.is_committee_member(id)));
 DROP POLICY IF EXISTS "HOD adds committees" ON public.validation_committees;
 CREATE POLICY "HOD adds committees" ON public.validation_committees
   FOR INSERT TO authenticated WITH CHECK (public.can_manage_committees(department, demo));

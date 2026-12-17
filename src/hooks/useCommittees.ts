@@ -69,9 +69,16 @@ export function useCommitteesOverview(department: string | null | undefined) {
   });
 }
 
+/** True when the signed-in person sits on an active validation committee. */
+export function useIsCommitteeMember(): boolean {
+  const { data } = useMyCommittees();
+  return !!data?.length;
+}
+
 export function useMyCommittees() {
   return useQuery({
     queryKey: ['committees', 'mine'],
+    staleTime: 60_000,
     queryFn: async (): Promise<MyCommittee[]> => {
       const { data, error } = await db.rpc('my_committees');
       if (error) throw error;

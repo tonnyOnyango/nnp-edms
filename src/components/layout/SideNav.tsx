@@ -4,6 +4,7 @@ import { Bell, UserCircle, LifeBuoy } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { navMap, moreNavMap, isNavActive, type NavItem } from './navItems';
 import { useWaitingCounts } from '@/hooks/useWaitingCounts';
+import { useIsCommitteeMember } from '@/hooks/useCommittees';
 import { CountBadge } from './CountBadge';
 
 /** Desktop navigation (lg and up). Sticks below the top bar and scrolls on its own. */
@@ -11,11 +12,12 @@ export function SideNav() {
   const { pathname } = useLocation();
   const { activeRole, currentUser } = useAuth();
   const { data: counts = {} } = useWaitingCounts();
+  const onCommittee = useIsCommitteeMember();
 
   if (!currentUser) return null;
 
   const items = navMap[activeRole] || navMap.TRAINER;
-  const more = moreNavMap[activeRole] || [];
+  const more = (moreNavMap[activeRole] || []).filter((i) => !i.committeeOnly || onCommittee);
   const account: NavItem[] = [
     { to: '/notifications', icon: Bell, label: 'Notifications' },
     { to: '/profile', icon: UserCircle, label: 'Profile & signature' },

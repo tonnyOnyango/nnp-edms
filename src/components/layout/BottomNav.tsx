@@ -4,6 +4,7 @@ import { useLocation, Link } from 'react-router-dom';
 import { MoreHorizontal } from 'lucide-react';
 import { Sheet, SheetContent, SheetHeader, SheetTitle } from '@/components/ui/sheet';
 import { cn } from '@/lib/utils';
+import { useIsCommitteeMember } from '@/hooks/useCommittees';
 import { navMap, moreNavMap, isNavActive, type NavItem } from './navItems';
 import { useWaitingCounts } from '@/hooks/useWaitingCounts';
 import { CountBadge } from './CountBadge';
@@ -22,13 +23,14 @@ export function BottomNav() {
   const { activeRole, currentUser } = useAuth();
   const [moreOpen, setMoreOpen] = useState(false);
   const { data: counts = {} } = useWaitingCounts();
+  const onCommittee = useIsCommitteeMember();
 
   useEffect(() => setMoreOpen(false), [pathname]);
 
   if (!currentUser) return null;
 
   const all = navMap[activeRole] || navMap.TRAINER;
-  const extra = moreNavMap[activeRole] || [];
+  const extra = (moreNavMap[activeRole] || []).filter((i) => !i.committeeOnly || onCommittee);
   const needsMore = all.length > MAX_TABS || extra.length > 0;
   const tabs = needsMore ? all.slice(0, MAX_TABS - 1) : all;
   const overflow: NavItem[] = needsMore ? [...all.slice(MAX_TABS - 1), ...extra] : [];
