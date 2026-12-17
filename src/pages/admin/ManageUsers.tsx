@@ -18,6 +18,7 @@ import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { Link } from 'react-router-dom';
 import { DEMO_DEPARTMENT, isDemoDepartment } from '@/lib/demo';
 import { ClearDemoDataCard } from '@/components/admin/ClearDemoDataCard';
+import { EmailSummaryCard } from '@/components/admin/EmailSummaryCard';
 import { useDepartments } from '@/hooks/useDepartments';
 import { functionErrorMessage } from '@/lib/errorMessage';
 
@@ -276,6 +277,7 @@ export default function ManageUsers() {
         </div>
       )}
 
+      {isSuperAdmin && <EmailSummaryCard />}
       {isSuperAdmin && <ClearDemoDataCard />}
 
       <AlertDialog open={!!demoMove} onOpenChange={(open) => !open && setDemoMove(null)}>

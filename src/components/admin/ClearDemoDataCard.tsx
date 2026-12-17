@@ -18,16 +18,25 @@ export function ClearDemoDataCard() {
   const clear = async () => {
     setBusy(true);
     const { data, error } = await supabase.rpc('clear_demo_data' as never);
-    setBusy(false);
-    setOpen(false);
     if (error) {
+      setBusy(false);
+      setOpen(false);
       toast({ title: 'Could not clear demo data', description: error.message, variant: 'destructive' });
       return;
     }
+    // Then empty the demo Shared Drive: with no demo documents left, every
+    // file and folder in it is unused and goes to the Drive bin.
+    const { data: sweep, error: sweepErr } = await supabase.functions.invoke('demo-drive-sweep', { body: {} });
+    setBusy(false);
+    setOpen(false);
     const r = data as unknown as ClearResult;
+    const s = sweep as { binned?: number; failures?: string[]; error?: string } | null;
     toast({
       title: 'Demo data cleared',
-      description: `${r.documents} documents, ${r.units} units and ${r.packs} verification packs removed. Demo accounts and courses are kept.`,
+      description: `${r.documents} documents, ${r.units} units and ${r.packs} verification packs removed. Demo accounts and courses are kept.`
+        + (sweepErr || s?.error
+          ? ' The demo Drive could not be emptied: ' + (s?.error || sweepErr?.message) + '.'
+          : ` ${s?.binned ?? 0} item(s) moved to the demo Drive bin.`),
     });
   };
 
@@ -47,7 +56,7 @@ export function ClearDemoDataCard() {
         <Button variant="outline" onClick={() => setOpen(true)} disabled={busy}>
           {busy && <Loader2 className="w-4 h-4 mr-1 animate-spin" />} Clear demo data
         </Button>
-        <span className="text-sm text-muted-foreground">Removes demo documents, units and packs. Real data is not touched.</span>
+        <span className="text-sm text-muted-foreground">Removes demo documents, units, packs and their demo Drive files. Real data is not touched.</span>
       </div>
 
       <AlertDialog open={open} onOpenChange={setOpen}>
@@ -56,7 +65,7 @@ export function ClearDemoDataCard() {
             <AlertDialogTitle>Clear all demo data?</AlertDialogTitle>
             <AlertDialogDescription>
               This deletes every document, unit and verification pack in the Demo department, with their history.
-              Demo accounts and demo courses stay. Files already in the demo Shared Drive stay there; empty it in Google Drive if you want them gone.
+              Demo accounts and demo courses stay. Their files in the demo Shared Drive are moved to its bin (Google empties the bin after 30 days).
               Real departments are not affected. This cannot be undone.
             </AlertDialogDescription>
           </AlertDialogHeader>

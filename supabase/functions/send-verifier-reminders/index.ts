@@ -1,10 +1,10 @@
 // Cron-invoked. Finds verifier assignments where the verifier opened the pack
 // more than 24h ago but has not submitted any review, and has not been
-// reminded. Sends one reminder email via the shared transactional email
-// pipeline (falls back to console log if that function is not set up).
+// reminded. Sends one reminder email from the portal's own mailbox (SMTP).
 
 import { corsHeaders } from "npm:@supabase/supabase-js@2.95.0/cors";
 import { createClient } from "npm:@supabase/supabase-js@2.95.0";
+import { esc, layout, sendMail } from "../_shared/mail.ts";
 
 function json(payload: unknown, status = 200) {
   return new Response(JSON.stringify(payload), {
@@ -61,25 +61,18 @@ Deno.serve(async (req) => {
 
       const link = `${Deno.env.get("PUBLIC_SITE_URL") || ""}/verify/pack?token=${encodeURIComponent(pack.token)}&v=${c.verifier_id}`;
 
-      let emailStatus = "sent";
-      try {
-        const { error: emailErr } = await admin.functions.invoke("send-transactional-email", {
-          body: {
-            templateName: "verifier-review-reminder",
-            recipientEmail: verifier.email,
-            idempotencyKey: `verifier-reminder-${c.id}`,
-            templateData: {
-              name: verifier.full_name,
-              department: pack.department,
-              session: `${pack.session_year} · ${pack.session_term}`,
-              packUrl: link,
-            },
-          },
-        });
-        if (emailErr) emailStatus = `email_error:${emailErr.message}`;
-      } catch (e) {
-        emailStatus = `email_missing:${(e as Error).message}`;
-      }
+      const session = `${pack.session_year} · ${pack.session_term}`;
+      const r = await sendMail({
+        to: verifier.email,
+        subject: `Reminder: documents waiting for your review (${pack.department})`,
+        html: layout("Documents waiting for your review", `
+<p style="margin:0 0 12px">Dear ${esc(verifier.full_name || "colleague")},</p>
+<p style="margin:0 0 12px">You opened the verification pack for <b>${esc(pack.department)}</b> (${esc(session)}) but have not yet submitted your review.</p>
+<p style="margin:16px 0"><a href="${esc(link)}" style="background:#0f4c81;color:#fff;text-decoration:none;padding:10px 16px;border-radius:6px;display:inline-block">Open the pack</a></p>
+<p style="margin:0;font-size:12px;color:#64748b">This is the only reminder you will get for this pack.</p>`),
+        text: `Dear ${verifier.full_name || "colleague"},\n\nYou opened the verification pack for ${pack.department} (${session}) but have not yet submitted your review.\n\nOpen the pack: ${link}\n\nThis is the only reminder you will get for this pack.`,
+      });
+      const emailStatus = r.ok ? "sent" : r.skipped ? `skipped:${r.skipped}` : `email_error:${r.error}`;
 
       await admin.from("verification_pack_assignees")
         .update({ reminder_sent_at: now.toISOString() }).eq("id", c.id);
