@@ -90,7 +90,7 @@ export const ROLE_GUIDES: Record<UserRole, RoleGuide> = {
       },
     ],
     tips: [
-      'There are three kinds of documents. Session documents (Personal Timetable, Workload Allocation) are uploaded once per session. Unit documents (Learning Plan, Course Outline) are uploaded once per unit. Teaching records recur: Session Plans and Class Attendance during the session, and Records of Work Covered at mid-session and at the end.',
+      'There are three kinds of documents. Session documents (Personal Timetable, Workload Allocation) are uploaded once per session. Unit documents (Learning Plan, Course Outline) are uploaded once per unit. Teaching records recur: one Session Plan file per week (all that week\'s sessions in one PDF; pick several PDFs and they are joined), Class Attendance once a month (Month 1, 2 and 3), and Records of Work Covered at mid-session and at the end. Home and My teaching show what is due.',
       'Combine before you upload. If you teach a unit several times in a week, merge that week\'s session plans into one PDF and upload it as that week\'s document.',
       'Use the approved sample templates on the upload page so approvers can check your documents quickly.',
       'Upload PDFs only. Save or export Word documents as PDF first.',

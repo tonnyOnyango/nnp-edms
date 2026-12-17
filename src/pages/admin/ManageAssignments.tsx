@@ -1,3 +1,4 @@
+import { toCode, toTitleCase, toUnitCode } from '@/lib/textCase';
 import { useState, useEffect } from 'react';
 import { supabase } from '@/integrations/supabase/client';
 import { PageHeader } from '@/components/common/PageHeader';
@@ -98,7 +99,7 @@ export default function ManageAssignments() {
 
   return (
     <div className="space-y-4">
-      <PageHeader title="Admin Panel" subtitle="Manage users, roles, and assignments" />
+      <PageHeader title="Admin panel" subtitle="Manage users, roles, and assignments" />
 
       <Tabs defaultValue="assignments">
         <TabsList className="w-full">
@@ -186,17 +187,17 @@ export default function ManageAssignments() {
             </div>
             <div className="grid grid-cols-2 gap-3">
               <div>
-                <Label>Unit Code</Label>
-                <Input className="mt-1" value={form.unit_code} onChange={e => setForm(f => ({ ...f, unit_code: e.target.value }))} placeholder="CS101" />
+                <Label>Unit code</Label>
+                <Input className="mt-1" value={form.unit_code} onChange={e => setForm(f => ({ ...f, unit_code: e.target.value }))} onBlur={() => setForm(f => ({ ...f, unit_code: toUnitCode(f.unit_code) }))} placeholder="CS101" />
               </div>
               <div>
-                <Label>Class Code</Label>
-                <Input className="mt-1" value={form.class_code} onChange={e => setForm(f => ({ ...f, class_code: e.target.value }))} placeholder="DIT-Y1" />
+                <Label>Class code</Label>
+                <Input className="mt-1" value={form.class_code} onChange={e => setForm(f => ({ ...f, class_code: e.target.value }))} onBlur={() => setForm(f => ({ ...f, class_code: toCode(f.class_code) }))} placeholder="DIT-Y1" />
               </div>
             </div>
             <div>
-              <Label>Unit Name</Label>
-              <Input className="mt-1" value={form.unit_name} onChange={e => setForm(f => ({ ...f, unit_name: e.target.value }))} placeholder="Intro to CS" />
+              <Label>Unit name</Label>
+              <Input className="mt-1" value={form.unit_name} onChange={e => setForm(f => ({ ...f, unit_name: e.target.value }))} onBlur={() => setForm(f => ({ ...f, unit_name: toTitleCase(f.unit_name) }))} placeholder="Intro to CS" />
             </div>
             <div>
               <Label>Department</Label>
@@ -215,7 +216,7 @@ export default function ManageAssignments() {
                 </Select>
               </div>
               <div>
-                <Label>Academic Year</Label>
+                <Label>Academic year</Label>
                 <Input className="mt-1" value={form.academic_year} onChange={e => setForm(f => ({ ...f, academic_year: e.target.value }))} placeholder="2024/2025" />
               </div>
             </div>

@@ -136,7 +136,7 @@ export default function ManageUsers() {
 
   return (
     <div className="space-y-4">
-      <PageHeader title="Admin Panel" subtitle="Manage users, roles, and assignments" />
+      <PageHeader title="Admin panel" subtitle="Manage users, roles, and assignments" />
       <PendingAccountsPanel />
 
       <Tabs defaultValue="users">
@@ -184,7 +184,7 @@ export default function ManageUsers() {
                 <TableHead>Name</TableHead>
                 <TableHead>Department</TableHead>
                 <TableHead>Roles</TableHead>
-                <TableHead>Add Role</TableHead>
+                <TableHead>Add role</TableHead>
                 {isSuperAdmin && <TableHead className="text-right">Remove</TableHead>}
               </TableRow>
             </TableHeader>

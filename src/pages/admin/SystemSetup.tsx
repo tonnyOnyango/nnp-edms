@@ -161,7 +161,7 @@ export default function SystemSetup() {
 
   return (
     <div className="space-y-4">
-      <PageHeader title="System Setup Wizard" subtitle="Configure your EDMS in three guided steps" />
+      <PageHeader title="System setup wizard" subtitle="Configure your EDMS in three guided steps" />
 
       {/* Stepper */}
       <div className="flex items-center gap-2 text-xs flex-wrap">
@@ -327,7 +327,7 @@ export default function SystemSetup() {
       {step === 4 && (
         <Card>
           <CardHeader className="flex flex-row items-center justify-between">
-            <CardTitle className="text-base">Role & Department Audit Trail</CardTitle>
+            <CardTitle className="text-base">Role & department audit trail</CardTitle>
             <ActionGuardButton action="export" size="sm" variant="outline" onClick={exportAudit} disabled={audit.length === 0}>
               <FileDown className="w-4 h-4 mr-1" />
               Export CSV

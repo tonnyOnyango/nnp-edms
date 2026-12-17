@@ -60,7 +60,7 @@ export default function MySubmissions() {
 
   return (
     <div>
-      <PageHeader title="My Submissions" subtitle={`${filtered.length} document(s)`} />
+      <PageHeader title="My submissions" subtitle={`${filtered.length} document(s)`} />
 
       <div className="mb-4 flex items-center gap-2">
         <Label className="text-xs text-muted-foreground whitespace-nowrap">Training session</Label>

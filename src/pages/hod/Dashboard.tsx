@@ -75,7 +75,7 @@ export default function HodDashboard() {
 
   return (
     <div className="space-y-4">
-      <PageHeader title="Trainer Dashboard" subtitle={`${hod.label} • ${rows.length} trainer(s)${year && term ? ` • ${sessionLabel(year, term as SessionTerm)}` : ''}`} />
+      <PageHeader title="Trainer dashboard" subtitle={`${hod.label} • ${rows.length} trainer(s)${year && term ? ` • ${sessionLabel(year, term as SessionTerm)}` : ''}`} />
       <HodDepartmentPicker />
       <div className="relative">
         <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground" />

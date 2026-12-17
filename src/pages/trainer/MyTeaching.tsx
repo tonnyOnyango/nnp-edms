@@ -1,3 +1,4 @@
+import { toCode, toTitleCase, toUnitCode } from '@/lib/textCase';
 import { useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { PageHeader } from '@/components/common/PageHeader';
@@ -16,6 +17,7 @@ import { useAuth } from '@/contexts/AuthContext';
 import { useMyDocumentsBySession } from '@/hooks/useDocuments';
 import { useMyUnitConfigs, useUpsertUnitConfig } from '@/hooks/useUnitSessionConfig';
 import { useConfirmUnitDetails, useUnitDetails } from '@/hooks/useAssessment';
+import { useTrainerDue } from '@/hooks/useTrainerDue';
 import { normalizeUnitCode } from '@/lib/assessment';
 import { EMPTY_UNIT_VALUE, UnitTypeLevelChip, UnitTypeLevelFields, saveUnitTypeLevel, type UnitTypeLevelValue } from '@/components/assessment/UnitTypeLevelFields';
 import { useCourses } from '@/hooks/useCourses';
@@ -52,6 +54,7 @@ export default function MyTeaching() {
   const { data: docs, isLoading } = useMyDocumentsBySession(year, term);
   const { data: configs = [] } = useMyUnitConfigs(year, term);
   const upsertConfig = useUpsertUnitConfig();
+  const due = useTrainerDue();
 
   // --- Add / edit a unit (course-linked) ---
   const [showForm, setShowForm] = useState(false);
@@ -101,9 +104,9 @@ export default function MyTeaching() {
       await upsertConfig.mutateAsync({
         department,
         course_id: courseId,
-        unit_code: unitCode.trim(),
-        unit_name: unitName.trim(),
-        class_code: classCode.trim(),
+        unit_code: toUnitCode(unitCode),
+        unit_name: toTitleCase(unitName),
+        class_code: toCode(classCode),
         session_year: year,
         session_term: term,
         sessions_per_week: sessionsPerWeek,
@@ -154,7 +157,10 @@ export default function MyTeaching() {
   });
 
   allDocs.forEach((d) => {
-    const code = (d.unit_code as string) || 'Unknown';
+    // Session documents (workload, timetable) have no unit: they are shown in
+    // the session documents box, not as a unit.
+    if (!d.unit_code) return;
+    const code = d.unit_code as string;
     if (!unitMap.has(code)) {
       unitMap.set(code, {
         unit_code: code,
@@ -173,7 +179,7 @@ export default function MyTeaching() {
 
   return (
     <div className="pb-8">
-      <PageHeader title="My Teaching" subtitle={`${sessionLabel(year, term)} • ${units.length} unit(s)`} />
+      <PageHeader title="My teaching" subtitle={`${sessionLabel(year, term)} • ${units.length} unit(s)`} />
 
       <div className="flex items-center gap-3 mb-4">
         {adminSession ? (
@@ -238,24 +244,24 @@ export default function MyTeaching() {
                 )}
               </div>
               <div>
-                <Label className="text-sm font-medium">Unit Code</Label>
-                <Input className="mt-1.5" value={unitCode} onChange={(e) => setUnitCode(e.target.value)} placeholder="e.g. ICT/CU/CS/CR/01/6" />
+                <Label className="text-sm font-medium">Unit code</Label>
+                <Input className="mt-1.5" value={unitCode} onChange={(e) => setUnitCode(e.target.value)} onBlur={() => setUnitCode(toUnitCode(unitCode))} placeholder="e.g. ICT/CU/CS/CR/01/6" />
               </div>
               <div>
-                <Label className="text-sm font-medium">Unit Name</Label>
-                <Input className="mt-1.5" value={unitName} onChange={(e) => setUnitName(e.target.value)} placeholder="e.g. Computer Networks" />
+                <Label className="text-sm font-medium">Unit name</Label>
+                <Input className="mt-1.5" value={unitName} onChange={(e) => setUnitName(e.target.value)} onBlur={() => setUnitName(toTitleCase(unitName))} placeholder="e.g. Computer Networks" />
               </div>
               <div>
-                <Label className="text-sm font-medium">Class Code</Label>
-                <Input className="mt-1.5" value={classCode} onChange={(e) => setClassCode(e.target.value)} placeholder="e.g. DICT 2A" />
+                <Label className="text-sm font-medium">Class code</Label>
+                <Input className="mt-1.5" value={classCode} onChange={(e) => setClassCode(e.target.value)} onBlur={() => setClassCode(toCode(classCode))} placeholder="e.g. DICT 2A" />
               </div>
               <div>
-                <Label className="text-sm font-medium">Sessions per Week</Label>
+                <Label className="text-sm font-medium">Sessions per week</Label>
                 <Input className="mt-1.5" type="number" min={1} max={7} value={sessionsPerWeek}
                   onChange={(e) => setSessionsPerWeek(Math.max(1, Math.min(7, Number(e.target.value) || 1)))} />
               </div>
               <div>
-                <Label className="text-sm font-medium">Course Type</Label>
+                <Label className="text-sm font-medium">Course type</Label>
                 <Select value={courseType} onValueChange={(v) => setCourseType(v as CourseType)}>
                   <SelectTrigger className="mt-1.5"><SelectValue /></SelectTrigger>
                   <SelectContent>
@@ -306,7 +312,7 @@ export default function MyTeaching() {
             <CardContent className="p-4">
               <div className="flex items-start justify-between gap-3 mb-3">
                 <div>
-                  <p className="font-semibold text-sm">Current Session Documents</p>
+                  <p className="font-semibold text-sm">Current session documents</p>
                   <p className="text-xs text-muted-foreground mt-0.5">One-time documents for {sessionLabel(year, term)}. They apply across all your units.</p>
                 </div>
                 <CalendarDays className="w-5 h-5 text-primary shrink-0" />
@@ -383,8 +389,18 @@ export default function MyTeaching() {
                   </div>
                   <Progress value={cov.pct} className="h-2" />
                   <p className="text-xs text-muted-foreground mt-1">
-                    {weeklyKeys.size} weekly record(s) on file · Records of Work Covered {rocCount}/2
+                    {due.ready && due.progress[u.unit_code]
+                      ? `Session plans ${due.progress[u.unit_code].plansOnFile}/${due.progress[u.unit_code].weeksSoFar} weeks so far · Class attendance ${due.progress[u.unit_code].attendanceOnFile}/3 · Records of work ${due.progress[u.unit_code].recordsOnFile}/2`
+                      : `${weeklyKeys.size} session plan week(s) on file · Records of work ${rocCount}/2`}
                   </p>
+                  {due.items.filter((it) => it.unit_code === u.unit_code).map((it) => (
+                    <Link key={it.type + it.label} to={it.link}
+                      className={`mt-1.5 flex items-center gap-2 rounded-md border px-2.5 py-1.5 text-sm hover:bg-muted/50 ${it.overdue ? 'border-destructive/40' : 'border-amber-500/40'}`}>
+                      <CalendarDays className={`w-3.5 h-3.5 shrink-0 ${it.overdue ? 'text-destructive' : 'text-amber-600'}`} />
+                      <span className="flex-1 min-w-0 truncate">{it.type === 'Session Plan' ? 'Session plans' : 'Class attendance'}: {it.label}{it.overdue ? ' (overdue)' : ''}</span>
+                      <Upload className="w-3.5 h-3.5 shrink-0" />
+                    </Link>
+                  ))}
                 </div>
 
                 {complete ? (

@@ -85,7 +85,7 @@ export default function PackCapacity() {
 
   return (
     <div className="space-y-4 pb-8">
-      <PageHeader title="Pack Capacity" subtitle="Active-pack limit per department. Default is 10." />
+      <PageHeader title="Pack capacity" subtitle="Active-pack limit per department. Default is 10." />
       <Card>
         <CardHeader><CardTitle className="text-base">Department limits</CardTitle></CardHeader>
         <CardContent className="space-y-2">

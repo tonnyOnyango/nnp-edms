@@ -10,7 +10,7 @@ export type NavItem = { to: string; icon: LucideIcon; label: string };
 
 const trainerItems: NavItem[] = [
   { to: '/', icon: Home, label: 'Home' },
-  { to: '/teaching', icon: BookOpen, label: 'My Teaching' },
+  { to: '/teaching', icon: BookOpen, label: 'My teaching' },
   { to: '/upload', icon: Upload, label: 'Upload' },
   { to: '/submissions', icon: FileText, label: 'Submissions' },
   { to: '/approved', icon: FileArchive, label: 'Approved' },

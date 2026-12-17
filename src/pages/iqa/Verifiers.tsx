@@ -1,6 +1,7 @@
 // IQAO / Super Admin — CRUD directory of external verifiers.
 // Tagged per-department so we can filter them when assigning to packs.
 
+import { toTitleCase } from '@/lib/textCase';
 import { useEffect, useState } from 'react';
 import { Navigate } from 'react-router-dom';
 import { useAuth } from '@/contexts/AuthContext';
@@ -179,7 +180,7 @@ function EditForm({ draft, setDraft, save, cancel, busy, toggleDept }: {
   return (
     <div className="border rounded p-3 space-y-2 bg-muted/30">
       <div className="grid grid-cols-2 gap-2">
-        <div><Label className="text-xs">Full name</Label><Input value={draft.full_name} onChange={(e) => setDraft({ ...draft, full_name: e.target.value })} className="h-8" /></div>
+        <div><Label className="text-xs">Full name</Label><Input value={draft.full_name} onChange={(e) => setDraft({ ...draft, full_name: e.target.value })} onBlur={() => setDraft({ ...draft, full_name: toTitleCase(draft.full_name) })} className="h-8" /></div>
         <div><Label className="text-xs">Email</Label><Input type="email" value={draft.email} onChange={(e) => setDraft({ ...draft, email: e.target.value })} className="h-8" /></div>
         <div><Label className="text-xs">Organisation</Label><Input value={draft.organisation ?? ''} onChange={(e) => setDraft({ ...draft, organisation: e.target.value })} className="h-8" /></div>
         <div><Label className="text-xs">Phone</Label><Input value={draft.phone ?? ''} onChange={(e) => setDraft({ ...draft, phone: e.target.value })} className="h-8" /></div>

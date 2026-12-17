@@ -1,3 +1,4 @@
+import { PDFDocument } from 'pdf-lib';
 import { useMemo, useState, useEffect, useRef } from 'react';
 
 import { PageHeader } from '@/components/common/PageHeader';
@@ -33,6 +34,7 @@ import {
   SESSION_LEVEL_DOC_TYPES,
   WEEKLY_DOC_TYPES,
   SESSION_RECORD_DOC_TYPES,
+  SESSION_RECORD_POINTS,
   COURSE_TYPES,
   MODULE_NUMBERS,
   getCurrentSession,
@@ -196,6 +198,9 @@ export default function UploadDocuments() {
   // --- Unit / document-type prefill from My Units: /upload?unit=XX&type=Workload%20Allocation
   const prefillUnit = searchParams.get('unit');
   const prefillType = searchParams.get('type') as DocumentType | null;
+  // From reminders: /upload?unit=X&type=Session%20Plan&week=5 or &point=2
+  const prefillWeek = Number(searchParams.get('week')) || undefined;
+  const prefillPoint = Number(searchParams.get('point')) || undefined;
   const prefillAppliedRef = useRef(false);
   useEffect(() => {
     if (resubmitId || prefillAppliedRef.current || !prefillUnit || configs.length === 0) return;
@@ -206,7 +211,7 @@ export default function UploadDocuments() {
     applyConfig(cfg.unit_code);
     toast({
       title: prefillType ? `Uploading ${prefillType}` : `Uploading for ${cfg.unit_code}`,
-      description: 'Unit details filled in from My Units — attach the PDF to continue.',
+      description: 'Unit details filled in from My teaching. Attach the PDF to continue.',
     });
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [configs, prefillUnit, prefillType, resubmitId]);
@@ -280,6 +285,8 @@ export default function UploadDocuments() {
         file: f,
         fileName: f.name,
         documentType: (prefillType as DocumentType) || '',
+        weekNumber: prefillType && WEEKLY_DOC_TYPES.includes(prefillType as typeof WEEKLY_DOC_TYPES[number]) ? prefillWeek : undefined,
+        sessionIndex: prefillType && (SESSION_RECORD_DOC_TYPES as readonly string[]).includes(prefillType) ? prefillPoint : undefined,
         originalSize: f.size,
         eligibility: 'CHECKING',
         stage: 'idle',
@@ -347,33 +354,31 @@ export default function UploadDocuments() {
     const isWeekly = WEEKLY_DOC_TYPES.includes(entry.documentType as typeof WEEKLY_DOC_TYPES[number]);
     const isWorkCovered = isWorkCoveredType(entry.documentType);
     if (isWeekly) {
+      // One file per week: several files for the same week are joined on submit.
       if (!entry.weekNumber || entry.weekNumber < 1 || entry.weekNumber > 16) return 'Week 1-16 required';
-      if (!entry.sessionIndex || entry.sessionIndex < 1 || entry.sessionIndex > sessionsPerWeek) {
-        return `Session 1-${sessionsPerWeek} required`;
-      }
       const dup = existingDocs.some((d) => {
         const docAny = d as unknown as Record<string, unknown>;
         return (
           docAny.unit_code === unitCode &&
           d.document_type === entry.documentType &&
           d.week_number === entry.weekNumber &&
-          docAny.session_index === entry.sessionIndex &&
           d.status !== 'REJECTED'
         );
       });
-      if (dup) return 'Already submitted';
+      if (dup) return `Week ${entry.weekNumber} is already submitted`;
     } else if (isWorkCovered) {
-      // Two records per training session: milestone 1 = mid-session, milestone 2 = end-session.
+      // Fixed points of the session: monthly attendance, mid/end records of work.
+      const points = SESSION_RECORD_POINTS[entry.documentType] || [];
       const milestone = entry.sessionIndex;
-      if (!milestone || milestone < 1 || milestone > 2) return 'Select Mid-session or End-session';
+      if (!milestone || milestone < 1 || milestone > points.length) return `Select ${points.join(', ').replace(/, ([^,]*)$/, ' or $1')}`;
       const dup = existingDocs.some((d) => {
         const docAny = d as unknown as Record<string, unknown>;
         return docAny.unit_code === unitCode && d.document_type === entry.documentType &&
-          docAny.session_index === milestone && d.status !== 'REJECTED';
+          docAny.session_index === milestone && !d.week_number && d.status !== 'REJECTED';
       });
-      if (dup) return 'That Records of Work Covered milestone is already submitted';
+      if (dup) return `${entry.documentType} for ${points[milestone - 1]} is already submitted`;
       const sameBatch = files.filter((f) => f.documentType === entry.documentType && f.sessionIndex === milestone).length > 1;
-      if (sameBatch) return 'Only one file is allowed for this milestone';
+      if (sameBatch) return `Only one file is allowed for ${points[milestone - 1]}`;
     } else if (isSessionLevel(entry.documentType)) {
       // Session-level: ONE submission covers every unit taught this session.
       // Blocked while an existing one is in progress or already approved; a
@@ -496,7 +501,7 @@ export default function UploadDocuments() {
         documentType: entry.documentType as DocumentType,
         submissionType: isWeekly || isWorkCoveredType(entry.documentType) ? 'WEEKLY' : 'ONE_TIME',
         weekNumber: isWeekly ? entry.weekNumber : undefined,
-        sessionIndex: (isWeekly || isWorkCoveredType(entry.documentType)) ? entry.sessionIndex : undefined,
+        sessionIndex: isWorkCoveredType(entry.documentType) ? entry.sessionIndex : undefined,
         sessionsPerWeek: isWeekly ? sessionsPerWeek : undefined,
         department,
         unitCode: entryIsSessionLevel ? undefined : unitCode,
@@ -519,6 +524,34 @@ export default function UploadDocuments() {
       setStage(entry.id, { stage: 'failed', stageMessage: msg });
       return { ok: false, error: msg };
     }
+  }
+
+  async function joinWeeklyFiles(list: FileEntry[]): Promise<FileEntry[]> {
+    const groups = new Map<string, FileEntry[]>();
+    for (const f of list) {
+      if (!WEEKLY_DOC_TYPES.includes(f.documentType as typeof WEEKLY_DOC_TYPES[number]) || !f.file || !f.weekNumber) continue;
+      const k = `${f.documentType}|${f.weekNumber}`;
+      groups.set(k, [...(groups.get(k) || []), f]);
+    }
+    let out = list;
+    for (const group of groups.values()) {
+      if (group.length < 2) continue;
+      const [first, ...rest] = group;
+      setStage(first.id, { stage: 'compressing', stageMessage: `Joining ${group.length} files into one PDF…` });
+      const merged = await PDFDocument.create();
+      for (const g of group) {
+        const src = await PDFDocument.load(await g.file!.arrayBuffer(), { ignoreEncryption: true });
+        (await merged.copyPages(src, src.getPageIndices())).forEach((pg) => merged.addPage(pg));
+      }
+      const bytes = await merged.save();
+      const name = `${first.documentType} week ${first.weekNumber}.pdf`;
+      const file = new File([bytes], name, { type: 'application/pdf' });
+      const joined: FileEntry = { ...first, file, fileName: name, originalSize: file.size };
+      const drop = new Set(rest.map((g) => g.id));
+      setFiles((prev) => prev.filter((f) => !drop.has(f.id)).map((f) => (f.id === first.id ? joined : f)));
+      out = out.filter((f) => !drop.has(f.id)).map((f) => (f.id === first.id ? joined : f));
+    }
+    return out;
   }
 
   async function handleSubmit() {
@@ -545,8 +578,11 @@ export default function UploadDocuments() {
 
       let success = 0;
       const failures: string[] = [];
+      // Several Session Plan files for the same week become one PDF, in the
+      // order they are listed.
+      const pending = await joinWeeklyFiles(files.filter((f) => f.stage !== 'storage_ok' && f.stage !== 'gdrive_ok' && f.stage !== 'gdrive_failed' && !f.needsReattach));
       // Only process files not already uploaded to storage
-      for (const entry of files.filter((f) => f.stage !== 'storage_ok' && f.stage !== 'gdrive_ok' && f.stage !== 'gdrive_failed' && !f.needsReattach)) {
+      for (const entry of pending) {
         const r = await processEntry(entry);
         if (r.ok) success++;
         else failures.push(`${entry.fileName}: ${r.error}`);
@@ -575,7 +611,7 @@ export default function UploadDocuments() {
   }
 
   // After a successful upload: suggest the next missing document, keeping the
-  // unit filled in, so trainers don't have to start again from My Teaching.
+  // unit filled in, so trainers don't have to start again from My teaching.
   const allDone = files.length > 0 && files.every((f) => f.stage === 'gdrive_ok');
   const nextMissing = useMemo(() => {
     if (!allDone) return null;
@@ -600,7 +636,7 @@ export default function UploadDocuments() {
   return (
     <div className="pb-8">
       <PageHeader
-        title="Upload Documents"
+        title="Upload documents"
         subtitle={sessionLabel(sessionYear, sessionTerm)}
       />
 
@@ -639,19 +675,19 @@ export default function UploadDocuments() {
             <p className="text-xs text-muted-foreground mt-1">Choose a document type. The system will ask only for the information that document actually needs.</p>
           </div>
 
-          <UploadCategory title="Session Documents" description="One-time documents for the active training session." defaultOpen>
+          <UploadCategory title="Session documents" description="One-time documents for the active training session." defaultOpen>
             <UploadChoice to="/upload?type=Personal%20Timetable" icon={<CalendarDays className="w-5 h-5" />} title="Personal Timetable" description="One timetable for the whole training session." />
             <UploadChoice to="/upload?type=Workload%20Allocation" icon={<ClipboardCheck className="w-5 h-5" />} title="Workload Allocation" description="One workload form covering all units you teach." />
           </UploadCategory>
 
-          <UploadCategory title="Unit Documents — Once per Unit" description="Prepared once for each unit you teach.">
+          <UploadCategory title="Unit documents, once per unit" description="Prepared once for each unit you teach.">
             <UploadChoice to="/upload?type=Learning%20Plan" icon={<BookOpen className="w-5 h-5" />} title="Learning Plan" description="One learning plan linked to a specific unit." />
             <UploadChoice to="/upload?type=Course%20Outline" icon={<FileText className="w-5 h-5" />} title="Course Outline" description="One course outline linked to a specific unit." />
           </UploadCategory>
 
-          <UploadCategory title="Teaching Records — Recurring" description="Session Plans and Class Attendance are weekly. Records of Work Covered is submitted twice per training session.">
-            <UploadChoice to="/upload?type=Session%20Plan" icon={<ListChecks className="w-5 h-5" />} title="Session Plan" description="Upload the week's session plans; multiple sessions can be combined into one PDF." />
-            <UploadChoice to="/upload?type=Class%20Attendance" icon={<ClipboardCheck className="w-5 h-5" />} title="Class Attendance" description="Upload the week's attendance records; multiple sessions can be combined into one PDF." />
+          <UploadCategory title="Teaching records" description="Session plans are uploaded once a week. Class attendance is uploaded once a month (three times a session). Records of work covered are uploaded mid-session and at the end.">
+            <UploadChoice to="/upload?type=Session%20Plan" icon={<ListChecks className="w-5 h-5" />} title="Session Plan" description="One file per week with all that week's sessions. Pick several PDFs for the same week and they are joined into one." />
+            <UploadChoice to="/upload?type=Class%20Attendance" icon={<ClipboardCheck className="w-5 h-5" />} title="Class Attendance" description="Once a month: Month 1, Month 2 and Month 3 of the training session." />
             <UploadChoice to="/upload?type=Records%20of%20Work%20Covered" icon={<FileText className="w-5 h-5" />} title="Records of Work Covered" description="Two submissions per training session: mid-session and end-session." />
           </UploadCategory>
         </div>
@@ -662,7 +698,7 @@ export default function UploadDocuments() {
         <CardContent className="p-4 space-y-4">
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <div>
-              <Label className="text-sm font-medium">Training Session</Label>
+              <Label className="text-sm font-medium">Training session</Label>
               {sessionLockedByAdmin ? (
                 <div className="mt-1.5 rounded-md border bg-muted/40 px-3 py-2">
                   <p className="text-sm font-semibold">{sessionLabel(sessionYear, sessionTerm)}</p>
@@ -717,7 +753,7 @@ export default function UploadDocuments() {
                 </p>
               ) : (
                 <p className="text-xs text-muted-foreground mt-1">
-                  Only units you keyed in under <Link to="/teaching" className="underline">My Units</Link> for this session are listed.
+                  Only units you added in <Link to="/teaching" className="underline">My teaching</Link> for this session are listed.
                 </p>
               )}
             </div>
@@ -728,7 +764,7 @@ export default function UploadDocuments() {
                 <p><span className="text-muted-foreground">Department:</span> <strong>{department || '—'}</strong></p>
                 <p><span className="text-muted-foreground">Course:</span> <strong>{courseName || '—'}</strong></p>
                 <p><span className="text-muted-foreground">Class:</span> <strong>{classCode || '—'}</strong></p>
-                <p className="text-xs text-muted-foreground">Derived from the unit you selected. Edit it under My Units.</p>
+                <p className="text-xs text-muted-foreground">From the unit you selected. Change it in My teaching.</p>
               </div>
             </div>
 
@@ -740,7 +776,7 @@ export default function UploadDocuments() {
 
 
             <div>
-              <Label className="text-sm font-medium">Course Type</Label>
+              <Label className="text-sm font-medium">Course type</Label>
               <Select value={courseType} onValueChange={(v) => setCourseType(v as CourseType)}>
                 <SelectTrigger className="mt-1.5"><SelectValue /></SelectTrigger>
                 <SelectContent>
@@ -773,7 +809,7 @@ export default function UploadDocuments() {
 
             {hasWeeklyType && (
               <div>
-                <Label className="text-sm font-medium">Sessions per Week</Label>
+                <Label className="text-sm font-medium">Sessions per week</Label>
                 <Input
                   type="number"
                   min={1}
@@ -914,29 +950,33 @@ export default function UploadDocuments() {
                   >
                     <SelectTrigger className="text-xs"><SelectValue placeholder="Document type" /></SelectTrigger>
                     <SelectContent>
-                      <div className="px-2 py-1 text-[0.6875rem] font-semibold text-muted-foreground">One-Time</div>
+                      <div className="px-2 py-1 text-xs font-semibold text-muted-foreground">Once per session or unit</div>
                       {ONE_TIME_DOC_TYPES.map((dt) => <SelectItem key={dt} value={dt}>{dt}</SelectItem>)}
-                      <div className="px-2 py-1 text-[0.6875rem] font-semibold text-muted-foreground mt-1">Weekly teaching records</div>
+                      <div className="px-2 py-1 text-xs font-semibold text-muted-foreground mt-1">Weekly</div>
                       {WEEKLY_DOC_TYPES.map((dt) => <SelectItem key={dt} value={dt}>{dt}</SelectItem>)}
-                      <div className="px-2 py-1 text-[0.6875rem] font-semibold text-muted-foreground mt-1">Session milestone</div>
+                      <div className="px-2 py-1 text-xs font-semibold text-muted-foreground mt-1">Monthly or mid/end of session</div>
                       {SESSION_RECORD_DOC_TYPES.map((dt) => <SelectItem key={dt} value={dt}>{dt}</SelectItem>)}
                     </SelectContent>
                   </Select>
 
                   {isWeekly && (
-                    <>
-                      <Input type="number" min={1} max={16} placeholder="Week" value={entry.weekNumber ?? ''}
-                        onChange={(e) => updateFile(entry.id, { weekNumber: Number(e.target.value) || undefined })} className="text-xs" />
-                      <Input type="number" min={1} max={sessionsPerWeek} placeholder={`Session (1-${sessionsPerWeek})`}
-                        value={entry.sessionIndex ?? ''} onChange={(e) => updateFile(entry.id, { sessionIndex: Number(e.target.value) || undefined })} className="text-xs" />
-                    </>
+                    <Input type="number" min={1} max={16} placeholder="Week" aria-label="Week" value={entry.weekNumber ?? ''}
+                      onChange={(e) => updateFile(entry.id, { weekNumber: Number(e.target.value) || undefined })} className="text-xs" />
                   )}
+                  {isWeekly && entry.weekNumber && entry.stage === 'idle' && (() => {
+                    const same = files.filter((f) => f.documentType === entry.documentType && f.weekNumber === entry.weekNumber);
+                    if (same.length < 2) return null;
+                    return (
+                      <p className="text-xs text-primary self-center">
+                        {same[0].id === entry.id ? `Will be joined with the next ${same.length - 1} file(s) for week ${entry.weekNumber}, in this order.` : `Joined to the first week ${entry.weekNumber} file.`}
+                      </p>
+                    );
+                  })()}
                   {isWorkCoveredType(entry.documentType) && (
                     <Select value={entry.sessionIndex ? String(entry.sessionIndex) : ''} onValueChange={(v) => updateFile(entry.id, { sessionIndex: Number(v), weekNumber: undefined })}>
-                      <SelectTrigger className="text-xs"><SelectValue placeholder="Submission point" /></SelectTrigger>
+                      <SelectTrigger className="text-xs"><SelectValue placeholder={entry.documentType === 'Class Attendance' ? 'Which month' : 'Submission point'} /></SelectTrigger>
                       <SelectContent>
-                        <SelectItem value="1">Mid-session</SelectItem>
-                        <SelectItem value="2">End-session</SelectItem>
+                        {(SESSION_RECORD_POINTS[entry.documentType] || []).map((label, i) => <SelectItem key={label} value={String(i + 1)}>{label}</SelectItem>)}
                       </SelectContent>
                     </Select>
                   )}
@@ -1003,7 +1043,7 @@ export default function UploadDocuments() {
                 </Button>
               )}
               <Button size="sm" variant="ghost" className="h-10 sm:h-9" asChild>
-                <Link to="/teaching">Back to My Teaching</Link>
+                <Link to="/teaching">Back to My teaching</Link>
               </Button>
             </div>
             {!nextMissing && (
@@ -1060,7 +1100,11 @@ export default function UploadDocuments() {
         size="lg"
       >
         {submitDoc.isPending && <Loader2 className="w-4 h-4 mr-2 animate-spin" />}
-        Submit {files.length > 0 ? `${files.length} Document${files.length > 1 ? 's' : ''}` : ''}
+        {(() => {
+          // Files joined into one weekly document count once.
+          const n = new Set(files.map((f) => (WEEKLY_DOC_TYPES.includes(f.documentType as typeof WEEKLY_DOC_TYPES[number]) && f.weekNumber ? `${f.documentType}|${f.weekNumber}` : f.id))).size;
+          return files.length > 0 ? `Submit ${n} document${n === 1 ? '' : 's'}` : 'Submit';
+        })()}
       </ActionGuardButton>
       {!canSubmit && submitReasons.length > 0 && (
         <div className="mt-2 rounded-md border border-amber-300 bg-amber-50 dark:bg-amber-950/30 p-3 text-xs">

@@ -1,3 +1,4 @@
+import { toTitleCase, toUnitCode } from '@/lib/textCase';
 import { useState, useEffect, useRef } from 'react';
 import { supabase } from '@/integrations/supabase/client';
 import { useAuth } from '@/contexts/AuthContext';
@@ -181,7 +182,7 @@ export default function ProfileSettings() {
 
   return (
     <div className="space-y-4">
-      <PageHeader title="Profile Settings" subtitle="Update your personal information" />
+      <PageHeader title="Profile settings" subtitle="Update your personal information" />
 
       <Card>
         <CardContent className="pt-6 space-y-4">
@@ -191,12 +192,12 @@ export default function ProfileSettings() {
             <p className="text-xs text-muted-foreground mt-1">Email cannot be changed</p>
           </div>
           <div>
-            <Label>Full Name</Label>
-            <Input value={fullName} onChange={e => setFullName(e.target.value)} placeholder="Your full name" className="mt-1" />
+            <Label>Full name</Label>
+            <Input value={fullName} onChange={e => setFullName(e.target.value)} onBlur={() => setFullName(toTitleCase(fullName))} placeholder="Your full name" className="mt-1" />
           </div>
           <div>
             <Label>PF Number</Label>
-            <Input value={pfNumber} onChange={e => setPfNumber(e.target.value)} placeholder="PF001" className="mt-1" />
+            <Input value={pfNumber} onChange={e => setPfNumber(e.target.value)} onBlur={() => setPfNumber(toUnitCode(pfNumber))} placeholder="PF001" className="mt-1" />
           </div>
           <div>
             <Label>Department</Label>

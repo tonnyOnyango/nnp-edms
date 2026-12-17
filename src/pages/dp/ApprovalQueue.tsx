@@ -127,7 +127,7 @@ export default function ApprovalQueue() {
     if (!rejectDoc) return;
     await updateStatus.mutateAsync({ docId: rejectDoc.id, status: 'REJECTED', rejectionReason: reason });
     setRejectDoc(null);
-    toast({ title: 'Document Rejected', description: 'Comment sent to trainer for revision.', variant: 'destructive' });
+    toast({ title: 'Document rejected', description: 'Comment sent to trainer for revision.', variant: 'destructive' });
   };
 
   type QueueDoc = (typeof docs)[number];
@@ -167,7 +167,7 @@ export default function ApprovalQueue() {
 
   return (
     <div>
-      <PageHeader title="DP Approval Queue" subtitle={`${docs.length} document(s)`} />
+      <PageHeader title="DP approval queue" subtitle={`${docs.length} document(s)`} />
       <TemplateLibraryPanel />
 
       {!canAct && (

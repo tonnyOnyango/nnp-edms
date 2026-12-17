@@ -126,7 +126,7 @@ export default function VerifyDocument() {
 
   return (
     <div className="space-y-4">
-      <PageHeader title="Document Verification" subtitle="Full approval chain & audit trail" />
+      <PageHeader title="Document verification" subtitle="Full approval chain & audit trail" />
 
       <Card>
         <CardContent className="pt-6 space-y-3">

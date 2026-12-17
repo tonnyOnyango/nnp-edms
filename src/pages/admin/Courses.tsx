@@ -1,3 +1,4 @@
+import { toCode, toTitleCase } from '@/lib/textCase';
 import { useMemo, useState } from 'react';
 import { PageHeader } from '@/components/common/PageHeader';
 import { Card, CardContent } from '@/components/ui/card';
@@ -84,11 +85,11 @@ export default function Courses() {
             </div>
             <div>
               <Label className="text-sm">Course code</Label>
-              <Input className="mt-1.5" value={code} onChange={(e) => setCode(e.target.value)} placeholder="e.g. DICT" />
+              <Input className="mt-1.5" value={code} onChange={(e) => setCode(e.target.value)} onBlur={() => setCode(toCode(code))} placeholder="e.g. DICT" />
             </div>
             <div>
               <Label className="text-sm">Course name</Label>
-              <Input className="mt-1.5" value={name} onChange={(e) => setName(e.target.value)} placeholder="e.g. Diploma in ICT" />
+              <Input className="mt-1.5" value={name} onChange={(e) => setName(e.target.value)} onBlur={() => setName(toTitleCase(name))} placeholder="e.g. Diploma in ICT" />
             </div>
           </div>
           <Button size="sm" onClick={save} disabled={upsert.isPending}>

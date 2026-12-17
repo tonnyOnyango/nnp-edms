@@ -69,7 +69,7 @@ export default function ResetPassword() {
     <div className="min-h-screen flex items-center justify-center bg-background p-4">
       <Card className="w-full max-w-md">
         <CardHeader className="text-center">
-          <CardTitle className="text-2xl font-bold">Reset Password</CardTitle>
+          <CardTitle className="text-2xl font-bold">Reset password</CardTitle>
           <p className="text-sm text-muted-foreground">
             {hasRecoverySession ? 'Choose a new password for your account' : 'Invalid or expired reset link'}
           </p>
@@ -78,7 +78,7 @@ export default function ResetPassword() {
           {hasRecoverySession ? (
             <form onSubmit={handleSubmit} className="space-y-4">
               <div>
-                <Label>New Password</Label>
+                <Label>New password</Label>
                 <Input
                   type="password"
                   value={password}
@@ -90,7 +90,7 @@ export default function ResetPassword() {
                 />
               </div>
               <div>
-                <Label>Confirm Password</Label>
+                <Label>Confirm password</Label>
                 <Input
                   type="password"
                   value={confirmPassword}

@@ -212,7 +212,7 @@ export default function DepartmentQueue() {
     if (!rejectDoc) return;
     await updateStatus.mutateAsync({ docId: rejectDoc.id, status: 'REJECTED', rejectionReason: reason });
     setRejectDoc(null);
-    toast({ title: 'Document Rejected', description: 'Trainer will see your comment on their rejected card.', variant: 'destructive' });
+    toast({ title: 'Document rejected', description: 'Trainer will see your comment on their rejected card.', variant: 'destructive' });
   };
 
   type RowDoc = (typeof termFiltered)[number];
@@ -250,7 +250,7 @@ export default function DepartmentQueue() {
 
   return (
     <div>
-      <PageHeader title="Department Queue" subtitle={`${hod.label} • ${filteredQueue.length} document(s)`} />
+      <PageHeader title="Department queue" subtitle={`${hod.label} • ${filteredQueue.length} document(s)`} />
       <HodDepartmentPicker className="mb-3" />
       <TemplateLibraryPanel department={hod.scope.length === 1 ? hod.scope[0] : undefined} />
 

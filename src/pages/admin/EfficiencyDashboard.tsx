@@ -428,7 +428,7 @@ export default function EfficiencyDashboard() {
 
   return (
     <div className="space-y-4">
-      <PageHeader title="Efficiency Dashboard" subtitle="Approval cycle times, queue depth, SLA breaches & AI-assisted diagnostics" />
+      <PageHeader title="Efficiency dashboard" subtitle="Approval cycle times, queue depth, SLA breaches & AI-assisted diagnostics" />
 
       {/* Filters */}
       <Card>

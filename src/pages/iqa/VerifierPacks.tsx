@@ -204,7 +204,7 @@ export default function VerifierPacks() {
 
   return (
     <div className="space-y-4 pb-8">
-      <PageHeader title="Verifier Packs" subtitle="Shareable links for external verifiers, per department and session." />
+      <PageHeader title="Verifier packs" subtitle="Shareable links for external verifiers, per department and session." />
       <div className="flex flex-wrap gap-2">
         <Button asChild size="sm" variant="outline" className="h-8 gap-1">
           <Link to="/iqa/pack-capacity"><Settings2 className="w-3 h-3" /> Capacity settings</Link>

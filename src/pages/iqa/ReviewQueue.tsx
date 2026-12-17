@@ -148,7 +148,7 @@ export default function ReviewQueue() {
 
   return (
     <div>
-      <PageHeader title="IQAO Review Queue" subtitle={`${actionable.length} document(s) awaiting quality review`} />
+      <PageHeader title="IQAO review queue" subtitle={`${actionable.length} document(s) awaiting quality review`} />
       <TemplateLibraryPanel />
 
       {!canAct && (

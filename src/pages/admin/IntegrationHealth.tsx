@@ -115,7 +115,7 @@ export default function IntegrationHealth() {
   if (!isSuper) {
     return (
       <div className="p-4">
-        <PageHeader title="Integration Health" subtitle="Super Admin only" />
+        <PageHeader title="Integration health" subtitle="Super Admin only" />
         <Card><CardContent className="pt-6 text-sm text-muted-foreground">Switch to the Super Admin role to view this page.</CardContent></Card>
       </div>
     );
@@ -140,7 +140,7 @@ export default function IntegrationHealth() {
 
   return (
     <div className="p-4 pb-24 space-y-4">
-      <PageHeader title="Integration Health" subtitle="Google Drive connection status, folders, and smoke tests" />
+      <PageHeader title="Integration health" subtitle="Google Drive connection status, folders, and smoke tests" />
 
       <div className="flex flex-wrap gap-2">
         <Button onClick={runHealth} disabled={loading.health} className="gap-2">

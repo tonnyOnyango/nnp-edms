@@ -79,7 +79,7 @@ export default function SessionConfig() {
   return (
     <div>
       <PageHeader
-        title="Training Sessions"
+        title="Training sessions"
         subtitle="Set the academic year and term, and control when trainers may submit"
       />
 

@@ -137,7 +137,7 @@ export default function SystemBackups() {
 
   return (
     <div className="space-y-3 pb-8">
-      <PageHeader title="System Backups" subtitle="Create snapshots, preview restores safely, manage the safety lock" />
+      <PageHeader title="System backups" subtitle="Create snapshots, preview restores safely, manage the safety lock" />
 
       {/* Manual safety lock toggle */}
       <Card>

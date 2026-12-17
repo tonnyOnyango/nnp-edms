@@ -102,7 +102,7 @@ export default function OffloadSchedules() {
   return (
     <div className="space-y-4">
       <PageHeader
-        title="Automatic Google Drive Offload"
+        title="Automatic Google Drive offload"
         subtitle="Free Cloud Storage on a schedule once files are mirrored to Google Drive"
       />
 

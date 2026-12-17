@@ -91,7 +91,7 @@ export default function BulkAssign() {
 
   return (
     <div className="space-y-4 pb-8">
-      <PageHeader title="Bulk Assign Verifiers" subtitle="Attach the same verifier set to many packs at once." />
+      <PageHeader title="Bulk assign verifiers" subtitle="Attach the same verifier set to many packs at once." />
 
       <Card>
         <CardHeader><CardTitle className="text-base">Filters</CardTitle></CardHeader>

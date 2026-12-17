@@ -1,3 +1,4 @@
+import { toTitleCase, toUnitCode } from '@/lib/textCase';
 import { useState } from 'react';
 import { IDLE_SIGNOUT_FLAG } from '@/components/layout/IdleLogout';
 import { useNavigate } from 'react-router-dom';
@@ -180,7 +181,7 @@ export default function Auth() {
           <Tabs defaultValue="login">
             <TabsList className="w-full mb-4">
               <TabsTrigger value="login" className="flex-1">Login</TabsTrigger>
-              <TabsTrigger value="signup" className="flex-1">Sign Up</TabsTrigger>
+              <TabsTrigger value="signup" className="flex-1">Sign up</TabsTrigger>
             </TabsList>
 
             <TabsContent value="login">
@@ -233,8 +234,8 @@ export default function Auth() {
             <TabsContent value="signup">
               <form onSubmit={handleSignup} className="space-y-4">
                 <div>
-                  <Label>Full Name</Label>
-                  <Input value={fullName} onChange={e => setFullName(e.target.value)} placeholder="John Doe" required className="mt-1" />
+                  <Label>Full name</Label>
+                  <Input value={fullName} onChange={e => setFullName(e.target.value)} onBlur={() => setFullName(toTitleCase(fullName))} placeholder="John Doe" required className="mt-1" />
                 </div>
                 <div>
                   <Label>Email</Label>
@@ -242,7 +243,7 @@ export default function Auth() {
                 </div>
                 <div>
                   <Label>PF Number</Label>
-                  <Input value={pfNumber} onChange={e => setPfNumber(e.target.value)} placeholder="PF001" className="mt-1" />
+                  <Input value={pfNumber} onChange={e => setPfNumber(e.target.value)} onBlur={() => setPfNumber(toUnitCode(pfNumber))} placeholder="PF001" className="mt-1" />
                 </div>
                 <div>
                   <Label>Department</Label>

@@ -1,3 +1,4 @@
+import { useTrainerDue } from '@/hooks/useTrainerDue';
 import { AttentionList } from '@/components/dashboard/AttentionList';
 import { useMyUnitConfigs } from '@/hooks/useUnitSessionConfig';
 import { useCurrentSession } from '@/hooks/useAcademicSession';
@@ -9,7 +10,7 @@ import { useMyAssignments } from '@/hooks/useAssignments';
 import { Card, CardContent } from '@/components/ui/card';
 import { PageHeader } from '@/components/common/PageHeader';
 import { DocumentCard } from '@/components/common/DocumentCard';
-import { FileText, Clock, CheckCircle2, XCircle, Archive, Users, BookOpen, Loader2, Shield, Upload, AlertTriangle, ClipboardCheck } from 'lucide-react';
+import { FileText, Clock, CheckCircle2, XCircle, Archive, Users, BookOpen, Loader2, Shield, Upload, AlertTriangle, ClipboardCheck, CalendarClock } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import { HodBlock, DpBlock, IqaBlock, SuperAdminBlock } from '@/components/dashboard/RoleDashboardBlocks';
 import { GettingStarted, ShowGuidesButton } from '@/components/common/GettingStarted';
@@ -24,6 +25,34 @@ const roleInfo: Record<UserRole, { label: string; desc: string; icon: React.Reac
   SUPER_ADMIN: { label: 'Super Admin', desc: 'System setup & roles', icon: <Shield className="w-6 h-6 text-primary" /> },
   EXAM_OFFICER: { label: 'Exam Officer', desc: 'Formative assessment periods & printing', icon: <ClipboardCheck className="w-6 h-6 text-primary" /> },
 };
+
+function DueNowCard() {
+  const due = useTrainerDue();
+  if (!due.ready || due.items.length === 0) return null;
+  const shown = due.items.slice(0, 6);
+  return (
+    <Card className="border-amber-500/40 bg-amber-500/5">
+      <CardContent className="p-3 sm:p-4 space-y-2">
+        <p className="flex items-center gap-2 text-sm font-semibold">
+          <CalendarClock className="w-4 h-4 text-amber-600 shrink-0" />
+          Due now · teaching week {due.currentWeek}
+        </p>
+        <ul className="divide-y divide-amber-500/20">
+          {shown.map((it) => (
+            <li key={`${it.unit_code}-${it.type}-${it.label}`} className="flex items-center gap-2 py-1.5">
+              <div className="min-w-0 flex-1">
+                <p className="text-sm truncate">{it.type === 'Session Plan' ? 'Session plans' : 'Class attendance'} · {it.unit_code}</p>
+                <p className={`text-xs truncate ${it.overdue ? 'text-destructive' : 'text-muted-foreground'}`}>{it.label}{it.overdue ? ' · overdue' : ''}</p>
+              </div>
+              <Link to={it.link} className="text-xs font-medium underline shrink-0">Upload</Link>
+            </li>
+          ))}
+        </ul>
+        {due.items.length > shown.length && <Link to="/teaching" className="text-xs underline">See all {due.items.length} in My teaching</Link>}
+      </CardContent>
+    </Card>
+  );
+}
 
 export default function Dashboard() {
   const { currentUser, activeRole } = useAuth();
@@ -86,9 +115,9 @@ export default function Dashboard() {
       ) : (
         <>
           <div className="grid grid-cols-3 gap-3 sm:gap-4 mb-6">
-            <StatCard icon={<Clock className="w-4 h-4 text-primary" />} label="My Pending" value={submitted} />
-            <StatCard icon={<CheckCircle2 className="w-4 h-4 text-primary" />} label="My Approved" value={approved} />
-            <StatCard icon={<XCircle className="w-4 h-4 text-destructive" />} label="My Rejected" value={rejected} />
+            <StatCard icon={<Clock className="w-4 h-4 text-primary" />} label="My pending" value={submitted} />
+            <StatCard icon={<CheckCircle2 className="w-4 h-4 text-primary" />} label="My approved" value={approved} />
+            <StatCard icon={<XCircle className="w-4 h-4 text-destructive" />} label="My rejected" value={rejected} />
           </div>
 
           {['HOD', 'IQA', 'DP_ACADEMICS'].includes(activeRole) && <div className="mb-6"><AttentionList /></div>}
@@ -134,6 +163,7 @@ export default function Dashboard() {
                   </CardContent>
                 </Card>
               )}
+              <DueNowCard />
               {missingCount > 0 && (
                 <Link to="/teaching" className="block">
                   <Card className="hover:bg-muted/50 transition-colors">
@@ -141,14 +171,14 @@ export default function Dashboard() {
                       <Upload className="w-5 h-5 text-primary shrink-0" />
                       <div className="flex-1 min-w-0">
                         <p className="text-sm font-semibold">{missingCount} required document{missingCount === 1 ? '' : 's'} not uploaded yet</p>
-                        <p className="text-xs text-muted-foreground">Open My Teaching: each missing item has its own Upload button.</p>
+                        <p className="text-xs text-muted-foreground">Open My teaching: each missing item has its own Upload button.</p>
                       </div>
                     </CardContent>
                   </Card>
                 </Link>
               )}
               <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
-                <QuickLink to="/teaching" icon={<BookOpen className="w-5 h-5" />} label="My Teaching" value={`${unitConfigs.length} unit${unitConfigs.length === 1 ? "" : "s"}`} />
+                <QuickLink to="/teaching" icon={<BookOpen className="w-5 h-5" />} label="My teaching" value={`${unitConfigs.length} unit${unitConfigs.length === 1 ? "" : "s"}`} />
                 <QuickLink to="/upload" icon={<Upload className="w-5 h-5" />} label="Upload" value="Add document" />
                 <QuickLink to="/submissions" icon={<FileText className="w-5 h-5" />} label="Submissions" value={`${docs.length} total`} />
                 <QuickLink to="/approved" icon={<Archive className="w-5 h-5" />} label="Approved" value={`${approved} ready`} />
@@ -158,7 +188,7 @@ export default function Dashboard() {
 
           {recentDocs.length > 0 && (
             <>
-              <h2 className="text-sm font-semibold mb-3">Recent Documents</h2>
+              <h2 className="text-sm font-semibold mb-3">Recent documents</h2>
               <div className="doc-grid">
                 {recentDocs.map(doc => <DocumentCard key={doc.id} doc={doc} />)}
               </div>

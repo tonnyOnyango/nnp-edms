@@ -10,13 +10,13 @@ import { Textarea } from '@/components/ui/textarea';
 import { toast } from '@/hooks/use-toast';
 import { useTemplates, useUpsertTemplate, useToggleTemplate, useDeleteTemplate, getTemplateSignedUrl } from '@/hooks/useTemplates';
 import { useAllDocuments } from '@/hooks/useDocuments';
-import { ONE_TIME_DOC_TYPES, WEEKLY_DOC_TYPES } from '@/lib/sessions';
+import { ALL_DOC_TYPES } from '@/lib/sessions';
 import { useRoleGuard } from '@/hooks/useRoleGuard';
 import { supabase } from '@/integrations/supabase/client';
 import { Loader2, Upload, Trash2, Eye, EyeOff, ExternalLink, Copy } from 'lucide-react';
 import { useDepartments } from '@/hooks/useDepartments';
 
-const DOC_TYPES = [...ONE_TIME_DOC_TYPES, ...WEEKLY_DOC_TYPES];
+const DOC_TYPES = [...ALL_DOC_TYPES];
 
 export default function Templates() {
   const { active: DEPARTMENTS } = useDepartments();
@@ -138,7 +138,7 @@ export default function Templates() {
 
   return (
     <div>
-      <PageHeader title="Document Templates" subtitle="Sample approved documents trainers can download" />
+      <PageHeader title="Document templates" subtitle="Sample approved documents trainers can download" />
 
       <Card>
         <CardContent className="p-4 space-y-3">

@@ -89,7 +89,7 @@ export default function ApprovalPolicies() {
 
   return (
     <div className="space-y-4 pb-8">
-      <PageHeader title="Approval Policies" subtitle="Who may approve in bulk, and the signature and stamp rules for each document type." />
+      <PageHeader title="Approval policies" subtitle="Who may approve in bulk, and the signature and stamp rules for each document type." />
       <BulkApprovalSettingsCard />
       <Card>
         <CardHeader>

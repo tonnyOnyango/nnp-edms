@@ -88,7 +88,7 @@ export default function ApprovedDocuments() {
 
   return (
     <div className="pb-8">
-      <PageHeader title="Approved Documents" subtitle={`${filtered.length} approved document(s) ready to use`} />
+      <PageHeader title="Approved documents" subtitle={`${filtered.length} approved document(s) ready to use`} />
       <div className="mb-4 flex items-center gap-2">
         <Label className="text-xs text-muted-foreground whitespace-nowrap">Training session</Label>
         <Select value={session} onValueChange={setSession}>
@@ -103,7 +103,7 @@ export default function ApprovedDocuments() {
       <div className="space-y-5">
         {sessionDocs.length > 0 && (
           <section>
-            <h2 className="text-sm font-semibold mb-2">Session Documents</h2>
+            <h2 className="text-sm font-semibold mb-2">Session documents</h2>
             <p className="text-xs text-muted-foreground mb-3">Documents that apply across your teaching load for this session.</p>
             <div className="space-y-2">{sessionDocs.map((d) => <ApprovedDocCard key={d.id} doc={d} busy={busy === d.id} onOpen={open} />)}</div>
           </section>

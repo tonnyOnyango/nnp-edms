@@ -1,4 +1,4 @@
-import { SESSION_LEVEL_DOC_TYPES } from '@/lib/sessions';
+import { SESSION_LEVEL_DOC_TYPES, docPeriodLabel } from '@/lib/sessions';
 import { useEffect, useState } from 'react';
 import { resolveSignatureUrl } from '@/hooks/useSignedDocUrl';
 import { Tables } from '@/integrations/supabase/types';
@@ -146,10 +146,7 @@ export function DocumentCard({ doc, showTrainer = false, actions, selectable, se
               {(doc.week_number || doc.session_index) && (
                 <div className="flex items-center gap-1 mt-1 text-xs text-muted-foreground">
                   <Calendar className="w-3 h-3" />
-                  <span>
-                    {doc.week_number ? `Week ${doc.week_number}` : ''}
-                    {doc.session_index ? ` · Session ${doc.session_index}` : ''}
-                  </span>
+                  <span>{docPeriodLabel(doc)}</span>
                 </div>
               )}
               <div className="flex flex-wrap items-center gap-1 mt-1.5">

@@ -7,7 +7,7 @@ import { useAuth } from '@/contexts/AuthContext';
 import { useHodScope } from '@/hooks/useHodScope';
 import { useDepartments } from '@/hooks/useDepartments';
 import { useCurrentSession } from '@/hooks/useAcademicSession';
-import { getCurrentSession, getSessionOptions, sessionLabel, type SessionTerm } from '@/lib/sessions';
+import { docPeriodLabel, getCurrentSession, getSessionOptions, sessionLabel, type SessionTerm } from '@/lib/sessions';
 import { planParts, startArchiveDownload, type ArchivePart, type ArchiveSummaryRow } from '@/lib/archiveDownload';
 import { PageHeader } from '@/components/common/PageHeader';
 import { DocPreviewLink } from '@/components/common/DocPreviewLink';
@@ -274,7 +274,7 @@ function TrainerRow({ row, year, term, busy, disabled, onDownload }: {
                 <span className="min-w-0 flex-1">
                   <span className="font-medium">{d.document_type}</span>
                   <span className="text-muted-foreground">
-                    {d.unit_code ? ` • ${d.unit_code}` : ''}{d.week_number ? ` • Week ${d.week_number}` : ''}{d.session_index ? ` • Session ${d.session_index}` : ''}
+                    {d.unit_code ? ` • ${d.unit_code}` : ''}{docPeriodLabel(d) ? ` • ${docPeriodLabel(d)}` : ''}
                   </span>
                 </span>
                 {d.status === 'DP_APPROVED' && <Badge variant="secondary" className="font-normal">Awaiting IQAO archiving</Badge>}

@@ -65,10 +65,28 @@ export const PER_UNIT_ONE_TIME_DOC_TYPES = ONE_TIME_DOC_TYPES.filter(
   (t) => !(SESSION_LEVEL_DOC_TYPES as readonly string[]).includes(t),
 ) as readonly string[];
 
-export const WEEKLY_DOC_TYPES = ['Session Plan', 'Class Attendance'] as const;
+/** One file per teaching week. A week's file holds all that week's sessions. */
+export const WEEKLY_DOC_TYPES = ['Session Plan'] as const;
 
-/** Submitted twice during the training session: once mid-session and once at the end. */
-export const SESSION_RECORD_DOC_TYPES = ['Records of Work Covered'] as const;
+/**
+ * Submitted at fixed points of the training session rather than weekly:
+ * Class Attendance once a month (three times), Records of Work Covered at
+ * mid-session and at the end. The point is stored in session_index.
+ */
+export const SESSION_RECORD_DOC_TYPES = ['Class Attendance', 'Records of Work Covered'] as const;
+
+export const SESSION_RECORD_POINTS: Record<string, string[]> = {
+  'Class Attendance': ['Month 1', 'Month 2', 'Month 3'],
+  'Records of Work Covered': ['Mid-session', 'End-session'],
+};
+
+/** "Week 5", "Month 2", "Mid-session"... for a document's place in the session. */
+export function docPeriodLabel(d: { document_type: string; week_number?: number | null; session_index?: number | null }): string {
+  const points = SESSION_RECORD_POINTS[d.document_type];
+  if (points && d.session_index && !d.week_number) return points[d.session_index - 1] ?? `Point ${d.session_index}`;
+  if (d.week_number) return `Week ${d.week_number}${d.session_index && d.session_index > 1 ? ` · Session ${d.session_index}` : ''}`;
+  return '';
+}
 
 
 /** All document types the system knows about (policies, SLA targets, templates). */
@@ -76,10 +94,11 @@ export const ALL_DOC_TYPES = [...ONE_TIME_DOC_TYPES, ...WEEKLY_DOC_TYPES, ...SES
 
 /**
  * How many submissions of a weekly document type are expected per unit per session.
- * Session Plan / Class Attendance follow the teaching weeks. Records of Work Covered
- * is handled separately as two session milestones (mid-session and end-session).
+ * Session Plans follow the teaching weeks (one file per week). Class Attendance
+ * (monthly) and Records of Work Covered (mid and end) are session milestones.
  */
 export const SESSION_RECORD_EXPECTED: Record<string, number> = {
+  'Class Attendance': 3,
   'Records of Work Covered': 2,
 };
 
