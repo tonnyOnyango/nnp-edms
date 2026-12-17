@@ -50,7 +50,7 @@ export interface AssessmentTool {
   covers: string | null;
   special_printing: boolean;
   printing_notes: string | null;
-  administer_on: string;
+  administer_on: string | null;
   candidates: number;
   status: ToolStatus;
   submitted_at: string | null;
@@ -151,7 +151,7 @@ export interface SaveToolInput {
   covers: string;
   special_printing: boolean;
   printing_notes: string;
-  administer_on: string;
+  administer_on: string | null;
   candidates: number;
   papers: PaperInput[];
   submit: boolean;
