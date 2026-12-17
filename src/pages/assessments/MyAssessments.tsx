@@ -34,10 +34,6 @@ import { sessionLabel, type SessionTerm } from '@/lib/sessions';
 
 const day = (iso: string | null | undefined) =>
   iso ? new Date(iso.length === 10 ? `${iso}T00:00:00` : iso).toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' }) : '';
-const todayInput = () => {
-  const d = new Date();
-  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
-};
 const isOpen = (p: AssessmentPeriod | undefined) =>
   !!p && p.status === 'OPEN' && new Date(p.opens_at) <= new Date() && (!p.closes_at || new Date(p.closes_at) >= new Date());
 
@@ -199,7 +195,7 @@ function UnitCard({ unit, details, tools, minimum, canAdd, onOpen }: {
                     className="flex w-full flex-col gap-1 px-3 py-2 text-left text-sm hover:bg-muted/50 sm:flex-row sm:items-center sm:gap-3">
                     <span className="font-semibold sm:w-12">{toolLabel(t)}</span>
                     <span className="min-w-0 text-muted-foreground sm:flex-1 sm:truncate">
-                      {t.administer_on ? day(t.administer_on) : 'No date yet'} · {t.candidates} candidates{t.special_printing ? ' · special printing' : ''}{t.covers ? ` · ${t.covers}` : ''}
+                      {t.administer_on ? `${day(t.administer_on)} · ` : ''}{t.candidates} candidates{t.special_printing ? ' · special printing' : ''}{t.covers ? ` · ${t.covers}` : ''}
                     </span>
                     <Badge variant="outline" className={cn('w-fit',
                       st.tone === 'info' && 'border-sky-300 text-sky-800 dark:text-sky-200',
@@ -249,7 +245,6 @@ function ToolDialog({ open, onOpenChange, unit, category, tool, nextNumber, canE
   const [covers, setCovers] = useState(tool?.covers ?? '');
   const [special, setSpecial] = useState(tool?.special_printing ?? false);
   const [notes, setNotes] = useState(tool?.printing_notes ?? '');
-  const [date, setDate] = useState(tool?.administer_on ?? '');
   const [candidates, setCandidates] = useState<number | ''>(tool?.candidates ?? '');
   const [state, setState] = useState<Record<PaperKind, PaperState>>(() => Object.fromEntries(papers.map(({ kind }) => {
     const cur = tool?.papers.find((p) => p.kind === kind);
@@ -272,7 +267,7 @@ function ToolDialog({ open, onOpenChange, unit, category, tool, nextNumber, canE
     const st = state[p.kind];
     return attached(p.kind) && st?.pages ? sum + st.pages * st.copies : sum;
   }, 0);
-  const detailsOk = (!date || date >= todayInput()) && Number(candidates) >= 1 && (!special || !!notes.trim());
+  const detailsOk = Number(candidates) >= 1 && (!special || !!notes.trim());
   const noPages = papers.filter((p) => attached(p.kind) && !state[p.kind]?.pages).map((p) => p.label);
 
   const pick = async (kind: PaperKind, file: File | null) => {
@@ -303,7 +298,7 @@ function ToolDialog({ open, onOpenChange, unit, category, tool, nextNumber, canE
       .map((p) => ({ kind: p.kind, copies: state[p.kind].copies, file: state[p.kind].file, pages: state[p.kind].pages }));
     try {
       const saved = await save.mutateAsync({
-        id: tool?.id, unit_config_id: unit.id, category, covers, special_printing: special, printing_notes: notes, administer_on: date || null,
+        id: tool?.id, unit_config_id: unit.id, category, covers, special_printing: special, printing_notes: notes,
         candidates: Number(candidates), papers: input, submit,
       });
       toast({
@@ -344,11 +339,6 @@ function ToolDialog({ open, onOpenChange, unit, category, tool, nextNumber, canE
               <Label htmlFor="covers">What it covers <span className="font-normal text-muted-foreground">(optional)</span></Label>
               <Textarea id="covers" rows={2} value={covers} disabled={!canEdit} onChange={(e) => setCovers(e.target.value)}
                 placeholder="e.g. Learning outcome 2: prepare financial statements" className="mt-1" />
-            </div>
-            <div>
-              <Label htmlFor="date">Planned date <span className="font-normal text-muted-foreground">(optional)</span></Label>
-              <Input id="date" type="date" min={todayInput()} value={date} disabled={!canEdit} onChange={(e) => setDate(e.target.value)} className="mt-1" />
-              <p className="mt-1 text-sm text-muted-foreground">Leave it blank if the timetable isn't out yet. It can be added later.</p>
             </div>
             <div>
               <Label htmlFor="cand">Number of candidates</Label>
@@ -447,7 +437,7 @@ function ToolDialog({ open, onOpenChange, unit, category, tool, nextNumber, canE
           {canEdit && (!detailsOk || missing.length > 0 || noPages.length > 0) && (
             <p className="text-right text-sm text-muted-foreground">
               {!detailsOk
-                ? (special && !notes.trim() ? 'Explain the special printing needs, or switch them off.' : (date && date < todayInput() ? 'The planned date has passed. Choose today or later, or leave it blank.' : 'Enter the number of candidates.'))
+                ? (special && !notes.trim() ? 'Explain the special printing needs, or switch them off.' : 'Enter the number of candidates.')
                 : missing.length ? `Attach the ${missing.join(' and ').toLowerCase()} to submit.`
                 : `Enter the number of pages for the ${noPages.join(' and ').toLowerCase()} to submit.`}
             </p>

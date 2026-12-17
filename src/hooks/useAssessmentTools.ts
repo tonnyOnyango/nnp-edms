@@ -151,7 +151,6 @@ export interface SaveToolInput {
   covers: string;
   special_printing: boolean;
   printing_notes: string;
-  administer_on: string | null;
   candidates: number;
   papers: PaperInput[];
   submit: boolean;
@@ -168,7 +167,7 @@ export function useSaveAssessmentTool() {
     mutationFn: async (input: SaveToolInput): Promise<AssessmentTool> => {
       let id = input.id;
       const fields = {
-        covers: input.covers, administer_on: input.administer_on, candidates: input.candidates,
+        covers: input.covers, candidates: input.candidates,
         special_printing: input.special_printing, printing_notes: input.special_printing ? input.printing_notes : null,
       };
       if (!id) {
