@@ -1,3 +1,8 @@
+import { AttentionList } from '@/components/dashboard/AttentionList';
+import { useMyUnitConfigs } from '@/hooks/useUnitSessionConfig';
+import { useCurrentSession } from '@/hooks/useAcademicSession';
+import { unitCoverage, sessionLevelCoverage, type ReportDoc } from '@/lib/reportMetrics';
+import type { SessionTerm } from '@/lib/sessions';
 import { useAuth, UserRole } from '@/contexts/AuthContext';
 import { useMyDocuments } from '@/hooks/useDocuments';
 import { useMyAssignments } from '@/hooks/useAssignments';
@@ -21,6 +26,8 @@ const roleInfo: Record<UserRole, { label: string; desc: string; icon: React.Reac
 
 export default function Dashboard() {
   const { currentUser, activeRole } = useAuth();
+  const { data: openSession } = useCurrentSession();
+  const { data: unitConfigs = [] } = useMyUnitConfigs(openSession?.session_year, openSession?.session_term as SessionTerm | undefined);
   const { data: myDocs, isLoading: loadingDocs } = useMyDocuments();
   const { data: assignments, isLoading: loadingAssignments } = useMyAssignments();
 
@@ -33,6 +40,17 @@ export default function Dashboard() {
   const submitted = docs.filter(d => d.status === 'SUBMITTED').length;
   const approved = docs.filter(d => ['HOD_APPROVED', 'DP_APPROVED', 'ARCHIVED'].includes(d.status)).length;
   const rejectedDocs = docs.filter(d => d.status === 'REJECTED');
+  // Required documents still missing in the open session (rejected ones are
+  // listed separately above, so they are not counted again here).
+  const sessionDocs = (openSession
+    ? docs.filter((d) => d.session_year === openSession.session_year && d.session_term === openSession.session_term)
+    : []) as unknown as ReportDoc[];
+  const missingCount = !openSession ? 0
+    : sessionLevelCoverage(sessionDocs).missing.filter((t) => !sessionLevelCoverage(sessionDocs).rejected.includes(t)).length
+      + unitConfigs.reduce((n, u) => {
+        const c = unitCoverage(sessionDocs, u.unit_code);
+        return n + c.missing.filter((t) => !c.rejected.includes(t)).length;
+      }, 0);
   const rejected = rejectedDocs.length;
   const recentDocs = docs.slice(0, 5);
 
@@ -71,6 +89,8 @@ export default function Dashboard() {
             <StatCard icon={<CheckCircle2 className="w-4 h-4 text-primary" />} label="My Approved" value={approved} />
             <StatCard icon={<XCircle className="w-4 h-4 text-destructive" />} label="My Rejected" value={rejected} />
           </div>
+
+          {['HOD', 'IQA', 'DP_ACADEMICS'].includes(activeRole) && <div className="mb-6"><AttentionList /></div>}
 
           {/* Role-aware live widgets */}
           {activeRole === 'HOD' && currentUser.hodDepartments.length > 0 && (
@@ -113,8 +133,21 @@ export default function Dashboard() {
                   </CardContent>
                 </Card>
               )}
+              {missingCount > 0 && (
+                <Link to="/teaching" className="block">
+                  <Card className="hover:bg-muted/50 transition-colors">
+                    <CardContent className="p-4 flex items-center gap-3">
+                      <Upload className="w-5 h-5 text-primary shrink-0" />
+                      <div className="flex-1 min-w-0">
+                        <p className="text-sm font-semibold">{missingCount} required document{missingCount === 1 ? '' : 's'} not uploaded yet</p>
+                        <p className="text-xs text-muted-foreground">Open My Teaching: each missing item has its own Upload button.</p>
+                      </div>
+                    </CardContent>
+                  </Card>
+                </Link>
+              )}
               <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
-                <QuickLink to="/teaching" icon={<BookOpen className="w-5 h-5" />} label="My Teaching" value={`${(assignments || []).length} units`} />
+                <QuickLink to="/teaching" icon={<BookOpen className="w-5 h-5" />} label="My Teaching" value={`${unitConfigs.length} unit${unitConfigs.length === 1 ? "" : "s"}`} />
                 <QuickLink to="/upload" icon={<Upload className="w-5 h-5" />} label="Upload" value="Add document" />
                 <QuickLink to="/submissions" icon={<FileText className="w-5 h-5" />} label="Submissions" value={`${docs.length} total`} />
                 <QuickLink to="/approved" icon={<Archive className="w-5 h-5" />} label="Approved" value={`${approved} ready`} />

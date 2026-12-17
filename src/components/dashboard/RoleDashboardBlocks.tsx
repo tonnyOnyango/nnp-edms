@@ -66,18 +66,18 @@ export function DpBlock() {
     queryFn: async () => {
       const { data } = await supabase
         .from('documents')
-        .select('id, department, status, hod_approved_at, dp_approved_at, submitted_at')
-        .in('status', ['HOD_APPROVED', 'DP_APPROVED']);
+        .select('id, department, status, iqa_reviewed_at, dp_approved_at, submitted_at')
+        .in('status', ['IQA_REVIEWED', 'DP_APPROVED']);
       return data || [];
     },
   });
   if (isLoading) return <BlockLoader />;
   const rows = data || [];
-  const pending = rows.filter((d) => d.status === 'HOD_APPROVED');
+  const pending = rows.filter((d) => d.status === 'IQA_REVIEWED');
   const byDept: Record<string, number> = {};
   pending.forEach((d) => { byDept[d.department] = (byDept[d.department] || 0) + 1; });
   const deptEntries = Object.entries(byDept).sort((a, b) => b[1] - a[1]);
-  const oldest = pending.reduce((max, d) => Math.max(max, d.hod_approved_at ? hoursSince(d.hod_approved_at) : 0), 0);
+  const oldest = pending.reduce((max, d) => Math.max(max, d.iqa_reviewed_at ? hoursSince(d.iqa_reviewed_at) : 0), 0);
 
   return (
     <Card>

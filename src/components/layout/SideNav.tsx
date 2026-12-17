@@ -3,11 +3,14 @@ import { useLocation, Link } from 'react-router-dom';
 import { Bell, UserCircle, LifeBuoy } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { navMap, moreNavMap, isNavActive, type NavItem } from './navItems';
+import { useWaitingCounts } from '@/hooks/useWaitingCounts';
+import { CountBadge } from './CountBadge';
 
 /** Desktop navigation (lg and up). Sticks below the top bar and scrolls on its own. */
 export function SideNav() {
   const { pathname } = useLocation();
   const { activeRole, currentUser } = useAuth();
+  const { data: counts = {} } = useWaitingCounts();
 
   if (!currentUser) return null;
 
@@ -25,7 +28,7 @@ export function SideNav() {
       className="hidden lg:flex flex-col w-60 xl:w-64 shrink-0 border-r bg-card sticky top-[var(--topbar-h)] h-[calc(100dvh-var(--topbar-h))] overflow-y-auto"
     >
       <nav className="flex-1 p-3 space-y-6">
-        <NavGroup items={items} pathname={pathname} />
+        <NavGroup items={items} pathname={pathname} counts={counts} />
         {more.length > 0 && <NavGroup title="More" items={more} pathname={pathname} />}
         <NavGroup title="Account" items={account} pathname={pathname} />
       </nav>
@@ -33,7 +36,7 @@ export function SideNav() {
   );
 }
 
-function NavGroup({ title, items, pathname }: { title?: string; items: NavItem[]; pathname: string }) {
+function NavGroup({ title, items, pathname, counts = {} }: { title?: string; items: NavItem[]; pathname: string; counts?: Record<string, number> }) {
   return (
     <div>
       {title && (
@@ -57,6 +60,7 @@ function NavGroup({ title, items, pathname }: { title?: string; items: NavItem[]
               >
                 <Icon className="w-[1.125rem] h-[1.125rem] shrink-0" />
                 <span className="truncate">{item.label}</span>
+                {!!counts[item.to] && <CountBadge n={counts[item.to]} className="ml-auto" />}
               </Link>
             </li>
           );

@@ -5,6 +5,7 @@ import { Footer } from './Footer';
 import { SystemLockBanner } from '@/components/common/SystemLockBanner';
 import { IdleLogout } from './IdleLogout';
 import { NotificationPopups } from './NotificationPopups';
+import { WaitingReminder } from './WaitingReminder';
 import { DemoBanner } from '@/components/common/DemoBanner';
 
 /**
@@ -30,6 +31,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
       <BottomNav />
       <IdleLogout />
       <NotificationPopups />
+      <WaitingReminder />
     </div>
   );
 }

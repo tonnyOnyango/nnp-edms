@@ -5,6 +5,8 @@ import { MoreHorizontal } from 'lucide-react';
 import { Sheet, SheetContent, SheetHeader, SheetTitle } from '@/components/ui/sheet';
 import { cn } from '@/lib/utils';
 import { navMap, moreNavMap, isNavActive, type NavItem } from './navItems';
+import { useWaitingCounts } from '@/hooks/useWaitingCounts';
+import { CountBadge } from './CountBadge';
 
 const MAX_TABS = 5;
 const tabClass =
@@ -19,6 +21,7 @@ export function BottomNav() {
   const { pathname } = useLocation();
   const { activeRole, currentUser } = useAuth();
   const [moreOpen, setMoreOpen] = useState(false);
+  const { data: counts = {} } = useWaitingCounts();
 
   useEffect(() => setMoreOpen(false), [pathname]);
 
@@ -48,7 +51,10 @@ export function BottomNav() {
               className={cn(tabClass, active ? 'text-primary font-semibold' : 'text-muted-foreground')}
             >
               {active && <span className="absolute top-0 inset-x-4 h-0.5 rounded-full bg-primary" />}
-              <Icon className="w-5 h-5" />
+              <span className="relative">
+                <Icon className="w-5 h-5" />
+                {!!counts[item.to] && <CountBadge n={counts[item.to]} className="absolute -top-2 -right-3" />}
+              </span>
               <span className="truncate max-w-full">{item.label}</span>
             </Link>
           );
