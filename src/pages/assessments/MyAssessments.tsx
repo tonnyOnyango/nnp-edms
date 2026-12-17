@@ -26,7 +26,7 @@ import {
 } from '@/hooks/useAssessmentTools';
 import { useProfileGaps } from '@/components/common/ProfileGapBanner';
 import {
-  CATEGORY, PAPERS, TOOL_STATUS, defaultCopies, describeRequirement, normalizeUnitCode, papersFor, toolProgress,
+  CATEGORY, TOOL_STATUS, defaultCopies, describeRequirement, normalizeUnitCode, papersFor, toolProgress,
   type AssessmentCategory, type PaperKind,
 } from '@/lib/assessment';
 import { sessionLabel, type SessionTerm } from '@/lib/sessions';
@@ -263,7 +263,7 @@ function ToolDialog({ open, onOpenChange, unit, category, tool, nextNumber, canE
 
   const current = (kind: PaperKind) => tool?.papers.find((p) => p.kind === kind);
   const attached = (kind: PaperKind) => !!state[kind]?.file || !!current(kind);
-  const missing = papers.filter((p) => p.required && !attached(p.kind)).map((p) => PAPERS[p.kind].label);
+  const missing = papers.filter((p) => !attached(p.kind)).map((p) => p.label);
   const totalPages = papers.reduce((sum, p) => {
     const st = state[p.kind];
     return attached(p.kind) && st?.pages ? sum + st.pages * st.copies : sum;
@@ -353,16 +353,15 @@ function ToolDialog({ open, onOpenChange, unit, category, tool, nextNumber, canE
 
           <div className="space-y-2">
             <p className="text-sm font-semibold">Papers <span className="font-normal text-muted-foreground">(PDF or Word)</span></p>
-            {papers.map(({ kind, required }) => {
+            {papers.map(({ kind, label: paperLabel, hint }) => {
               const cur = current(kind);
               const st = state[kind];
               return (
                 <div key={kind} className="rounded-md border p-3">
                   <div className="flex flex-wrap items-start justify-between gap-2">
                     <div className="min-w-0">
-                      <p className="text-sm font-medium">{PAPERS[kind].label}{' '}
-                        <span className="font-normal text-muted-foreground">{required ? '(required)' : '(optional)'}</span></p>
-                      <p className="text-sm text-muted-foreground">{PAPERS[kind].hint}</p>
+                      <p className="text-sm font-medium">{paperLabel}</p>
+                      <p className="text-sm text-muted-foreground">{hint}</p>
                     </div>
                     <div className="flex items-center gap-2">
                       <Label htmlFor={`copies-${kind}`} className="text-sm font-normal text-muted-foreground">Copies</Label>
@@ -377,7 +376,7 @@ function ToolDialog({ open, onOpenChange, unit, category, tool, nextNumber, canE
                     ) : cur ? (
                       <Button type="button" size="sm" variant="ghost" className="h-8 px-2"
                         onClick={() => (isWordFile(cur.file_name) ? download(cur.storage_path, cur.file_name)
-                          : setViewing({ path: cur.storage_path, title: `${label} · ${PAPERS[kind].label}`, name: cur.file_name }))}>
+                          : setViewing({ path: cur.storage_path, title: `${label} · ${paperLabel}`, name: cur.file_name }))}>
                         <Eye className="mr-1 h-4 w-4" />{cur.file_name}{cur.pages ? ` · ${cur.pages} page${cur.pages > 1 ? 's' : ''}` : ''}
                       </Button>
                     ) : (

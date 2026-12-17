@@ -1,16 +1,19 @@
 -- Formative assessment, step 2: trainers submit assessment tools.
 --
 -- A tool is one formative assessment for one unit and class in a term, coded
--- FO (oral), FT (written/theory) or FP (practical) and numbered FT1, FT2, ...
--- per unit, class and term. The trainer gives the date it will be given and
+-- FT (written), FP (practical), FO (oral) or FOP (combined oral and practical)
+-- and numbered FT1, FT2, ... per unit, class and term. Which codes a unit takes:
+--   Level 5 and above: FT for every unit; core units also FP (equal counts).
+--   Level 4 and below: FO for basic and common units; core units one combined
+--     FOP paper (Section A oral, then the practical), as in summative. The trainer gives the date it will be given and
 -- the number of candidates, and uploads its papers as PDF or Word (.docx)
 -- files. Nothing is signed on these papers; the committee's comments (step 3)
 -- are kept in the app and added to the end of the file when downloaded:
---   Candidate's tool (question paper or task sheet), copies = candidates + spare
---   Assessor's guide (marking guide or expected answers), 1 copy
---   Checklist (observation/oral record, one per candidate), copies = candidates
--- Required papers: written = tool + guide; practical = tool + guide + checklist;
--- oral = guide (tool and checklist optional). Copies are the trainer's to change.
+--   Candidate's tool (the question paper), copies = candidates + spare
+--   Assessor's guide (marking scheme, written only), 1 copy
+--   Checklist (observation or oral checklist, one per candidate), copies = candidates
+-- Required papers (all of them): FT = tool + guide; FP, FO and FOP = tool +
+-- checklist. Copies are the trainer's to change.
 --
 -- Papers are kept in a private bucket on this server ('assessment-vault'), not
 -- in Google Drive. Who may open them is decided by can_view_assessment_tool(),
@@ -49,8 +52,8 @@ CREATE TABLE IF NOT EXISTS public.assessment_tools (
   level integer NOT NULL,
   session_year integer NOT NULL,
   session_term text NOT NULL,
-  category text NOT NULL CHECK (category IN ('ORAL', 'WRITTEN', 'PRACTICAL')),
-  code text NOT NULL CHECK (code IN ('FO', 'FT', 'FP')),
+  category text NOT NULL CHECK (category IN ('ORAL', 'WRITTEN', 'PRACTICAL', 'ORAL_PRACTICAL')),
+  code text NOT NULL CHECK (code IN ('FO', 'FT', 'FP', 'FOP')),
   number integer NOT NULL CHECK (number > 0),
   covers text,
   administer_on date NOT NULL,
@@ -182,7 +185,7 @@ DECLARE
   ud public.unit_details%ROWTYPE;
   per public.assessment_periods%ROWTYPE;
   sec text;
-  theory text;
+  allowed text[];
 BEGIN
   IF TG_OP = 'DELETE' THEN
     IF uid IS NOT NULL THEN
@@ -229,14 +232,22 @@ BEGIN
     END IF;
     NEW.unit_type := ud.unit_type;
     NEW.level := ud.level;
-    theory := CASE WHEN ud.level <= 4 THEN 'ORAL' ELSE 'WRITTEN' END;
-    IF NOT (NEW.category = theory OR (NEW.category = 'PRACTICAL' AND ud.unit_type = 'CORE')) THEN
-      RAISE EXCEPTION '% is a % unit, Level %: it takes % assessments%.',
-        NEW.unit_code, initcap(ud.unit_type), ud.level, initcap(theory),
-        CASE WHEN ud.unit_type = 'CORE' THEN ' and practical ones' ELSE ' only' END
+    allowed := CASE
+      WHEN ud.level <= 4 AND ud.unit_type = 'CORE' THEN ARRAY['ORAL_PRACTICAL']
+      WHEN ud.level <= 4 THEN ARRAY['ORAL']
+      WHEN ud.unit_type = 'CORE' THEN ARRAY['WRITTEN', 'PRACTICAL']
+      ELSE ARRAY['WRITTEN'] END;
+    IF NOT (NEW.category = ANY (allowed)) THEN
+      RAISE EXCEPTION '% is a % unit, Level %: it takes %.',
+        NEW.unit_code, initcap(ud.unit_type), ud.level,
+        CASE WHEN ud.level <= 4 AND ud.unit_type = 'CORE' THEN 'combined oral and practical (FOP) assessments only'
+             WHEN ud.level <= 4 THEN 'oral (FO) assessments only'
+             WHEN ud.unit_type = 'CORE' THEN 'written (FT) and practical (FP) assessments'
+             ELSE 'written (FT) assessments only' END
         USING ERRCODE = '23514';
     END IF;
-    NEW.code := CASE NEW.category WHEN 'ORAL' THEN 'FO' WHEN 'WRITTEN' THEN 'FT' ELSE 'FP' END;
+    NEW.code := CASE NEW.category WHEN 'ORAL' THEN 'FO' WHEN 'WRITTEN' THEN 'FT'
+                                  WHEN 'PRACTICAL' THEN 'FP' ELSE 'FOP' END;
 
     -- An open formative period for that term.
     SELECT * INTO per FROM public.assessment_periods
@@ -296,12 +307,20 @@ LANGUAGE plpgsql
 SECURITY DEFINER
 SET search_path = public
 AS $$
+DECLARE
+  cat text;
 BEGIN
   IF split_part(NEW.storage_path, '/', 1) <> NEW.tool_id::text THEN
     RAISE EXCEPTION 'The paper must be stored in its tool''s folder.' USING ERRCODE = '23514';
   END IF;
   IF lower(NEW.file_name) !~ '\.(pdf|docx)$' THEN
     RAISE EXCEPTION 'Attach the paper as a PDF or Word (.docx) file.' USING ERRCODE = '23514';
+  END IF;
+  SELECT category INTO cat FROM public.assessment_tools WHERE id = NEW.tool_id;
+  IF NEW.kind = 'ASSESSOR_GUIDE' AND cat <> 'WRITTEN' THEN
+    RAISE EXCEPTION 'An assessor''s guide goes with written assessments only.' USING ERRCODE = '23514';
+  ELSIF NEW.kind = 'CHECKLIST' AND cat = 'WRITTEN' THEN
+    RAISE EXCEPTION 'Written assessments take an assessor''s guide, not a checklist.' USING ERRCODE = '23514';
   END IF;
   IF TG_OP = 'UPDATE' THEN
     NEW.tool_id := OLD.tool_id; NEW.kind := OLD.kind; NEW.created_at := OLD.created_at;
@@ -344,9 +363,11 @@ BEGIN
   SELECT bool_or(kind = 'CANDIDATE_TOOL'), bool_or(kind = 'ASSESSOR_GUIDE'), bool_or(kind = 'CHECKLIST')
     INTO has_tool, has_guide, has_list
     FROM public.assessment_tool_files WHERE tool_id = t.id;
-  IF t.category <> 'ORAL' AND NOT coalesce(has_tool, false) THEN missing := array_append(missing, 'the candidate''s tool'); END IF;
-  IF NOT coalesce(has_guide, false) THEN missing := array_append(missing, 'the assessor''s guide'); END IF;
-  IF t.category = 'PRACTICAL' AND NOT coalesce(has_list, false) THEN missing := array_append(missing, 'the observation checklist'); END IF;
+  IF NOT coalesce(has_tool, false) THEN missing := array_append(missing, 'the candidate''s tool'); END IF;
+  IF t.category = 'WRITTEN' AND NOT coalesce(has_guide, false) THEN missing := array_append(missing, 'the assessor''s guide'); END IF;
+  IF t.category <> 'WRITTEN' AND NOT coalesce(has_list, false) THEN
+    missing := array_append(missing, CASE WHEN t.category = 'ORAL' THEN 'the oral checklist' ELSE 'the observation checklist' END);
+  END IF;
   IF cardinality(missing) > 0 THEN
     RAISE EXCEPTION 'Attach % before submitting.', array_to_string(missing, ' and ') USING ERRCODE = '23514';
   END IF;
