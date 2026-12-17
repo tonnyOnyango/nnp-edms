@@ -9,6 +9,7 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Textarea } from '@/components/ui/textarea';
+import { Switch } from '@/components/ui/switch';
 import { Badge } from '@/components/ui/badge';
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import {
@@ -21,7 +22,7 @@ import { useCurrentSession } from '@/hooks/useAcademicSession';
 import { useMyUnitConfigs, type UnitSessionConfigRow } from '@/hooks/useUnitSessionConfig';
 import { useAssessmentPeriods, useAssessmentSettings, useUnitDetails, type AssessmentPeriod } from '@/hooks/useAssessment';
 import {
-  isPaperFile, isWordFile, pdfPageCount, toolLabel, useDeleteDraftTool, vaultDownloadUrl, useMyAssessmentTools, useSaveAssessmentTool, vaultRef,
+  isPaperFile, isWordFile, paperPageCount, toolLabel, useDeleteDraftTool, vaultDownloadUrl, useMyAssessmentTools, useSaveAssessmentTool, vaultRef,
   type AssessmentTool, type PaperInput,
 } from '@/hooks/useAssessmentTools';
 import { useProfileGaps } from '@/components/common/ProfileGapBanner';
@@ -198,7 +199,7 @@ function UnitCard({ unit, details, tools, minimum, canAdd, onOpen }: {
                     className="flex w-full flex-col gap-1 px-3 py-2 text-left text-sm hover:bg-muted/50 sm:flex-row sm:items-center sm:gap-3">
                     <span className="font-semibold sm:w-12">{toolLabel(t)}</span>
                     <span className="min-w-0 text-muted-foreground sm:flex-1 sm:truncate">
-                      {day(t.administer_on)} · {t.candidates} candidates{t.covers ? ` · ${t.covers}` : ''}
+                      {day(t.administer_on)} · {t.candidates} candidates{t.special_printing ? ' · special printing' : ''}{t.covers ? ` · ${t.covers}` : ''}
                     </span>
                     <Badge variant="outline" className={cn('w-fit',
                       st.tone === 'info' && 'border-sky-300 text-sky-800 dark:text-sky-200',
@@ -228,7 +229,8 @@ function UnitCard({ unit, details, tools, minimum, canAdd, onOpen }: {
   );
 }
 
-type PaperState = { copies: number; touched: boolean; file: File | null; pages: number | null };
+/** askPages: the page count couldn't be read from the file, so the trainer enters it. */
+type PaperState = { copies: number; touched: boolean; file: File | null; pages: number | null; askPages: boolean };
 
 function ToolDialog({ open, onOpenChange, unit, category, tool, nextNumber, canEdit, spare }: {
   open: boolean;
@@ -245,11 +247,13 @@ function ToolDialog({ open, onOpenChange, unit, category, tool, nextNumber, canE
   const papers = papersFor(category);
   const label = tool ? toolLabel(tool) : `${CATEGORY[category].code}${nextNumber}`;
   const [covers, setCovers] = useState(tool?.covers ?? '');
+  const [special, setSpecial] = useState(tool?.special_printing ?? false);
+  const [notes, setNotes] = useState(tool?.printing_notes ?? '');
   const [date, setDate] = useState(tool?.administer_on ?? '');
   const [candidates, setCandidates] = useState<number | ''>(tool?.candidates ?? '');
   const [state, setState] = useState<Record<PaperKind, PaperState>>(() => Object.fromEntries(papers.map(({ kind }) => {
     const cur = tool?.papers.find((p) => p.kind === kind);
-    return [kind, { copies: cur?.copies ?? 0, touched: !!cur, file: null, pages: cur?.pages ?? null }];
+    return [kind, { copies: cur?.copies ?? 0, touched: !!cur, file: null, pages: cur?.pages ?? null, askPages: !!cur && !cur.pages }];
   })) as Record<PaperKind, PaperState>);
   const [confirmSubmit, setConfirmSubmit] = useState(false);
   const [confirmDelete, setConfirmDelete] = useState(false);
@@ -268,7 +272,8 @@ function ToolDialog({ open, onOpenChange, unit, category, tool, nextNumber, canE
     const st = state[p.kind];
     return attached(p.kind) && st?.pages ? sum + st.pages * st.copies : sum;
   }, 0);
-  const detailsOk = !!date && date >= todayInput() && Number(candidates) >= 1;
+  const detailsOk = !!date && date >= todayInput() && Number(candidates) >= 1 && (!special || !!notes.trim());
+  const noPages = papers.filter((p) => attached(p.kind) && !state[p.kind]?.pages).map((p) => p.label);
 
   const pick = async (kind: PaperKind, file: File | null) => {
     if (file && !isPaperFile(file.name)) {
@@ -283,8 +288,8 @@ function ToolDialog({ open, onOpenChange, unit, category, tool, nextNumber, canE
       toast({ title: 'File too large', description: 'Each paper can be up to 25 MB.', variant: 'destructive' });
       return;
     }
-    const pages = file ? await pdfPageCount(file) : current(kind)?.pages ?? null;
-    setState((s) => ({ ...s, [kind]: { ...s[kind], file, pages } }));
+    const pages = file ? await paperPageCount(file) : current(kind)?.pages ?? null;
+    setState((s) => ({ ...s, [kind]: { ...s[kind], file, pages, askPages: !!file && !pages } }));
   };
 
   const download = async (path: string, name: string) => {
@@ -298,7 +303,7 @@ function ToolDialog({ open, onOpenChange, unit, category, tool, nextNumber, canE
       .map((p) => ({ kind: p.kind, copies: state[p.kind].copies, file: state[p.kind].file, pages: state[p.kind].pages }));
     try {
       const saved = await save.mutateAsync({
-        id: tool?.id, unit_config_id: unit.id, category, covers, administer_on: date,
+        id: tool?.id, unit_config_id: unit.id, category, covers, special_printing: special, printing_notes: notes, administer_on: date,
         candidates: Number(candidates), papers: input, submit,
       });
       toast({
@@ -372,12 +377,12 @@ function ToolDialog({ open, onOpenChange, unit, category, tool, nextNumber, canE
                   <div className="mt-2 flex flex-wrap items-center gap-2 text-sm">
                     {st.file ? (
                       <span className="inline-flex min-w-0 items-center gap-1"><FileText className="h-4 w-4 shrink-0" /><span className="truncate">{st.file.name}</span>
-                        <span className="text-muted-foreground">{st.pages ? ` · ${st.pages} page${st.pages > 1 ? 's' : ''}` : ''} · new</span></span>
+                        <span className="text-muted-foreground">{st.pages && !st.askPages ? ` · ${st.pages} page${st.pages > 1 ? 's' : ''}` : ''} · new</span></span>
                     ) : cur ? (
                       <Button type="button" size="sm" variant="ghost" className="h-8 px-2"
                         onClick={() => (isWordFile(cur.file_name) ? download(cur.storage_path, cur.file_name)
                           : setViewing({ path: cur.storage_path, title: `${label} · ${paperLabel}`, name: cur.file_name }))}>
-                        <Eye className="mr-1 h-4 w-4" />{cur.file_name}{cur.pages ? ` · ${cur.pages} page${cur.pages > 1 ? 's' : ''}` : ''}
+                        <Eye className="mr-1 h-4 w-4" />{cur.file_name}{cur.pages && !st.askPages ? ` · ${cur.pages} page${cur.pages > 1 ? 's' : ''}` : ''}
                       </Button>
                     ) : (
                       <span className="text-muted-foreground">Not attached</span>
@@ -390,13 +395,34 @@ function ToolDialog({ open, onOpenChange, unit, category, tool, nextNumber, canE
                       </label>
                     )}
                   </div>
+                  {st.askPages && attached(kind) && (
+                    <div className="mt-2 flex flex-wrap items-center gap-2 text-sm">
+                      <Label htmlFor={`pages-${kind}`} className="font-normal">The page count couldn't be read from this file. Pages in it:</Label>
+                      <Input id={`pages-${kind}`} type="number" min={1} max={500} className="h-9 w-20" value={st.pages ?? ''} disabled={!canEdit}
+                        onChange={(e) => setState((s) => ({ ...s, [kind]: { ...s[kind], pages: e.target.value === '' ? null : Math.max(1, Math.min(500, Number(e.target.value) || 1)) } }))} />
+                    </div>
+                  )}
                 </div>
               );
             })}
             {totalPages > 0 && (
               <p className="text-sm text-muted-foreground">
-                About {totalPages} pages to print{papers.some((p) => (state[p.kind]?.file ? isWordFile(state[p.kind].file!.name) : current(p.kind) && isWordFile(current(p.kind)!.file_name))) ? ', not counting Word files' : ''}.
+                About {totalPages} pages to print{noPages.length ? ', once the missing page counts are entered' : ''}.
               </p>
+            )}
+          </div>
+
+          <div className="rounded-md border p-3">
+            <div className="flex items-start justify-between gap-3">
+              <div>
+                <Label htmlFor="special" className="text-sm font-medium">Special printing needs</Label>
+                <p className="text-sm text-muted-foreground">Only if something must be printed a particular way. The Exam Office chooses the paper size.</p>
+              </div>
+              <Switch id="special" checked={special} disabled={!canEdit} onCheckedChange={setSpecial} />
+            </div>
+            {special && (
+              <Textarea rows={2} value={notes} disabled={!canEdit} onChange={(e) => setNotes(e.target.value)} className="mt-2"
+                aria-label="Special printing needs" placeholder="e.g. Print the drawing on page 3 in colour" />
             )}
           </div>
 
@@ -411,15 +437,18 @@ function ToolDialog({ open, onOpenChange, unit, category, tool, nextNumber, canE
               </div>
               <div className="flex flex-col-reverse gap-2 sm:flex-row">
                 <Button type="button" variant="outline" disabled={busy || !detailsOk} onClick={() => run(false)}>Save as draft</Button>
-                <Button type="button" disabled={busy || !detailsOk || missing.length > 0} onClick={() => setConfirmSubmit(true)}>
+                <Button type="button" disabled={busy || !detailsOk || missing.length > 0 || noPages.length > 0} onClick={() => setConfirmSubmit(true)}>
                   {save.isPending && <Loader2 className="mr-1 h-4 w-4 animate-spin" />}Submit for validation
                 </Button>
               </div>
             </DialogFooter>
           )}
-          {canEdit && (!detailsOk || missing.length > 0) && (
+          {canEdit && (!detailsOk || missing.length > 0 || noPages.length > 0) && (
             <p className="text-right text-sm text-muted-foreground">
-              {!detailsOk ? 'Enter the date (today or later) and the number of candidates.' : `Attach the ${missing.join(' and ').toLowerCase()} to submit.`}
+              {!detailsOk
+                ? (special && !notes.trim() ? 'Explain the special printing needs, or switch them off.' : 'Enter the date (today or later) and the number of candidates.')
+                : missing.length ? `Attach the ${missing.join(' and ').toLowerCase()} to submit.`
+                : `Enter the number of pages for the ${noPages.join(' and ').toLowerCase()} to submit.`}
             </p>
           )}
         </DialogContent>
