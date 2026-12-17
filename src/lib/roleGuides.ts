@@ -7,7 +7,8 @@ export type GuideStepId =
   | 'profile' | 'signature'
   | 'session-docs' | 'units' | 'unit-docs'
   | 'first-verify' | 'first-approve' | 'first-review' | 'first-archive'
-  | 'session' | 'courses' | 'templates' | 'approvers' | 'backup';
+  | 'session' | 'courses' | 'templates' | 'approvers' | 'backup'
+  | 'period';
 
 export interface GuideStep {
   id: GuideStepId;
@@ -31,6 +32,7 @@ export const ROLE_LABELS: Record<UserRole, string> = {
   IQA: 'IQAO (Quality Assurance)',
   DP_ACADEMICS: 'Deputy Principal (Academics)',
   SUPER_ADMIN: 'System Administrator',
+  EXAM_OFFICER: 'Examination Officer',
 };
 
 /** The approval route every document follows, in order. */
@@ -174,6 +176,25 @@ export const ROLE_GUIDES: Record<UserRole, RoleGuide> = {
       'After your approval the IQAO archives the document and the trainer is notified.',
       'If you also teach, your own documents reach your queue after the IQAO review and you approve them like any other.',
       'Reports show how many documents each department has submitted and approved.',
+    ],
+  },
+  EXAM_OFFICER: {
+    role: 'EXAM_OFFICER',
+    label: ROLE_LABELS.EXAM_OFFICER,
+    summary: 'You open formative assessment periods and, once papers are approved, print them and hand them over for the sitting.',
+    steps: [
+      PROFILE,
+      {
+        id: 'period',
+        title: 'Open the formative assessment period',
+        detail: 'Open a period for the current term so trainers can start submitting their formative assessment tools.',
+        to: '/assessments',
+        cta: 'Assessments',
+      },
+    ],
+    tips: [
+      'One period covers the whole term: trainers submit as many oral (FO), written (FT) and practical (FP) assessments as they need within it.',
+      'Close the period when submissions should stop; you can reopen it.',
     ],
   },
   SUPER_ADMIN: {

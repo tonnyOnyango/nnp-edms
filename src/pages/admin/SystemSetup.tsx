@@ -15,7 +15,7 @@ import { ActionGuardButton } from '@/components/common/ActionGuardButton';
 import { useDepartments } from '@/hooks/useDepartments';
 
 const SUPER_ADMIN_EMAIL = 'tonny.omondi@nyamirapoly.ac.ke';
-const ALL_ROLES: UserRole[] = ['TRAINER', 'HOD', 'DP_ACADEMICS', 'IQA', 'SUPER_ADMIN'];
+const ALL_ROLES: UserRole[] = ['TRAINER', 'HOD', 'DP_ACADEMICS', 'IQA', 'EXAM_OFFICER', 'SUPER_ADMIN'];
 
 interface AuditRow {
   id: string;
@@ -112,7 +112,7 @@ export default function SystemSetup() {
 
 
   const addRole = async (userId: string, role: UserRole) => {
-    const { error } = await supabase.from('user_roles').insert({ user_id: userId, role });
+    const { error } = await supabase.from('user_roles').insert({ user_id: userId, role: role as never });
     if (error) toast({ title: 'Error', description: error.message, variant: 'destructive' });
     else { toast({ title: 'Role added' }); loadUsers(); loadAudit(); }
   };

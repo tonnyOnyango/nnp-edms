@@ -90,6 +90,10 @@ export function useGuideProgress(role: UserRole): GuideProgress {
         done.backup = backups > 0;
       }
 
+      if (role === 'EXAM_OFFICER') {
+        done.period = (await count('assessment_periods', (b) => b.eq('status', 'OPEN'))) > 0;
+      }
+
       return { done, rejected };
     },
   });

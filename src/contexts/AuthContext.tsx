@@ -7,7 +7,7 @@ import type { Tables } from '@/integrations/supabase/types';
 // token refresh (which reloads the profile) and page reloads.
 const ROLE_KEY = (userId: string) => `edms-active-role:${userId}`;
 
-export type UserRole = 'TRAINER' | 'HOD' | 'DP_ACADEMICS' | 'IQA' | 'SUPER_ADMIN';
+export type UserRole = 'TRAINER' | 'HOD' | 'DP_ACADEMICS' | 'IQA' | 'SUPER_ADMIN' | 'EXAM_OFFICER';
 
 export interface AppUser {
   id: string; // auth user id

@@ -21,7 +21,7 @@ import { ClearDemoDataCard } from '@/components/admin/ClearDemoDataCard';
 import { useDepartments } from '@/hooks/useDepartments';
 import { functionErrorMessage } from '@/lib/errorMessage';
 
-const ALL_ROLES: UserRole[] = ['TRAINER', 'HOD', 'DP_ACADEMICS', 'IQA', 'SUPER_ADMIN'];
+const ALL_ROLES: UserRole[] = ['TRAINER', 'HOD', 'DP_ACADEMICS', 'IQA', 'EXAM_OFFICER', 'SUPER_ADMIN'];
 
 interface UserWithRoles {
   userId: string;
@@ -70,7 +70,7 @@ export default function ManageUsers() {
 
   const addRole = async (userId: string, role: UserRole) => {
     setAddingRole(userId);
-    const { error } = await supabase.from('user_roles').insert({ user_id: userId, role });
+    const { error } = await supabase.from('user_roles').insert({ user_id: userId, role: role as never });
     if (error) {
       toast({ title: 'Error', description: error.message, variant: 'destructive' });
     } else {
@@ -81,7 +81,7 @@ export default function ManageUsers() {
   };
 
   const removeRole = async (userId: string, role: UserRole) => {
-    const { error } = await supabase.from('user_roles').delete().eq('user_id', userId).eq('role', role);
+    const { error } = await supabase.from('user_roles').delete().eq('user_id', userId).eq('role', role as never);
     if (error) {
       toast({ title: 'Error', description: error.message, variant: 'destructive' });
     } else {

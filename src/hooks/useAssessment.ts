@@ -1,0 +1,123 @@
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { supabase } from '@/integrations/supabase/client';
+import { normalizeUnitCode, type UnitType } from '@/lib/assessment';
+
+// The assessment tables are newer than the generated types, hence the casts.
+const db = supabase as unknown as { from: (t: string) => any; rpc: (f: string, a?: object) => any }; // eslint-disable-line @typescript-eslint/no-explicit-any
+
+export interface AssessmentSettings {
+  dp_stage_enabled: boolean;
+  spare_copies: number;
+  written_min_marks: number;
+  written_max_minutes: number;
+  minimum_per_category: number;
+  levels: number[];
+  checklist: string[];
+  updated_at: string;
+}
+export const DEFAULT_SETTINGS: AssessmentSettings = {
+  dp_stage_enabled: true, spare_copies: 1, written_min_marks: 30, written_max_minutes: 60,
+  minimum_per_category: 3, levels: [4, 5, 6], checklist: [], updated_at: '',
+};
+
+export interface UnitDetails {
+  unit_code: string;
+  unit_name: string | null;
+  unit_type: UnitType;
+  level: number;
+  confirmed_at: string;
+}
+
+export interface AssessmentPeriod {
+  id: string;
+  kind: 'FORMATIVE' | 'SUMMATIVE';
+  session_year: number;
+  session_term: string;
+  title: string;
+  opens_at: string;
+  closes_at: string | null;
+  status: 'OPEN' | 'CLOSED';
+  notes: string | null;
+  created_at: string;
+}
+
+export function useAssessmentSettings() {
+  return useQuery({
+    queryKey: ['assessment-settings'],
+    queryFn: async (): Promise<AssessmentSettings> => {
+      const { data, error } = await db.from('assessment_settings').select('*').eq('id', 1).maybeSingle();
+      if (error) throw error;
+      return { ...DEFAULT_SETTINGS, ...(data || {}) };
+    },
+    staleTime: 60_000,
+  });
+}
+
+export function useUpdateAssessmentSettings() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: async (patch: Partial<AssessmentSettings>) => {
+      const { data, error } = await db.from('assessment_settings').update(patch).eq('id', 1).select('id');
+      if (error) throw error;
+      if (!data?.length) throw new Error('Only the system administrator can change these settings.');
+    },
+    onSuccess: () => qc.invalidateQueries({ queryKey: ['assessment-settings'] }),
+  });
+}
+
+/** Stored type and level for these unit codes, keyed by normalised code. */
+export function useUnitDetails(codes: string[]) {
+  const keys = Array.from(new Set(codes.map(normalizeUnitCode).filter(Boolean))).sort();
+  return useQuery({
+    queryKey: ['unit-details', keys],
+    enabled: keys.length > 0,
+    queryFn: async (): Promise<Record<string, UnitDetails>> => {
+      const { data, error } = await db.from('unit_details').select('unit_code, unit_name, unit_type, level, confirmed_at').in('unit_code', keys);
+      if (error) throw error;
+      return Object.fromEntries(((data || []) as UnitDetails[]).map((r) => [r.unit_code, r]));
+    },
+  });
+}
+
+export function useConfirmUnitDetails() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: async (v: { unitCode: string; unitName?: string | null; unitType: UnitType; level: number }) => {
+      const { data, error } = await db.rpc('confirm_unit_details', {
+        p_unit_code: v.unitCode, p_unit_name: v.unitName ?? null, p_unit_type: v.unitType, p_level: v.level,
+      });
+      if (error) throw error;
+      return data as UnitDetails;
+    },
+    onSuccess: () => qc.invalidateQueries({ queryKey: ['unit-details'] }),
+  });
+}
+
+export function useAssessmentPeriods() {
+  return useQuery({
+    queryKey: ['assessment-periods'],
+    queryFn: async (): Promise<AssessmentPeriod[]> => {
+      const { data, error } = await db.from('assessment_periods').select('*')
+        .order('session_year', { ascending: false }).order('created_at', { ascending: false });
+      if (error) throw error;
+      return data || [];
+    },
+  });
+}
+
+export function useSavePeriod() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: async (p: Partial<AssessmentPeriod> & { id?: string }) => {
+      const { id, ...row } = p;
+      const q = id ? db.from('assessment_periods').update(row).eq('id', id) : db.from('assessment_periods').insert(row);
+      const { data, error } = await q.select('id');
+      if (error) {
+        if (String(error.message).includes('assessment_periods_one_per_term')) throw new Error('A period for that term already exists. Reopen it instead.');
+        throw error;
+      }
+      if (!data?.length) throw new Error('Only the system administrator or an Exam Officer can manage assessment periods.');
+    },
+    onSuccess: () => qc.invalidateQueries({ queryKey: ['assessment-periods'] }),
+  });
+}

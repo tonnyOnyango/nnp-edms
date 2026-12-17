@@ -8,7 +8,7 @@ import { WorkflowStrip } from '@/components/common/WorkflowStrip';
 import { setGuideHidden, checklistHiddenKey } from '@/lib/guidePrefs';
 import { ArrowRight, Lightbulb } from 'lucide-react';
 
-const ORDER: UserRole[] = ['TRAINER', 'HOD', 'IQA', 'DP_ACADEMICS', 'SUPER_ADMIN'];
+const ORDER: UserRole[] = ['TRAINER', 'HOD', 'IQA', 'DP_ACADEMICS', 'EXAM_OFFICER', 'SUPER_ADMIN'];
 
 /**
  * Guides for each role. People see the guides for the roles they hold; the

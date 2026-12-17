@@ -15,6 +15,9 @@ import { toast } from '@/hooks/use-toast';
 import { useAuth } from '@/contexts/AuthContext';
 import { useMyDocumentsBySession } from '@/hooks/useDocuments';
 import { useMyUnitConfigs, useUpsertUnitConfig } from '@/hooks/useUnitSessionConfig';
+import { useConfirmUnitDetails, useUnitDetails } from '@/hooks/useAssessment';
+import { normalizeUnitCode } from '@/lib/assessment';
+import { EMPTY_UNIT_VALUE, UnitTypeLevelChip, UnitTypeLevelFields, saveUnitTypeLevel, type UnitTypeLevelValue } from '@/components/assessment/UnitTypeLevelFields';
 import { useCourses } from '@/hooks/useCourses';
 import { useCurrentSession } from '@/hooks/useAcademicSession';
 import {
@@ -61,6 +64,10 @@ export default function MyTeaching() {
   const [courseType, setCourseType] = useState<CourseType>('MODULAR');
   const [termNumber, setTermNumber] = useState(1);
   const [moduleNumber, setModuleNumber] = useState(1);
+  const [unitTL, setUnitTL] = useState<UnitTypeLevelValue>(EMPTY_UNIT_VALUE);
+  const confirmUnit = useConfirmUnitDetails();
+  const { data: unitDetails } = useUnitDetails(unitCode.trim().length >= 4 ? [unitCode] : []);
+  const storedUnit = unitDetails?.[normalizeUnitCode(unitCode)] ?? null;
 
   const { data: courses = [] } = useCourses(department || null);
 
@@ -77,6 +84,7 @@ export default function MyTeaching() {
     setCourseType('MODULAR');
     setTermNumber(1);
     setModuleNumber(1);
+    setUnitTL(EMPTY_UNIT_VALUE);
   };
 
   const saveUnit = async () => {
@@ -84,7 +92,12 @@ export default function MyTeaching() {
       toast({ title: 'Missing details', description: 'Department, course, unit code, unit name and class code are all required.', variant: 'destructive' });
       return;
     }
+    if (unitTL.needsSave && (!unitTL.type || !unitTL.level || !unitTL.confirmed)) {
+      toast({ title: 'Confirm the unit type and level', description: 'Choose Basic, Common or Core and the level, then tick the confirmation.', variant: 'destructive' });
+      return;
+    }
     try {
+      if (!(await saveUnitTypeLevel(confirmUnit, unitCode.trim(), unitName.trim(), unitTL))) return;
       await upsertConfig.mutateAsync({
         department,
         course_id: courseId,
@@ -268,8 +281,11 @@ export default function MyTeaching() {
                 </div>
               )}
             </div>
+            {unitCode.trim().length >= 4 && (
+              <UnitTypeLevelFields unitCode={unitCode} stored={storedUnit} value={unitTL} onChange={setUnitTL} />
+            )}
             <div className="flex gap-2">
-              <Button size="sm" onClick={saveUnit} disabled={upsertConfig.isPending}>
+              <Button size="sm" onClick={saveUnit} disabled={upsertConfig.isPending || confirmUnit.isPending}>
                 {upsertConfig.isPending ? <Loader2 className="w-4 h-4 mr-1 animate-spin" /> : <Save className="w-4 h-4 mr-1" />}
                 Save unit
               </Button>
@@ -353,6 +369,7 @@ export default function MyTeaching() {
                           {u.class_code || '—'} • {u.sessionsPerWeek} session(s)/week
                           {u.termNumber ? ` • Term ${u.termNumber}` : ''}
                         </p>
+                        <div className="mt-1"><UnitTypeLevelChip unitCode={u.unit_code} unitName={u.unit_name} /></div>
                       </div>
                     </div>
                     <ChevronRight className="w-5 h-5 text-muted-foreground flex-shrink-0" />

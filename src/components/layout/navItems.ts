@@ -2,7 +2,7 @@ import type { UserRole } from '@/contexts/AuthContext';
 import {
   Home, BookOpen, FileText, Users, Shield, ClipboardList, BarChart3, Settings, FileArchive, Upload,
   LayoutDashboard, ScrollText, ShieldCheck, UserCheck, Activity, CalendarDays, FileStack,
-  DatabaseBackup, ListChecks, HeartPulse, CloudUpload, HardDrive, Stamp, Gauge, UsersRound, Building2,
+  DatabaseBackup, ClipboardCheck, ListChecks, HeartPulse, CloudUpload, HardDrive, Stamp, Gauge, UsersRound, Building2,
   type LucideIcon,
 } from 'lucide-react';
 
@@ -50,6 +50,11 @@ const superAdminItems: NavItem[] = [
   { to: '/admin/audit', icon: ScrollText, label: 'Audit' },
 ];
 
+const examOfficerItems: NavItem[] = [
+  { to: '/', icon: Home, label: 'Home' },
+  { to: '/assessments', icon: ClipboardCheck, label: 'Assessments' },
+];
+
 /** Primary destinations per role: bottom bar on phones/tablets, sidebar on desktops. */
 export const navMap: Record<UserRole, NavItem[]> = {
   TRAINER: trainerItems,
@@ -57,6 +62,7 @@ export const navMap: Record<UserRole, NavItem[]> = {
   DP_ACADEMICS: dpItems,
   IQA: iqaItems,
   SUPER_ADMIN: superAdminItems,
+  EXAM_OFFICER: examOfficerItems,
 };
 
 /**
@@ -74,6 +80,7 @@ export const moreNavMap: Partial<Record<UserRole, NavItem[]>> = {
   ],
   SUPER_ADMIN: [
     { to: '/admin/departments', icon: Building2, label: 'Departments' },
+    { to: '/assessments', icon: ClipboardCheck, label: 'Assessments' },
     { to: '/archive', icon: FileArchive, label: 'Approved documents' },
     { to: '/admin/assignments', icon: ListChecks, label: 'Assignments' },
     { to: '/admin/policies', icon: Shield, label: 'Approval policies' },
