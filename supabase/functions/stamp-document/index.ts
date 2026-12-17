@@ -462,12 +462,10 @@ Deno.serve(async (req) => {
         status: 403, headers: { ...corsHeaders, "Content-Type": "application/json" },
       });
     }
-    // Trainers may never stamp their own docs even if they somehow hold a role.
-    if (docStatus.trainer_id === callerId && !callerRoles.has("SUPER_ADMIN")) {
-      return new Response(JSON.stringify({ error: "You cannot approve your own document" }), {
-        status: 403, headers: { ...corsHeaders, "Content-Type": "application/json" },
-      });
-    }
+    // Approvers who also teach sign their own documents at their own stage
+    // (HOD for the departments they head, IQAO, DP). The role, department and
+    // status checks above still apply, so nobody can skip a stage or sign for
+    // an office they don't hold.
     if (docStatus.status !== expectedStatus[stage] && !callerRoles.has("SUPER_ADMIN")) {
       return new Response(JSON.stringify({ error: `Document is not awaiting ${stage} action` }), {
         status: 409, headers: { ...corsHeaders, "Content-Type": "application/json" },

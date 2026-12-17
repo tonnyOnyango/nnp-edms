@@ -91,10 +91,9 @@ export default function DepartmentQueue() {
   // Clear selection if user switches away from HOD role mid-session
   useEffect(() => { if (!canAct) setSelected(new Set()); }, [canAct, activeRole]);
 
-  const baseQueue = useMemo(
-    () => (queue || []).filter(d => d.trainer_id !== currentUser?.id),
-    [queue, currentUser?.id]
-  );
+  // The HOD verifies every document of the departments they head, their own
+  // included (a HOD who teaches is verified at the HOD stage by themselves).
+  const baseQueue = useMemo(() => queue || [], [queue]);
 
   const myActioned = useMemo(
     () => (queue || []).filter((d) => d.hod_approved_by === currentUser?.id),
