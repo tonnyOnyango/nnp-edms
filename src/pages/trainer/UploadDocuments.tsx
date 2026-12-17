@@ -25,6 +25,7 @@ import { checkSubmissionWindow, useCurrentSession } from '@/hooks/useAcademicSes
 import { supabase } from '@/integrations/supabase/client';
 import { useSearchParams, Link } from 'react-router-dom';
 import { useCourses } from '@/hooks/useCourses';
+import { unitCoverage, sessionLevelCoverage, type ReportDoc } from '@/lib/reportMetrics';
 import { useProfileCompleteness } from '@/hooks/useProfileCompleteness';
 import { useAuth } from '@/contexts/AuthContext';
 import {
@@ -121,7 +122,7 @@ export default function UploadDocuments() {
   }, []);
 
   // --- Resubmit prefill: /trainer/upload?resubmit=<docId> ---
-  const [searchParams] = useSearchParams();
+  const [searchParams, setSearchParams] = useSearchParams();
   const resubmitId = searchParams.get('resubmit');
   const [resubmissionNote, setResubmissionNote] = useState('');
   const [rejectedReasonPrefill, setRejectedReasonPrefill] = useState<string | null>(null);
@@ -340,6 +341,8 @@ export default function UploadDocuments() {
 
   // Validation per file
   function validateFile(entry: FileEntry): string | null {
+    // Already stored: nothing left to check (it would match itself as a duplicate).
+    if (entry.stage === 'gdrive_ok') return null;
     if (!entry.documentType) return 'Pick a document type';
     const isWeekly = WEEKLY_DOC_TYPES.includes(entry.documentType as typeof WEEKLY_DOC_TYPES[number]);
     const isWorkCovered = isWorkCoveredType(entry.documentType);
@@ -455,7 +458,7 @@ export default function UploadDocuments() {
       const f = files.find((x) => x.id === e.id);
       r.push(`${f?.fileName || 'File'}: ${e.error}`);
     });
-    rejectedBlocks.forEach((b) => r.push(`${b.documentType} was rejected for this unit — use "Edit & resubmit" instead of a new upload.`));
+    rejectedBlocks.forEach((b) => r.push(`${b.documentType} was rejected for this unit — use "Review & fix" instead of a new upload.`));
     if (anyInFlight) r.push('Wait for in-flight uploads to finish.');
     if (submitDoc.isPending) r.push('Submission in progress…');
     return r;
@@ -570,6 +573,29 @@ export default function UploadDocuments() {
       });
     }
   }
+
+  // After a successful upload: suggest the next missing document, keeping the
+  // unit filled in, so trainers don't have to start again from My Teaching.
+  const allDone = files.length > 0 && files.every((f) => f.stage === 'gdrive_ok');
+  const nextMissing = useMemo(() => {
+    if (!allDone) return null;
+    const docs = existingDocs as unknown as ReportDoc[];
+    const session = sessionLevelCoverage(docs).missing;
+    if (requiresUnit && unitCode) {
+      const unit = unitCoverage(docs, unitCode);
+      return (unit.missing.find((t) => !unit.rejected.includes(t)) as string | undefined) || session[0] || null;
+    }
+    return session[0] || null;
+  }, [allDone, existingDocs, requiresUnit, unitCode]);
+  const startNext = (type: string | null) => {
+    setFiles([]);
+    setRejectedFiles([]);
+    const next: Record<string, string> = {};
+    if (unitCode && (!type || !isSessionLevel(type))) next.unit = unitCode;
+    if (type) next.type = type;
+    setSearchParams(next);
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  };
 
   return (
     <div className="pb-8">
@@ -959,6 +985,36 @@ export default function UploadDocuments() {
         </CardContent>
       </Card>
 
+      {allDone && !isResubmit && (
+        <Card className="mb-4 border-emerald-500/40 bg-emerald-500/5">
+          <CardContent className="p-3 sm:p-4 space-y-2.5">
+            <p className="flex items-center gap-1.5 text-sm font-semibold text-emerald-800 dark:text-emerald-300">
+              <CheckCircle2 className="w-4 h-4" /> Submitted. What next?
+            </p>
+            <div className="flex flex-col sm:flex-row gap-2">
+              {nextMissing && (
+                <Button size="sm" className="h-10 sm:h-9 gap-1.5" onClick={() => startNext(nextMissing)}>
+                  <Upload className="w-4 h-4" /> Next missing: {nextMissing}
+                </Button>
+              )}
+              {unitCode && requiresUnit && (
+                <Button size="sm" variant="outline" className="h-10 sm:h-9 gap-1.5" onClick={() => startNext(null)}>
+                  <Paperclip className="w-4 h-4" /> Upload another for {unitCode}
+                </Button>
+              )}
+              <Button size="sm" variant="ghost" className="h-10 sm:h-9" asChild>
+                <Link to="/teaching">Back to My Teaching</Link>
+              </Button>
+            </div>
+            {!nextMissing && (
+              <p className="text-xs text-muted-foreground">
+                {requiresUnit && unitCode ? `All required one-time documents for ${unitCode} are in.` : 'Your session documents are in.'} Weekly records are added as the weeks go by.
+              </p>
+            )}
+          </CardContent>
+        </Card>
+      )}
+
       {resubmitId && (
         <div className="mb-3 rounded-md border border-amber-500/40 bg-amber-500/10 p-3 text-xs space-y-2">
           <p className="font-semibold text-amber-800 dark:text-amber-300">Resubmitting a rejected document</p>
@@ -989,12 +1045,13 @@ export default function UploadDocuments() {
           {rejectedBlocks.map((b) => (
             <div key={b.id} className="space-y-1">
               <p><strong>{b.documentType}</strong> for {unitCode} was rejected{b.reason ? `: ${b.reason}` : ''}.</p>
-              <Link to={`/upload?resubmit=${b.id}`} className="underline font-medium">Edit &amp; resubmit this document</Link>
+              <Link to={`/fix/${b.id}`} className="underline font-medium">Review &amp; fix this document</Link>
             </div>
           ))}
         </div>
       )}
 
+      {!allDone && (<>
       <ActionGuardButton
         action="upload"
         onClick={handleSubmit}
@@ -1013,6 +1070,7 @@ export default function UploadDocuments() {
           </ul>
         </div>
       )}
+      </>)}
     </div>
   );
 }

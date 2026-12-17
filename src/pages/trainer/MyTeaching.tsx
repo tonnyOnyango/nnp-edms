@@ -309,7 +309,7 @@ export default function MyTeaching() {
                       </div>
                       {done ? <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0" /> : (
                         <Button asChild size="sm" variant="outline" className="h-8 text-xs">
-                          <Link to={rejected ? '/submissions' : `/upload?type=${encodeURIComponent(type)}`}>{rejected ? 'Fix' : 'Upload'}</Link>
+                          <Link to={rejected ? `/fix/${rejected.id}` : `/upload?type=${encodeURIComponent(type)}`}>{rejected ? 'Review & fix' : <><Upload className="w-3.5 h-3.5 mr-1" />Upload</>}</Link>
                         </Button>
                       )}
                     </div>
@@ -375,31 +375,34 @@ export default function MyTeaching() {
                     <CheckCircle2 className="w-3.5 h-3.5" /> All required documents submitted
                   </p>
                 ) : (
-                  <div className="mt-2.5 flex flex-wrap gap-1.5">
-                    {cov.missing.map((t) =>
-                      cov.rejected.includes(t) ? (
-                        <Link key={t} to="/submissions">
-                          <Badge variant="outline" className="text-[0.6875rem] border-amber-500/60 text-amber-700 dark:text-amber-300">
-                            <AlertTriangle className="w-3 h-3 mr-1" /> {t} — needs correction
-                          </Badge>
-                        </Link>
-                      ) : (
-                        <Link key={t} to={`/upload?unit=${encodeURIComponent(u.unit_code)}&type=${encodeURIComponent(t)}`}>
-                          <Badge variant="secondary" className="text-[0.6875rem]">Pending: {t}</Badge>
-                        </Link>
-                      ),
-                    )}
-                  </div>
+                  <ul className="mt-2.5 divide-y rounded-md border">
+                    {cov.missing.map((t) => {
+                      const rej = cov.rejected.includes(t)
+                        ? u.docs.find((d) => d.document_type === t && d.status === 'REJECTED')
+                        : undefined;
+                      return (
+                        <li key={t} className="flex items-center gap-2 px-2.5 py-1.5">
+                          {rej
+                            ? <AlertTriangle className="w-3.5 h-3.5 text-amber-600 shrink-0" />
+                            : <span className="w-3.5 h-3.5 rounded-full border-2 border-muted-foreground/40 shrink-0" aria-hidden />}
+                          <span className="text-sm flex-1 min-w-0 truncate">{t}{rej ? ' (needs correction)' : ''}</span>
+                          <Button asChild size="sm" variant={rej ? 'outline' : 'ghost'} className="h-8 text-xs shrink-0">
+                            {rej
+                              ? <Link to={`/fix/${rej.id}`}>Review &amp; fix</Link>
+                              : <Link to={`/upload?unit=${encodeURIComponent(u.unit_code)}&type=${encodeURIComponent(t)}`}><Upload className="w-3.5 h-3.5 mr-1" />Upload</Link>}
+                          </Button>
+                        </li>
+                      );
+                    })}
+                  </ul>
                 )}
 
                 <div className="mt-3 grid grid-cols-1 sm:grid-cols-2 gap-2">
-                  {cov.missing.length > 0 && (
-                    <Button asChild size="sm" variant="outline" className="h-10 sm:h-9">
-                      <Link to={`/upload?unit=${encodeURIComponent(u.unit_code)}&type=${encodeURIComponent(cov.missing[0])}`}>
-                        <Upload className="w-4 h-4 mr-1" /> Upload next required
-                      </Link>
-                    </Button>
-                  )}
+                  <Button asChild size="sm" variant="outline" className="h-10 sm:h-9">
+                    <Link to={`/upload?unit=${encodeURIComponent(u.unit_code)}`}>
+                      <Upload className="w-4 h-4 mr-1" /> Upload for this unit
+                    </Link>
+                  </Button>
                   <Button asChild size="sm" variant="ghost" className="h-10 sm:h-9">
                     <Link to="/submissions">
                       <FileText className="w-4 h-4 mr-1" /> View submissions

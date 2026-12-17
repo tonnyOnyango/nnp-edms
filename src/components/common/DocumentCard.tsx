@@ -1,3 +1,4 @@
+import { SESSION_LEVEL_DOC_TYPES } from '@/lib/sessions';
 import { useEffect, useState } from 'react';
 import { resolveSignatureUrl } from '@/hooks/useSignedDocUrl';
 import { Tables } from '@/integrations/supabase/types';
@@ -116,6 +117,7 @@ export function DocumentCard({ doc, showTrainer = false, actions, selectable, se
   const unitCode = doc.unit_code || doc.teaching_assignments?.unit_code || '';
   const className = doc.class_code || doc.teaching_assignments?.class_code || '';
   const fileRef = doc.signed_file_url || doc.file_url;
+  const isSessionDoc = (SESSION_LEVEL_DOC_TYPES as readonly string[]).includes(doc.document_type || '');
 
 
   return (
@@ -139,7 +141,7 @@ export function DocumentCard({ doc, showTrainer = false, actions, selectable, se
               <p className="text-xs text-muted-foreground line-clamp-2 sm:line-clamp-none sm:truncate">
                 {unitCode}{className ? ` • ${className}` : ''}
                 {doc.unit_name ? ` — ${doc.unit_name}` : ''}
-                {doc.course_type === 'MODULAR' && doc.module_number ? ` • Module ${doc.module_number}` : doc.term_number ? ` • Term ${doc.term_number}` : ''}
+                {isSessionDoc ? 'Whole session' : doc.course_type === 'MODULAR' && doc.module_number ? ` • Module ${doc.module_number}` : doc.term_number ? ` • Term ${doc.term_number}` : ''}
               </p>
               {(doc.week_number || doc.session_index) && (
                 <div className="flex items-center gap-1 mt-1 text-xs text-muted-foreground">
