@@ -152,7 +152,7 @@ Deno.serve(async (req) => {
     ]);
     // Correction rounds that answer this review, and the review this one re-checks.
     const [{ data: rounds }, { data: prevReview }] = await Promise.all([
-      admin.from("assessment_corrections").select("*").eq("review_id", r.id).order("round"),
+      admin.from("assessment_corrections").select("*").in("review_id", [r.id, r.previous_review_id].filter(Boolean)).order("round"),
       r.previous_review_id
         ? admin.from("validation_reviews").select("id, sitting:validation_sittings(held_on)").eq("id", r.previous_review_id).maybeSingle()
         : Promise.resolve({ data: null }),

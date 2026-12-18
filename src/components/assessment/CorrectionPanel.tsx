@@ -1,5 +1,4 @@
 import { CheckCircle2, CircleDashed, RotateCcw } from 'lucide-react';
-import { decisionLabel } from '@/lib/validation';
 import { sourceLabel, type Correction } from '@/lib/corrections';
 
 const day = (iso: string | null | undefined) => (iso ? new Date(iso).toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' }) : '');
@@ -12,7 +11,7 @@ export function CorrectionPanel({ c, flagged }: { c: Correction; flagged?: numbe
         <RotateCcw className="h-4 w-4" />Correction {c.round}: back from the trainer{c.resubmitted_at ? ` on ${day(c.resubmitted_at)}` : ''}
       </p>
       <p className="text-muted-foreground">
-        {sourceLabel(c)}{c.review?.held_on ? ` (sitting of ${day(c.review.held_on)})` : ''}{c.review?.decision ? ` · ${decisionLabel(c.review.decision)}` : ''}.
+        {sourceLabel(c)}{c.review?.held_on ? ` (sitting of ${day(c.review.held_on)})` : ''}.
         {flagged ? ` Only the ${flagged} item${flagged === 1 ? '' : 's'} answered No or Not met last time ${flagged === 1 ? 'is' : 'are'} open again, highlighted below; the other answers are carried over.` : ''}
       </p>
       {c.reason && c.source === 'SENT_BACK' && <p><span className="font-medium">Reason:</span> {c.reason}</p>}
