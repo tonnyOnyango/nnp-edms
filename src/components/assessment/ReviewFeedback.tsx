@@ -1,11 +1,9 @@
-import { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
-import { FileDown, Loader2, MessageSquareText } from 'lucide-react';
+import { Loader2, MessageSquareText } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { supabase } from '@/integrations/supabase/client';
-import { toast } from '@/hooks/use-toast';
+import { ValidationReportButton } from '@/components/assessment/ValidationReportButton';
 import { PaperFiles } from '@/components/assessment/PaperFiles';
-import { downloadValidationReport } from '@/hooks/useSittings';
 import { decisionLabel, type Decision } from '@/lib/validation';
 import { cn } from '@/lib/utils';
 import { useWording } from '@/hooks/useAssessment';
@@ -32,7 +30,6 @@ const day = (iso: string) =>
 /** What the validation committee decided on a trainer's paper, with its report. */
 export function ReviewFeedback({ toolId, reviewId, label, status }: { toolId: string; reviewId: string; label: string; status: string }) {
   const { wording } = useWording();
-  const [busy, setBusy] = useState(false);
   const { data, isLoading } = useQuery({
     queryKey: ['assessment-review', reviewId],
     queryFn: async () => {
@@ -64,12 +61,7 @@ export function ReviewFeedback({ toolId, reviewId, label, status }: { toolId: st
           <MessageSquareText className="h-4 w-4" />
           Validation: {decisionLabel(r.decision)}{r.sitting ? ` · ${day(r.sitting.held_on)}` : ''}
         </p>
-        <Button type="button" size="sm" variant="outline" disabled={busy} onClick={async () => {
-          setBusy(true);
-          try { await downloadValidationReport(r.id, label); }
-          catch (e) { toast({ title: 'No report', description: e instanceof Error ? e.message : String(e), variant: 'destructive' }); }
-          finally { setBusy(false); }
-        }}>{busy ? <Loader2 className="mr-1 h-4 w-4 animate-spin" /> : <FileDown className="mr-1 h-4 w-4" />}Report</Button>
+        <ValidationReportButton reviewId={r.id} name={label} label="Report" />
       </div>
       {sentBack && (
         <p className="rounded bg-background p-2">

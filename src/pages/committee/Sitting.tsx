@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import {
-  ArrowLeft, Check, CheckCircle2, CircleDashed, FileDown, Info, Loader2, Lock, MonitorUp, Plus, Upload, X,
+  ArrowLeft, Check, CheckCircle2, CircleDashed, Info, Loader2, Lock, MonitorUp, Plus, Upload, X,
 } from 'lucide-react';
 import { PageHeader } from '@/components/common/PageHeader';
 import { Card, CardContent } from '@/components/ui/card';
@@ -18,17 +18,18 @@ import { toast } from '@/hooks/use-toast';
 import { cn } from '@/lib/utils';
 import { supabase } from '@/integrations/supabase/client';
 import { useAuth } from '@/contexts/AuthContext';
+import { ValidationReportButton } from '@/components/assessment/ValidationReportButton';
 import { PaperFiles } from '@/components/assessment/PaperFiles';
 import { roleLabel } from '@/hooks/useCommittees';
 import { useWording } from '@/hooks/useAssessment';
 import { DOCX_TYPE, VAULT, isPaperFile, isWordFile } from '@/hooks/useAssessmentTools';
 import {
-  downloadValidationReport, isRecorder, saveReview, useSittingActions, useSittingView,
+  isRecorder, saveReview, useSittingActions, useSittingView,
   type SittingPaper, type SittingView,
 } from '@/hooks/useSittings';
 import {
-  DECISIONS, allItems, decisionLabel, defaultDueDate, itemNumber, resolveTemplate,
-  allInOrder, suggestDecision, suggestedActions, toReviewData, type Decision, type ReviewData, type ValidationTemplate,
+  DECISIONS, decisionLabel, defaultDueDate, itemNumber, resolveTemplate,
+  hasNoAnswer, suggestDecision, unansweredCount, suggestedActions, toReviewData, type Decision, type ReviewData, type ValidationTemplate,
 } from '@/lib/validation';
 
 const day = (iso: string | null | undefined) =>
@@ -231,7 +232,6 @@ function StatusBanner({ s, recorder, decided, confirmed, present, canConfirm, on
 
 function PaperPanel({ s, paper, recorder }: { s: SittingView; paper: SittingPaper; recorder: boolean }) {
   const editable = s.status === 'OPEN' && s.in_session && recorder && !paper.mine && !!paper.review;
-  const [busy, setBusy] = useState(false);
   return (
     <Card>
       <CardContent className="space-y-4 p-4">
@@ -244,12 +244,7 @@ function PaperPanel({ s, paper, recorder }: { s: SittingView; paper: SittingPape
             {paper.covers && <p className="text-sm">Covers: {paper.covers}</p>}
           </div>
           {s.status === 'FINAL' && paper.review && (
-            <Button size="sm" variant="outline" disabled={busy} onClick={async () => {
-              setBusy(true);
-              try { await downloadValidationReport(paper.review!.id, `${paper.label} ${paper.unit_code} ${paper.class_code}`); }
-              catch (e) { toast({ title: 'No report', description: errText(e), variant: 'destructive' }); }
-              finally { setBusy(false); }
-            }}>{busy ? <Loader2 className="mr-1 h-4 w-4 animate-spin" /> : <FileDown className="mr-1 h-4 w-4" />}Validation report</Button>
+            <ValidationReportButton reviewId={paper.review.id} name={`${paper.label} ${paper.unit_code} ${paper.class_code}`} />
           )}
         </div>
         {paper.files?.length ? <PaperFiles files={paper.files} title={paper.label} /> : null}
@@ -361,7 +356,13 @@ function Step({ n, title, children, action }: { n: number; title: string; childr
 function ReviewForm({ value: v, template: t, onChange, readOnly, toolId }: {
   value: ReviewData; template: ValidationTemplate; onChange?: (v: ReviewData) => void; readOnly?: boolean; toolId?: string;
 }) {
-  const set = (patch: Partial<ReviewData>) => onChange?.({ ...v, ...patch });
+  // A No or Not met answer rules out "No change": a decision already chosen is cleared.
+  const set = (patch: Partial<ReviewData>) => {
+    const next = { ...v, ...patch };
+    onChange?.(next.decision === 'NO_CHANGE' && hasNoAnswer(next) ? { ...next, decision: null } : next);
+  };
+  const blocked = hasNoAnswer(v);
+  const left = unansweredCount(v, t);
   const [comment, setComment] = useState('');
   const [action, setAction] = useState('');
   const [uploading, setUploading] = useState(false);
@@ -392,12 +393,6 @@ function ReviewForm({ value: v, template: t, onChange, readOnly, toolId }: {
 
   return (
     <div className="space-y-3">
-      {!readOnly && (
-        <div className="flex flex-col gap-2 rounded-md border border-emerald-300 bg-emerald-50 p-3 text-sm dark:bg-emerald-950/30 sm:flex-row sm:items-center sm:justify-between">
-          <span>Nothing to correct? One tap answers everything Yes and records <span className="font-medium">No change</span>. Change any answer after if needed.</span>
-          <Button type="button" size="sm" className="shrink-0" onClick={() => onChange?.(allInOrder(v, t))}><CheckCircle2 className="mr-1 h-4 w-4" />All in order</Button>
-        </div>
-      )}
       <Step n={1} title={plain(t.sections.documents)}>
         <ul className="space-y-1.5">
           {t.documents.map((d) => (
@@ -409,11 +404,7 @@ function ReviewForm({ value: v, template: t, onChange, readOnly, toolId }: {
         </ul>
       </Step>
 
-      <Step n={2} title={plain(t.sections.checklist)} action={!readOnly && (
-        <Button type="button" size="sm" variant="outline" onClick={() => set({ checklist: Object.fromEntries(allItems(t).map((c) => [c.key, v.checklist[c.key] ?? true])) })}>
-          Rest are Yes
-        </Button>
-      )}>
+      <Step n={2} title={plain(t.sections.checklist)}>
         {t.parts.map((part, pi) => (
           <div key={pi} className="space-y-1.5">
             {part.title && <p className="text-sm font-medium text-muted-foreground">{part.title}</p>}
@@ -429,11 +420,7 @@ function ReviewForm({ value: v, template: t, onChange, readOnly, toolId }: {
         ))}
       </Step>
 
-      <Step n={3} title={plain(t.sections.quality)} action={!readOnly && (
-        <Button type="button" size="sm" variant="outline" onClick={() => set({ dimensions: Object.fromEntries(t.dimensions.map((d) => [d.key, v.dimensions[d.key] ?? true])) })}>
-          Rest are met
-        </Button>
-      )}>
+      <Step n={3} title={plain(t.sections.quality)}>
         <ul className="space-y-2">
           {t.dimensions.map((d) => (
             <li key={d.key} className="flex items-start justify-between gap-3 text-sm">
@@ -491,7 +478,7 @@ function ReviewForm({ value: v, template: t, onChange, readOnly, toolId }: {
         {!readOnly && (
           <p className="text-sm text-muted-foreground">
             {suggestion ? <>The answers point to <span className="font-medium text-foreground">{decisionLabel(suggestion)}</span>. The committee decides.</>
-              : 'Answer the checklist and the quality questions to see a suggestion.'}
+              : `Answer every question above first: ${left} left.`}
           </p>
         )}
         {readOnly ? (
@@ -501,13 +488,19 @@ function ReviewForm({ value: v, template: t, onChange, readOnly, toolId }: {
           </div>
         ) : (
           <div className="grid gap-2 sm:grid-cols-3">
-            {DECISIONS.map((d) => (
-              <button key={d.key} type="button" aria-pressed={v.decision === d.key} onClick={() => choose(d.key)}
-                className={cn('rounded-md border p-2 text-left text-sm', v.decision === d.key ? 'border-primary bg-primary/5 ring-1 ring-primary' : 'hover:bg-muted/60')}>
-                <span className="font-medium">{d.label}{suggestion === d.key ? ' · suggested' : ''}</span>
-                <span className="block text-muted-foreground">{d.key === 'NO_CHANGE' ? `Passes validation and goes to the ${wording.HOD.office} to ${wording.HOD.verb.toLowerCase()}.` : d.hint}</span>
-              </button>
-            ))}
+            {DECISIONS.map((d) => {
+              const off = left > 0 || (d.key === 'NO_CHANGE' && blocked);
+              return (
+                <button key={d.key} type="button" aria-pressed={v.decision === d.key} onClick={() => choose(d.key)} disabled={off}
+                  className={cn('rounded-md border p-2 text-left text-sm', off ? 'cursor-not-allowed bg-muted/40 opacity-60'
+                    : v.decision === d.key ? 'border-primary bg-primary/5 ring-1 ring-primary' : 'hover:bg-muted/60')}>
+                  <span className="font-medium">{d.label}{suggestion === d.key ? ' · suggested' : ''}</span>
+                  <span className="block text-muted-foreground">{left > 0 ? 'Available once every question is answered.'
+                    : off ? 'Not available: an answer above is No or Not met.'
+                    : d.key === 'NO_CHANGE' ? `Passes validation and goes to the ${wording.HOD.office} to ${wording.HOD.verb.toLowerCase()}.` : d.hint}</span>
+                </button>
+              );
+            })}
           </div>
         )}
         {v.decision && v.decision !== 'NO_CHANGE' && (

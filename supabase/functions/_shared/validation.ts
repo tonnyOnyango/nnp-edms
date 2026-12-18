@@ -177,7 +177,7 @@ export interface ReviewData {
 
 /** Documents start as availed: the committee only marks what is missing. */
 export const emptyReview = (t: ValidationTemplate = DEFAULT_TEMPLATE): ReviewData => ({
-  documents: Object.fromEntries(t.documents.map((d) => [d.key, true])), checklist: {}, dimensions: {}, comments: [],
+  documents: {}, checklist: {}, dimensions: {}, comments: [],
   decision: null, due_on: null, actions: [],
 });
 
@@ -210,6 +210,12 @@ export function reviewGaps(r: ReviewData, t: ValidationTemplate = DEFAULT_TEMPLA
   };
 }
 
+/** Questions not answered yet: documents, checklist items and quality principles. */
+export function unansweredCount(r: ReviewData, t: ValidationTemplate = DEFAULT_TEMPLATE): number {
+  const g = reviewGaps(r, t);
+  return t.documents.filter((d) => r.documents[d.key] === undefined).length + g.unanswered.length + g.dimsUnanswered.length;
+}
+
 /**
  * The decision the answers point to: a missing document, a substantive "No"
  * or an unmet principle is a significant change; only presentation "No"s a
@@ -217,7 +223,7 @@ export function reviewGaps(r: ReviewData, t: ValidationTemplate = DEFAULT_TEMPLA
  */
 export function suggestDecision(r: ReviewData, t: ValidationTemplate = DEFAULT_TEMPLATE): Decision | null {
   const g = reviewGaps(r, t);
-  if (g.unanswered.length || g.dimsUnanswered.length) return null;
+  if (unansweredCount(r, t)) return null;
   if (g.missingDocs.length || g.notMet.length || g.noItems.some((c) => !c.minor)) return 'SIGNIFICANT';
   if (g.noItems.length) return 'MINOR';
   return 'NO_CHANGE';
@@ -233,16 +239,12 @@ export function suggestedActions(r: ReviewData, t: ValidationTemplate = DEFAULT_
   ];
 }
 
-/** Everything in order: all documents, every checklist item Yes, every principle met, no change. */
-export function allInOrder(r: ReviewData, t: ValidationTemplate = DEFAULT_TEMPLATE): ReviewData {
-  return {
-    ...r,
-    documents: Object.fromEntries(t.documents.map((d) => [d.key, true])),
-    checklist: Object.fromEntries(allItems(t).map((c) => [c.key, true])),
-    dimensions: Object.fromEntries(t.dimensions.map((d) => [d.key, true])),
-    comments: r.comments.length ? r.comments : t.quick_comments.pass.slice(0, 1),
-    decision: 'NO_CHANGE', due_on: null, actions: [],
-  };
+/**
+ * Some answer is No or Not met (a missing document counts). Such a paper
+ * cannot be recorded as "No change"; the database refuses it too.
+ */
+export function hasNoAnswer(r: ReviewData): boolean {
+  return [r.documents, r.checklist, r.dimensions].some((m) => Object.values(m || {}).some((x) => x === false));
 }
 
 /** A week from today, as yyyy-mm-dd (the usual time allowed for corrections). */

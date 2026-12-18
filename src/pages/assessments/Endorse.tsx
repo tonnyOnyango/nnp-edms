@@ -15,8 +15,8 @@ import { toast } from '@/hooks/use-toast';
 import { cn } from '@/lib/utils';
 import { useAuth } from '@/contexts/AuthContext';
 import { useCurrentSession } from '@/hooks/useAcademicSession';
+import { ValidationReportButton } from '@/components/assessment/ValidationReportButton';
 import { PaperFiles } from '@/components/assessment/PaperFiles';
-import { downloadValidationReport } from '@/hooks/useSittings';
 import {
   openTimetable, timetableExt, useEndorse, useEndorsementOverview, useSendBack, useUploadTimetable,
   type EndorseDepartment, type EndorsePaper, type EndorseStage,
@@ -225,7 +225,6 @@ function DepartmentCard({ d, papers, year, term, mode, selected, onToggle, onSen
 function PaperRow({ p, checked, onToggle, onSendBack, blocked, hodVerb }: {
   p: EndorsePaper; checked: boolean; onToggle: (id: string, on: boolean) => void; onSendBack: (p: EndorsePaper) => void; blocked: boolean; hodVerb: string;
 }) {
-  const [busy, setBusy] = useState(false);
   const { wording, statusLabel } = useWording();
   const printing = (p.files || []).map((f) => `${PAPERS[f.kind]?.label ?? f.kind}: ${f.copies} × ${f.pages ?? '?'} p`).join(' · ');
   return (
@@ -247,12 +246,7 @@ function PaperRow({ p, checked, onToggle, onSendBack, blocked, hodVerb }: {
         <div className="flex flex-wrap items-center gap-2">
           {p.files?.length ? <PaperFiles files={p.files} title={`${p.label} ${p.unit_code}`} /> : null}
           {p.last_review_id && (
-            <Button size="sm" variant="outline" disabled={busy} onClick={async () => {
-              setBusy(true);
-              try { await downloadValidationReport(p.last_review_id!, `${p.label} ${p.unit_code} ${p.class_code}`); }
-              catch (e) { toast({ title: 'No report', description: errText(e), variant: 'destructive' }); }
-              finally { setBusy(false); }
-            }}>{busy ? <Loader2 className="mr-1 h-4 w-4 animate-spin" /> : <FileDown className="mr-1 h-4 w-4" />}Validation report</Button>
+            <ValidationReportButton reviewId={p.last_review_id} name={`${p.label} ${p.unit_code} ${p.class_code}`} />
           )}
           {p.my_stage && (
             <Button size="sm" variant="ghost" className="text-destructive" onClick={() => onSendBack(p)}><Undo2 className="mr-1 h-4 w-4" />Send back</Button>

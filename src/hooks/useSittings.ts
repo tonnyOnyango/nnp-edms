@@ -151,8 +151,9 @@ export function useCheckMinor() {
   });
 }
 
-/** Downloads the validation report (PDF) of one review. */
-export async function downloadValidationReport(reviewId: string, name: string) {
+
+/** The validation report PDF, made on request. */
+export async function fetchValidationReport(reviewId: string): Promise<Blob> {
   const { data: sess } = await supabase.auth.getSession();
   const res = await fetch(`${import.meta.env.VITE_SUPABASE_URL}/functions/v1/validation-report`, {
     method: 'POST',
@@ -168,10 +169,17 @@ export async function downloadValidationReport(reviewId: string, name: string) {
     try { msg = (await res.json()).error || msg; } catch { /* not JSON */ }
     throw new Error(msg);
   }
-  const url = URL.createObjectURL(await res.blob());
+  return res.blob();
+}
+
+export const validationReportFileName = (name: string) => `Validation report ${name.replace(/[^\w .-]+/g, '_')}.pdf`;
+
+/** Downloads the validation report (PDF) of one review. */
+export async function downloadValidationReport(reviewId: string, name: string) {
+  const url = URL.createObjectURL(await fetchValidationReport(reviewId));
   const a = document.createElement('a');
   a.href = url;
-  a.download = `Validation report ${name.replace(/[^\w .-]+/g, '_')}.pdf`;
+  a.download = validationReportFileName(name);
   document.body.appendChild(a);
   a.click();
   a.remove();

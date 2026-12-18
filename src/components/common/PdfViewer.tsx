@@ -90,11 +90,16 @@ interface PdfViewerDialogProps {
   version?: string | null;
   title?: string;
   fileName?: string | null;
+  /** A PDF already at hand (for example a report made on request) instead of a stored file. */
+  direct?: { url: string | null; loading?: boolean; error?: string | null; reload?: () => void };
 }
 
 /** The document opens inside the app, with zoom, full screen and download. */
-export function PdfViewerDialog({ open, onOpenChange, fileRef, version, title = 'Document', fileName }: PdfViewerDialogProps) {
-  const { url, loading, error, reload } = useSignedDocUrl(fileRef, { version, enabled: open });
+export function PdfViewerDialog({ open, onOpenChange, fileRef, version, title = 'Document', fileName, direct }: PdfViewerDialogProps) {
+  const signed = useSignedDocUrl(direct ? null : fileRef, { version, enabled: open && !direct });
+  const { url, loading, error, reload } = direct
+    ? { url: direct.url, loading: !!direct.loading, error: direct.error ?? null, reload: direct.reload ?? (() => {}) }
+    : signed;
   const [zoom, setZoom] = useState(1);
   const [full, setFull] = useState(false);
   const panelRef = useRef<HTMLDivElement>(null);
