@@ -35,10 +35,14 @@ import {
   type CourseType,
 } from '@/lib/sessions';
 import { useDepartments } from '@/hooks/useDepartments';
+import { DEMO_DEPARTMENT, isDemoDepartment } from '@/lib/demo';
 
 export default function MyTeaching() {
-  const { active: DEPARTMENTS } = useDepartments();
+  const { active: realDepartments } = useDepartments();
   const { currentUser } = useAuth();
+  // Demo accounts work only in the Demo department, which the list of real departments leaves out.
+  const demo = isDemoDepartment(currentUser?.department);
+  const DEPARTMENTS = demo ? [DEMO_DEPARTMENT] : realDepartments;
   const current = getCurrentSession();
   const sessionOptions = useMemo(() => getSessionOptions(), []);
   const { data: adminSession } = useCurrentSession();
@@ -222,7 +226,7 @@ export default function MyTeaching() {
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               <div>
                 <Label className="text-sm font-medium">Department</Label>
-                <Select value={department} onValueChange={(v) => { setDepartment(v); setCourseId(''); }}>
+                <Select value={department} onValueChange={(v) => { setDepartment(v); setCourseId(''); }} disabled={demo}>
                   <SelectTrigger className="mt-1.5"><SelectValue placeholder="Select department" /></SelectTrigger>
                   <SelectContent>
                     {DEPARTMENTS.map((d) => <SelectItem key={d} value={d}>{d}</SelectItem>)}

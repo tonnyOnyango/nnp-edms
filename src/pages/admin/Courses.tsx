@@ -13,6 +13,7 @@ import { toast } from '@/hooks/use-toast';
 import { GraduationCap, Loader2, Plus, Trash2 } from 'lucide-react';
 import { CourseBulkImport } from '@/components/admin/CourseBulkImport';
 import { useDepartments } from '@/hooks/useDepartments';
+import { DEMO_DEPARTMENT, isDemoDepartment } from '@/lib/demo';
 import { errorMessage } from '@/lib/errorMessage';
 
 /**
@@ -25,8 +26,10 @@ export default function Courses() {
   const isHodScoped = activeRole === 'HOD';
   // A HOD manages courses for every department they head.
   const hodDepts = isHodScoped ? (currentUser?.hodDepartments ?? []) : [];
-  const deptOptions = isHodScoped ? hodDepts : DEPARTMENTS;
-  const defaultDept = isHodScoped ? (hodDepts[0] || '') : '';
+  // Demo accounts add courses only to the Demo department, which the list of real departments leaves out.
+  const demo = isDemoDepartment(currentUser?.department);
+  const deptOptions = demo ? [DEMO_DEPARTMENT] : isHodScoped ? hodDepts : DEPARTMENTS;
+  const defaultDept = demo ? DEMO_DEPARTMENT : isHodScoped ? (hodDepts[0] || '') : '';
 
   const [department, setDepartment] = useState(defaultDept);
   const [code, setCode] = useState('');
@@ -74,7 +77,7 @@ export default function Courses() {
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
             <div>
               <Label className="text-sm">Department</Label>
-              <Select value={department} onValueChange={setDepartment} disabled={isHodScoped && hodDepts.length < 2}>
+              <Select value={department} onValueChange={setDepartment} disabled={demo || (isHodScoped && hodDepts.length < 2)}>
                 <SelectTrigger className="mt-1.5"><SelectValue placeholder="Select department" /></SelectTrigger>
                 <SelectContent>
                   {deptOptions.map((d) => (
