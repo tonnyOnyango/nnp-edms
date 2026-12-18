@@ -25,6 +25,7 @@ import { CATEGORY, END_OF_SESSION_LABEL, PAPERS } from '@/lib/assessment';
 import { useWording } from '@/hooks/useAssessment';
 import { lastVerb } from '@/lib/wording';
 import { sessionLabel, type SessionTerm } from '@/lib/sessions';
+import { CorrectionBadge } from '@/components/assessment/CorrectionBadge';
 
 const day = (iso: string | null | undefined) =>
   iso ? new Date(iso.length === 10 ? `${iso}T00:00:00` : iso).toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' }) : '';
@@ -237,6 +238,7 @@ function PaperRow({ p, checked, onToggle, onSendBack, blocked, hodVerb }: {
           <span className="font-semibold">{p.label}</span>
           <span>{p.unit_code}{p.unit_name ? ` · ${p.unit_name}` : ''} · Class {p.class_code}</span>
           {p.end_of_session && <Badge variant="outline" className="border-violet-400 text-violet-800 dark:text-violet-200">{END_OF_SESSION_LABEL}</Badge>}
+          <CorrectionBadge round={p.correction_round} active={false} />
         </div>
         <p className="text-muted-foreground">
           {CATEGORY[p.category]?.label} · {p.candidates} candidates{p.validated_at ? ` · validated ${day(p.validated_at)}` : ''}

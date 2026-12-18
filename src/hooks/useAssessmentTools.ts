@@ -56,6 +56,8 @@ export interface AssessmentTool {
   status: ToolStatus;
   review_mode: 'FULL' | 'MINOR_CHECK';
   last_review_id: string | null;
+  /** How many times it came back corrected (0: never returned). */
+  correction_round?: number;
   /** In the print room: printed, sealed and stored, then issued on the day. */
   print_status?: 'STORED' | 'ISSUED' | null;
   received_at?: string | null;

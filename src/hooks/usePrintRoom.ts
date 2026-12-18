@@ -28,6 +28,7 @@ export interface PrintPaper {
   administer_on: string | null;
   approved_at: string | null;
   last_review_id: string | null;
+  correction_round?: number;
   print_status: PrintStatus | null;
   issue_code: string | null;
   print_count: number;

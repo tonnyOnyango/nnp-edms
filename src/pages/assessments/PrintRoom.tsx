@@ -22,6 +22,7 @@ import { useAuth } from '@/contexts/AuthContext';
 import { useCurrentSession } from '@/hooks/useAcademicSession';
 import { useWording } from '@/hooks/useAssessment';
 import { openTimetable } from '@/hooks/useEndorsement';
+import { CorrectionBadge } from '@/components/assessment/CorrectionBadge';
 import { ValidationReportButton } from '@/components/assessment/ValidationReportButton';
 import { PaperFiles } from '@/components/assessment/PaperFiles';
 import {
@@ -249,6 +250,7 @@ function PaperRow({ p, checked, onToggle, onAction, onCard }: {
           <span className="min-w-0 break-words">{p.unit_code}{p.unit_name ? ` · ${p.unit_name}` : ''} · Class {p.class_code}</span>
           {p.end_of_session && <Badge variant="outline" className="border-violet-400 text-violet-800 dark:text-violet-200">{END_OF_SESSION_LABEL}</Badge>}
           {p.special_printing && <Badge variant="outline" className="border-amber-500 text-amber-800 dark:text-amber-200">Special printing</Badge>}
+          <CorrectionBadge round={p.correction_round} active={false} />
         </div>
         <p className="text-muted-foreground">
           <UserRound className="mr-1 inline h-3.5 w-3.5" />{p.trainer || 'Trainer not found'} · {CATEGORY[p.category]?.label} · {p.candidates} candidates

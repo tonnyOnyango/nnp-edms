@@ -27,6 +27,7 @@ export interface EndorsePaper {
   status: ToolStatus;
   my_stage: EndorseStage | null;
   last_review_id: string | null;
+  correction_round?: number;
   validated_at: string | null;
   files: { kind: PaperKind; storage_path: string; file_name: string; pages: number | null; copies: number }[] | null;
 }

@@ -5,9 +5,12 @@ import { PageHeader } from '@/components/common/PageHeader';
 import { PdfViewerDialog } from '@/components/common/PdfViewer';
 import { UnitTypeLevelChip } from '@/components/assessment/UnitTypeLevelFields';
 import { ReviewFeedback } from '@/components/assessment/ReviewFeedback';
+import { tickCorrections, useOpenCorrection } from '@/hooks/useCorrections';
+import type { CorrectionItem } from '@/lib/corrections';
 import { Card, CardContent } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
+import { Checkbox } from '@/components/ui/checkbox';
 import { Label } from '@/components/ui/label';
 import { Textarea } from '@/components/ui/textarea';
 import { Switch } from '@/components/ui/switch';
@@ -35,6 +38,7 @@ import { sessionLabel, type SessionTerm } from '@/lib/sessions';
 import { printStateLabel } from '@/lib/wording';
 import { useMyIssuedPapers } from '@/hooks/usePrintRoom';
 import { unitDocUploadLink, useMissingUnitDocs } from '@/hooks/useUnitDocuments';
+import { CorrectionBadge } from '@/components/assessment/CorrectionBadge';
 
 const day = (iso: string | null | undefined) =>
   iso ? new Date(iso.length === 10 ? `${iso}T00:00:00` : iso).toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' }) : '';
@@ -256,6 +260,7 @@ function UnitCard({ unit, details, tools, minimum, docsMissing, canAdd, canAddEo
                       st.tone === 'warn' && 'border-amber-400 text-amber-800 dark:text-amber-200',
                       st.tone === 'ok' && 'border-emerald-400 text-emerald-800 dark:text-emerald-200',
                     )}>{st.label}</Badge>
+                    <CorrectionBadge round={t.correction_round} active={t.status === 'SUBMITTED'} className="w-fit" />
                   </button>
                 </li>
               );
@@ -320,6 +325,12 @@ function ToolDialog({ open, onOpenChange, unit, category, tool, nextNumber, canE
   const [confirmSubmit, setConfirmSubmit] = useState(false);
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [viewing, setViewing] = useState<{ path: string; title: string; name: string } | null>(null);
+  // A returned paper: the trainer ticks each correction as done before submitting again.
+  const returned = tool?.status === 'RETURNED';
+  const { data: corr } = useOpenCorrection(tool?.id, open && returned);
+  const [ticks, setTicks] = useState<CorrectionItem[]>([]);
+  useEffect(() => { setTicks(corr?.items ?? []); }, [corr]);
+  const unticked = returned && canEdit ? ticks.filter((i) => !i.done).length : 0;
 
   // Suggested copies follow the number of candidates until the trainer changes them.
   useEffect(() => {
@@ -364,6 +375,7 @@ function ToolDialog({ open, onOpenChange, unit, category, tool, nextNumber, canE
       .filter((p) => attached(p.kind))
       .map((p) => ({ kind: p.kind, copies: state[p.kind].copies, file: state[p.kind].file, pages: state[p.kind].pages }));
     try {
+      if (returned && corr && tool) await tickCorrections(tool.id, ticks);
       const saved = await save.mutateAsync({
         id: tool?.id, unit_config_id: unit.id, category, covers, special_printing: special, printing_notes: notes,
         candidates: Number(candidates), papers: input, submit,
@@ -408,6 +420,29 @@ function ToolDialog({ open, onOpenChange, unit, category, tool, nextNumber, canE
 
           {tool?.last_review_id && (
             <ReviewFeedback toolId={tool.id} reviewId={tool.last_review_id} label={`${label} ${unit.unit_code} ${unit.class_code}`} status={tool.status} />
+          )}
+
+          {returned && corr && ticks.length > 0 && (
+            <div className="space-y-2 rounded-md border border-amber-400 p-3 text-sm">
+              <p className="font-medium">Correction {corr.round}: tick each one once it is done</p>
+              <p className="text-muted-foreground">The committee sees your ticks and notes, and checks those parts again.</p>
+              <ul className="space-y-2">
+                {ticks.map((it, i) => (
+                  <li key={i} className="space-y-1">
+                    <label className="flex items-start gap-2">
+                      <Checkbox className="mt-0.5" checked={!!it.done} disabled={!canEdit}
+                        onCheckedChange={(v) => setTicks((t) => t.map((x, j) => (j === i ? { ...x, done: !!v } : x)))} />
+                      <span>{it.action}</span>
+                    </label>
+                    {canEdit && (
+                      <Input className="ml-6 h-8 w-[calc(100%-1.5rem)]" value={it.note ?? ''} maxLength={300} aria-label={`Note on: ${it.action}`}
+                        placeholder="Optional: where or how (e.g. page 2, question 4)"
+                        onChange={(e) => setTicks((t) => t.map((x, j) => (j === i ? { ...x, note: e.target.value } : x)))} />
+                    )}
+                  </li>
+                ))}
+              </ul>
+            </div>
           )}
 
           <div className="grid gap-4 sm:grid-cols-2">
@@ -510,11 +545,16 @@ function ToolDialog({ open, onOpenChange, unit, category, tool, nextNumber, canE
               </div>
               <div className="flex flex-col-reverse gap-2 sm:flex-row">
                 <Button type="button" variant="outline" disabled={busy || !detailsOk} onClick={() => run(false)}>Save as draft</Button>
-                <Button type="button" disabled={busy || !detailsOk || missing.length > 0 || noPages.length > 0 || docsMissing.length > 0} onClick={() => setConfirmSubmit(true)}>
+                <Button type="button" disabled={busy || !detailsOk || missing.length > 0 || noPages.length > 0 || docsMissing.length > 0 || unticked > 0} onClick={() => setConfirmSubmit(true)}>
                   {save.isPending && <Loader2 className="mr-1 h-4 w-4 animate-spin" />}{tool?.status === 'RETURNED' ? 'Submit corrections' : 'Submit for validation'}
                 </Button>
               </div>
             </DialogFooter>
+          )}
+          {unticked > 0 && (
+            <p className="text-right text-sm text-amber-800 dark:text-amber-300">
+              Tick {unticked === 1 ? 'the last correction' : `the ${unticked} corrections`} above as done before submitting.
+            </p>
           )}
           {canEdit && docsMissing.length > 0 && (
             <p className="text-right text-sm text-amber-800 dark:text-amber-300">

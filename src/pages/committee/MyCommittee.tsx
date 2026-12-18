@@ -16,6 +16,8 @@ import { PaperFiles, type PaperFile } from '@/components/assessment/PaperFiles';
 import { roleLabel, useMyCommittees, type MyCommittee as Committee } from '@/hooks/useCommittees';
 import { isRecorder, useCheckMinor, useMinorChecks, useOpenSitting, type MinorCheck } from '@/hooks/useSittings';
 import { useWording } from '@/hooks/useAssessment';
+import { CorrectionBadge } from '@/components/assessment/CorrectionBadge';
+import { CorrectionPanel } from '@/components/assessment/CorrectionPanel';
 
 const day = (iso: string) =>
   new Date(iso.length === 10 ? `${iso}T00:00:00` : iso).toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' });
@@ -112,6 +114,7 @@ function CommitteeCard({ c }: { c: Committee }) {
                 <li key={p.id} className="px-3 py-2">
                   <span className="font-semibold">{p.label}</span> · {p.unit_code}{p.unit_name ? ` · ${p.unit_name}` : ''} · Class {p.class_code}
                   <span className="text-muted-foreground"> · submitted {day(p.submitted_at)}</span>
+                  {p.correction_round ? <CorrectionBadge round={p.correction_round} className="ml-2" /> : null}
                   {p.mine && <div className="text-muted-foreground">Your own paper: you won't take part in deciding it.</div>}
                 </li>
               ))}
@@ -193,9 +196,10 @@ function MinorCheckRow({ m }: { m: MinorCheck }) {
     <li className="space-y-2 rounded-md border p-3 text-sm">
       <div>
         <span className="font-semibold">{m.label}</span> · {m.unit_code}{m.unit_name ? ` · ${m.unit_name}` : ''} · Class {m.class_code}
+        <CorrectionBadge round={m.correction_round} className="ml-2" />
         <span className="block text-muted-foreground">{m.trainer || 'Trainer not found'} · resubmitted {day(m.submitted_at)}</span>
       </div>
-      {!!m.review?.actions.length && (
+      {m.correction ? <CorrectionPanel c={m.correction} /> : !!m.review?.actions.length && (
         <div>
           <p className="font-medium">Action plan to check</p>
           <ol className="list-decimal pl-5">{m.review.actions.map((a, i) => <li key={i}>{a}</li>)}</ol>

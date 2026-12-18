@@ -150,6 +150,13 @@ Deno.serve(async (req) => {
       admin.from("assessment_endorsements").select("*").eq("review_id", r.id).order("acted_at"),
       admin.from("assessment_settings").select("wording").eq("id", 1).maybeSingle(),
     ]);
+    // Correction rounds that answer this review, and the review this one re-checks.
+    const [{ data: rounds }, { data: prevReview }] = await Promise.all([
+      admin.from("assessment_corrections").select("*").eq("review_id", r.id).order("round"),
+      r.previous_review_id
+        ? admin.from("validation_reviews").select("id, sitting:validation_sittings(held_on)").eq("id", r.previous_review_id).maybeSingle()
+        : Promise.resolve({ data: null }),
+    ]);
     if (!s || !t) return json({ error: "Report not found." }, 404);
     const { data: trainer } = await admin.from("profiles").select("full_name").eq("user_id", t.trainer_id).maybeSingle();
     const order = (role: string) => (role === "CHAIR" ? 0 : role === "SECRETARY" ? 1 : 2);
@@ -193,6 +200,28 @@ Deno.serve(async (req) => {
       ["Validation committee", s.committee?.name || ""],
     ], { header: false });
 
+    // A corrected paper: the items flagged last time, checked again.
+    const flagged = (r.flagged || null) as { documents?: string[]; checklist?: string[]; dimensions?: string[] } | null;
+    if (flagged && ((flagged.documents?.length ?? 0) + (flagged.checklist?.length ?? 0) + (flagged.dimensions?.length ?? 0)) > 0) {
+      const held = (prevReview as { sitting?: { held_on?: string } } | null)?.sitting?.held_on;
+      d.heading(`Corrections checked${t.correction_round ? ` (correction ${t.correction_round})` : ""}`);
+      d.text(`This paper was returned${held ? ` at the sitting of ${day(held)}` : ""}. The items below were answered No or Not met then and were checked again; the other answers were carried over.`, { color: MUTED });
+      const now = (x: boolean | undefined, yes: string, no: string) => (x === undefined ? "-" : x ? yes : no);
+      const rows: string[][] = [];
+      for (const k of flagged.documents || []) {
+        const doc = tpl.documents.find((x) => x.key === k);
+        rows.push([doc?.label || k, "Not availed", now(v.documents[k], "Corrected", "Not corrected")]);
+      }
+      tpl.parts.forEach((part, pi) => part.items.forEach((c, ci) => {
+        if ((flagged.checklist || []).includes(c.key)) rows.push([`${itemNumber(pi, ci)} ${c.text}`, "No", now(v.checklist[c.key], "Corrected", "Not corrected")]);
+      }));
+      for (const k of flagged.dimensions || []) {
+        const dim = tpl.dimensions.find((x) => x.key === k);
+        rows.push([dim?.label || k, "Not met", now(v.dimensions[k], "Corrected", "Not corrected")]);
+      }
+      d.table([{ label: "Item", w: 0.6 }, { label: "Last time", w: 0.18 }, { label: "Now", w: 0.22 }], rows);
+    }
+
     d.heading(tpl.sections.panel);
     d.table([{ label: "Name", w: 0.36 }, { label: "Designation", w: 0.18 }, { label: "Contact", w: 0.32 }, { label: "Attendance", w: 0.14 }],
       panel.map((m) => [m.full_name, ROLE[m.role] || m.role, m.email || "", m.present ? "Present" : "Absent"]));
@@ -234,6 +263,20 @@ Deno.serve(async (req) => {
       d.heading(tpl.sections.actions);
       d.table([{ label: "No.", w: 0.08 }, { label: "Action", w: 0.56 }, { label: "Responsible", w: 0.18 }, { label: "Due", w: 0.18 }],
         v.actions.map((a, i) => [String(i + 1), a, trainerName, v.due_on ? day(v.due_on) : ""]));
+    }
+
+    // What the trainer did about it: each item ticked, with any note.
+    if (rounds?.length) {
+      d.heading("Corrections by the trainer");
+      const OUTCOME: Record<string, string> = { PASSED: "Accepted", RETURNED: "Returned again" };
+      for (const c of rounds) {
+        const items = (Array.isArray(c.items) ? c.items : []) as { action: string; done?: boolean; note?: string | null }[];
+        d.text(`Correction ${c.round}: ${c.resubmitted_at ? `submitted again on ${day(c.resubmitted_at)}` : "not yet submitted again"}${c.outcome ? ` · ${OUTCOME[c.outcome] || c.outcome}` : ""}`, { color: MUTED });
+        if (items.length) {
+          d.table([{ label: "No.", w: 0.08 }, { label: "Correction", w: 0.5 }, { label: "Done", w: 0.1 }, { label: "Trainer's note", w: 0.32 }],
+            items.map((i, n) => [String(n + 1), i.action, i.done ? "Yes" : "No", i.note || ""]));
+        }
+      }
     }
 
     if (followups?.length) {

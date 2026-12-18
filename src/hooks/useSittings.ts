@@ -3,6 +3,7 @@ import { supabase } from '@/integrations/supabase/client';
 import type { CommitteeRole } from '@/hooks/useCommittees';
 import type { PaperKind } from '@/lib/assessment';
 import type { Decision, ReviewData, ValidationTemplate } from '@/lib/validation';
+import type { Correction, Flagged } from '@/lib/corrections';
 
 // The sitting tables are newer than the generated types, hence the casts.
 const db = supabase as unknown as { from: (t: string) => any; rpc: (f: string, a?: object) => any }; // eslint-disable-line @typescript-eslint/no-explicit-any
@@ -24,6 +25,8 @@ export interface SittingReview extends ReviewData {
   updated_at: string;
   /** The template the review is filled in with; null for the built-in one. */
   template?: Partial<ValidationTemplate> | null;
+  previous_review_id?: string | null;
+  flagged?: Flagged | null;
 }
 export interface SittingPaper {
   id: string;
@@ -40,6 +43,8 @@ export interface SittingPaper {
   trainer: string | null;
   files: SittingFile[] | null;
   review: SittingReview | null;
+  correction_round?: number;
+  correction?: Correction | null;
 }
 export interface SittingView {
   id: string;
@@ -129,6 +134,8 @@ export interface MinorCheck {
   trainer: string | null;
   review: { id: string; comments: string[]; actions: string[]; due_on: string | null; marked_copy_path: string | null; marked_copy_name: string | null } | null;
   files: SittingFile[] | null;
+  correction_round?: number;
+  correction?: Correction | null;
 }
 
 export function useMinorChecks(committeeId: string, enabled: boolean) {

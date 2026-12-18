@@ -19,6 +19,9 @@ import { cn } from '@/lib/utils';
 import { supabase } from '@/integrations/supabase/client';
 import { useAuth } from '@/contexts/AuthContext';
 import { ValidationReportButton } from '@/components/assessment/ValidationReportButton';
+import { CorrectionBadge } from '@/components/assessment/CorrectionBadge';
+import { CorrectionPanel } from '@/components/assessment/CorrectionPanel';
+import { flaggedCount, type Flagged } from '@/lib/corrections';
 import { PaperFiles } from '@/components/assessment/PaperFiles';
 import { roleLabel } from '@/hooks/useCommittees';
 import { useWording } from '@/hooks/useAssessment';
@@ -152,6 +155,7 @@ export default function Sitting() {
                           <span className="font-semibold">{p.label} · {p.unit_code}</span>
                           <DecisionBadge decision={p.review?.decision} />
                         </span>
+                        {p.correction_round ? <span className="flex"><CorrectionBadge round={p.correction_round} active={open} className="mt-1" /></span> : null}
                         <span className="block truncate text-muted-foreground">{p.unit_name ? `${p.unit_name} · ` : ''}Class {p.class_code}</span>
                         <span className="block text-muted-foreground">{p.trainer || 'Trainer not found'}{p.mine ? ' (your paper)' : ''}</span>
                         {open && active && <span className="mt-1 inline-flex items-center gap-1 text-primary"><MonitorUp className="h-3.5 w-3.5" />On screen</span>}
@@ -237,7 +241,7 @@ function PaperPanel({ s, paper, recorder }: { s: SittingView; paper: SittingPape
       <CardContent className="space-y-4 p-4">
         <div className="flex flex-wrap items-start justify-between gap-2">
           <div className="min-w-0">
-            <p className="text-lg font-semibold">{paper.label} · {paper.unit_code}</p>
+            <p className="flex flex-wrap items-center gap-2 text-lg font-semibold">{paper.label} · {paper.unit_code}<CorrectionBadge round={paper.correction_round} active={s.status === 'OPEN'} /></p>
             <p className="text-sm text-muted-foreground">
               {paper.unit_name ? `${paper.unit_name} · ` : ''}Class {paper.class_code}{paper.level ? ` · Level ${paper.level}` : ''} · {paper.candidates} candidates · {paper.trainer || 'Trainer not found'}
             </p>
@@ -247,6 +251,9 @@ function PaperPanel({ s, paper, recorder }: { s: SittingView; paper: SittingPape
             <ValidationReportButton reviewId={paper.review.id} name={`${paper.label} ${paper.unit_code} ${paper.class_code}`} />
           )}
         </div>
+        {paper.correction && (s.status === 'OPEN' || !!paper.review?.previous_review_id) && (
+          <CorrectionPanel c={paper.correction} flagged={flaggedCount(paper.review?.flagged)} />
+        )}
         {paper.files?.length ? <PaperFiles files={paper.files} title={paper.label} /> : null}
         {s.status === 'OPEN' && recorder && paper.mine && (
           <p className="flex items-center gap-2 rounded-md border bg-muted/40 p-2 text-sm"><Lock className="h-4 w-4" />Your own paper: the other recorder (Chair or Secretary) records the committee's view.</p>
@@ -254,7 +261,7 @@ function PaperPanel({ s, paper, recorder }: { s: SittingView; paper: SittingPape
         {paper.review
           ? (editable
             ? <ReviewEditor sittingId={s.id} paper={paper} />
-            : <ReviewForm value={toReviewData(paper.review, reviewTemplate(paper))} template={reviewTemplate(paper)} readOnly />)
+            : <ReviewForm value={toReviewData(paper.review, reviewTemplate(paper))} template={reviewTemplate(paper)} readOnly flagged={paper.review.flagged} />)
           : <p className="text-sm text-muted-foreground">Not reviewed at this sitting.</p>}
       </CardContent>
     </Card>
@@ -313,7 +320,7 @@ function ReviewEditor({ sittingId, paper }: { sittingId: string; paper: SittingP
 
   return (
     <div className="space-y-3">
-      <ReviewForm value={value} template={t} onChange={change} toolId={paper.id} />
+      <ReviewForm value={value} template={t} onChange={change} toolId={paper.id} flagged={paper.review?.flagged} />
       <p className={cn('text-right text-sm', state === 'error' ? 'text-destructive' : 'text-muted-foreground')}>
         {state === 'saving' ? 'Saving…' : state === 'error' ? `Not saved: ${err}` : 'Saved'}
       </p>
@@ -353,9 +360,16 @@ function Step({ n, title, children, action }: { n: number; title: string; childr
 }
 
 /** The five parts of the validation report. Read-only for members and after the sitting. */
-function ReviewForm({ value: v, template: t, onChange, readOnly, toolId }: {
+function ReviewForm({ value: v, template: t, onChange, readOnly, toolId, flagged }: {
   value: ReviewData; template: ValidationTemplate; onChange?: (v: ReviewData) => void; readOnly?: boolean; toolId?: string;
+  /** A corrected paper: the items answered No / Not met last time, to check again. */
+  flagged?: Flagged | null;
 }) {
+  const isFlagged = (kind: keyof Flagged, key: string) => !!flagged?.[kind]?.includes(key);
+  const row = (on: boolean, align = 'items-center') => cn('flex justify-between gap-3 text-sm', align,
+    on && '-mx-2 rounded-md border border-amber-400 bg-amber-50 px-2 py-1.5 dark:bg-amber-950/30');
+  const tag = (on: boolean, was = 'No') => on
+    ? <span className="mt-0.5 block text-xs font-medium text-amber-800 dark:text-amber-200">{was} last time: check the correction</span> : null;
   // A No or Not met answer rules out "No change": a decision already chosen is cleared.
   const set = (patch: Partial<ReviewData>) => {
     const next = { ...v, ...patch };
@@ -396,8 +410,8 @@ function ReviewForm({ value: v, template: t, onChange, readOnly, toolId }: {
       <Step n={1} title={plain(t.sections.documents)}>
         <ul className="space-y-1.5">
           {t.documents.map((d) => (
-            <li key={d.key} className="flex items-center justify-between gap-3 text-sm">
-              <span>{d.label}</span>
+            <li key={d.key} className={row(isFlagged('documents', d.key))}>
+              <span>{d.label}{tag(isFlagged('documents', d.key), 'Not availed')}</span>
               <YesNo label={d.label} readOnly={readOnly} value={v.documents[d.key]} onChange={(x) => set({ documents: { ...v.documents, [d.key]: x } })} />
             </li>
           ))}
@@ -410,8 +424,8 @@ function ReviewForm({ value: v, template: t, onChange, readOnly, toolId }: {
             {part.title && <p className="text-sm font-medium text-muted-foreground">{part.title}</p>}
             <ul className="space-y-1.5">
               {part.items.map((c, ci) => (
-                <li key={c.key} className="flex items-center justify-between gap-3 text-sm">
-                  <span><span className="mr-1 text-muted-foreground">{itemNumber(pi, ci)}</span>{c.text}</span>
+                <li key={c.key} className={row(isFlagged('checklist', c.key))}>
+                  <span><span className="mr-1 text-muted-foreground">{itemNumber(pi, ci)}</span>{c.text}{tag(isFlagged('checklist', c.key))}</span>
                   <YesNo label={c.text} readOnly={readOnly} value={v.checklist[c.key]} onChange={(x) => set({ checklist: { ...v.checklist, [c.key]: x } })} />
                 </li>
               ))}
@@ -423,9 +437,9 @@ function ReviewForm({ value: v, template: t, onChange, readOnly, toolId }: {
       <Step n={3} title={plain(t.sections.quality)}>
         <ul className="space-y-2">
           {t.dimensions.map((d) => (
-            <li key={d.key} className="flex items-start justify-between gap-3 text-sm">
+            <li key={d.key} className={row(isFlagged('dimensions', d.key), 'items-start')}>
               <span>
-                <span className="font-medium">{d.label}</span>
+                <span className="font-medium">{d.label}</span>{tag(isFlagged('dimensions', d.key), 'Not met')}
                 {v.dimensions[d.key] !== undefined && <span className="block text-muted-foreground">{v.dimensions[d.key] ? d.met : d.notMet}</span>}
               </span>
               <YesNo label={d.label} yes="Met" no="Not met" readOnly={readOnly} value={v.dimensions[d.key]} onChange={(x) => set({ dimensions: { ...v.dimensions, [d.key]: x } })} />
