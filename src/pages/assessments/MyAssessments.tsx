@@ -28,7 +28,7 @@ import {
 } from '@/hooks/useAssessmentTools';
 import { useProfileGaps } from '@/components/common/ProfileGapBanner';
 import {
-  CATEGORY, TOOL_STATUS, defaultCopies, describeRequirement, normalizeUnitCode, papersFor, toolProgress,
+  CATEGORY, END_OF_SESSION_LABEL, TOOL_STATUS, defaultCopies, describeRequirement, normalizeUnitCode, papersFor, toolProgress,
   type AssessmentCategory, type PaperKind,
 } from '@/lib/assessment';
 import { sessionLabel, type SessionTerm } from '@/lib/sessions';
@@ -109,6 +109,9 @@ export default function MyAssessments() {
           tool={editing.tool}
           nextNumber={tools.filter((t) => t.unit_config_id === editing.unit.id && t.category === editing.category).length + 1}
           canEdit={!editing.tool || editing.tool.status === 'RETURNED' || (editing.tool.status === 'DRAFT' && open)}
+          eotsOpen={!!period?.eots_enabled}
+          eotsTaken={tools.some((t) => t.end_of_session && t.id !== editing.tool?.id
+            && (t.unit_config_id === editing.unit.id || (t.unit_code === editing.unit.unit_code && t.class_code === editing.unit.class_code)))}
           spare={settings?.spare_copies ?? 1}
         />
       )}
@@ -196,7 +199,7 @@ function UnitCard({ unit, details, tools, minimum, canAdd, onOpen }: {
                     className="flex w-full flex-col gap-1 px-3 py-2 text-left text-sm hover:bg-muted/50 sm:flex-row sm:items-center sm:gap-3">
                     <span className="font-semibold sm:w-12">{toolLabel(t)}</span>
                     <span className="min-w-0 text-muted-foreground sm:flex-1 sm:truncate">
-                      {t.administer_on ? `${day(t.administer_on)} · ` : ''}{t.candidates} candidates{t.special_printing ? ' · special printing' : ''}{t.covers ? ` · ${t.covers}` : ''}
+                      {t.administer_on ? `${day(t.administer_on)} · ` : ''}{t.end_of_session ? 'End of Training Session · ' : ''}{t.candidates} candidates{t.special_printing ? ' · special printing' : ''}{t.covers ? ` · ${t.covers}` : ''}
                     </span>
                     <Badge variant="outline" className={cn('w-fit',
                       st.tone === 'info' && 'border-sky-300 text-sky-800 dark:text-sky-200',
@@ -230,7 +233,7 @@ function UnitCard({ unit, details, tools, minimum, canAdd, onOpen }: {
 /** askPages: the page count couldn't be read from the file, so the trainer enters it. */
 type PaperState = { copies: number; touched: boolean; file: File | null; pages: number | null; askPages: boolean };
 
-function ToolDialog({ open, onOpenChange, unit, category, tool, nextNumber, canEdit, spare }: {
+function ToolDialog({ open, onOpenChange, unit, category, tool, nextNumber, canEdit, spare, eotsOpen, eotsTaken }: {
   open: boolean;
   onOpenChange: (o: boolean) => void;
   unit: UnitSessionConfigRow;
@@ -239,6 +242,8 @@ function ToolDialog({ open, onOpenChange, unit, category, tool, nextNumber, canE
   nextNumber: number;
   canEdit: boolean;
   spare: number;
+  eotsOpen: boolean;
+  eotsTaken: boolean;
 }) {
   const save = useSaveAssessmentTool();
   const del = useDeleteDraftTool();
@@ -246,6 +251,7 @@ function ToolDialog({ open, onOpenChange, unit, category, tool, nextNumber, canE
   const label = tool ? toolLabel(tool) : `${CATEGORY[category].code}${nextNumber}`;
   const [covers, setCovers] = useState(tool?.covers ?? '');
   const [special, setSpecial] = useState(tool?.special_printing ?? false);
+  const [eots, setEots] = useState(tool?.end_of_session ?? false);
   const [notes, setNotes] = useState(tool?.printing_notes ?? '');
   const [candidates, setCandidates] = useState<number | ''>(tool?.candidates ?? '');
   const [state, setState] = useState<Record<PaperKind, PaperState>>(() => Object.fromEntries(papers.map(({ kind }) => {
@@ -302,6 +308,7 @@ function ToolDialog({ open, onOpenChange, unit, category, tool, nextNumber, canE
       const saved = await save.mutateAsync({
         id: tool?.id, unit_config_id: unit.id, category, covers, special_printing: special, printing_notes: notes,
         candidates: Number(candidates), papers: input, submit,
+        ...(eotsOpen || tool?.end_of_session ? { end_of_session: eots } : {}),
       });
       toast({
         title: submit ? `${toolLabel(saved)} submitted` : `${toolLabel(saved)} saved as a draft`,
@@ -332,8 +339,8 @@ function ToolDialog({ open, onOpenChange, unit, category, tool, nextNumber, canE
               <Lock className="mt-0.5 h-4 w-4 shrink-0" />
               {tool.status === 'DRAFT'
                 ? 'Submissions are closed, so this draft can no longer be changed.'
-                : tool.status === 'VALIDATED'
-                  ? 'Passed validation. It is with the HOD for endorsement, so it can no longer be changed.'
+                : ['VALIDATED', 'HOD_ENDORSED', 'IQA_ENDORSED', 'ENDORSED'].includes(tool.status)
+                  ? `${TOOL_STATUS[tool.status].label}. It can no longer be changed.`
                   : tool.review_mode === 'MINOR_CHECK'
                     ? `Corrections submitted on ${day(tool.submitted_at)}. The Chair or Secretary is checking them.`
                     : `Submitted on ${day(tool.submitted_at)}. You can view it, but not change it.`}
@@ -412,6 +419,22 @@ function ToolDialog({ open, onOpenChange, unit, category, tool, nextNumber, canE
               </p>
             )}
           </div>
+
+          {(eotsOpen || tool?.end_of_session) && (
+            <div className="rounded-md border p-3">
+              <div className="flex items-start justify-between gap-3">
+                <div>
+                  <Label htmlFor="eots" className="text-sm font-medium">{END_OF_SESSION_LABEL}</Label>
+                  <p className="text-sm text-muted-foreground">
+                    {eotsTaken && !eots
+                      ? 'Another paper of this unit and class is already the End of Training Session paper.'
+                      : 'The complete paper covering the whole training session. One per unit and class; it counts like any other formative paper.'}
+                  </p>
+                </div>
+                <Switch id="eots" checked={eots} disabled={!canEdit || (eotsTaken && !eots) || (!eotsOpen && !eots)} onCheckedChange={setEots} />
+              </div>
+            </div>
+          )}
 
           <div className="rounded-md border p-3">
             <div className="flex items-start justify-between gap-3">

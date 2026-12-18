@@ -38,7 +38,14 @@ export interface AssessmentPeriod {
   status: 'OPEN' | 'CLOSED';
   notes: string | null;
   created_at: string;
+  /** Department formative timetable this term: not collected, optional, or needed before HOD endorsement. */
+  timetable_mode: TimetableMode;
+  /** End of Training Session papers allowed this term, with an optional window. */
+  eots_enabled: boolean;
+  eots_from: string | null;
+  eots_to: string | null;
 }
+export type TimetableMode = 'OFF' | 'OPTIONAL' | 'MANDATORY';
 
 export function useAssessmentSettings() {
   return useQuery({

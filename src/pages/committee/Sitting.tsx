@@ -27,7 +27,7 @@ import {
 } from '@/hooks/useSittings';
 import {
   CHECKLIST, CHECKLIST_PARTS, DECISIONS, DIMENSIONS, DOCUMENTS, QUICK_COMMENTS, decisionLabel, defaultDueDate,
-  suggestDecision, suggestedActions, toReviewData, type Decision, type ReviewData,
+  allInOrder, suggestDecision, suggestedActions, toReviewData, type Decision, type ReviewData,
 } from '@/lib/validation';
 
 const day = (iso: string | null | undefined) =>
@@ -383,6 +383,12 @@ function ReviewForm({ value: v, onChange, readOnly, toolId }: {
 
   return (
     <div className="space-y-3">
+      {!readOnly && (
+        <div className="flex flex-col gap-2 rounded-md border border-emerald-300 bg-emerald-50 p-3 text-sm dark:bg-emerald-950/30 sm:flex-row sm:items-center sm:justify-between">
+          <span>Nothing to correct? One tap answers everything Yes and records <span className="font-medium">No change</span>. Change any answer after if needed.</span>
+          <Button type="button" size="sm" className="shrink-0" onClick={() => onChange?.(allInOrder(v))}><CheckCircle2 className="mr-1 h-4 w-4" />All in order</Button>
+        </div>
+      )}
       <Step n={1} title="Documents availed">
         <ul className="space-y-1.5">
           {DOCUMENTS.map((d) => (

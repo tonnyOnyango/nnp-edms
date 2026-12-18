@@ -126,11 +126,12 @@ Deno.serve(async (req) => {
 
     const { data: r, error } = await admin.from("validation_reviews").select("*").eq("id", reviewId).single();
     if (error || !r) return json({ error: "Report not found." }, 404);
-    const [{ data: s }, { data: t }, { data: members }, { data: followups }] = await Promise.all([
+    const [{ data: s }, { data: t }, { data: members }, { data: followups }, { data: endorsements }] = await Promise.all([
       admin.from("validation_sittings").select("*, committee:validation_committees(name)").eq("id", r.sitting_id).single(),
       admin.from("assessment_tools").select("*").eq("id", r.tool_id).single(),
       admin.from("validation_sitting_members").select("*").eq("sitting_id", r.sitting_id),
       admin.from("validation_followups").select("*").eq("review_id", r.id).order("checked_at"),
+      admin.from("assessment_endorsements").select("*").eq("review_id", r.id).order("acted_at"),
     ]);
     if (!s || !t) return json({ error: "Report not found." }, 404);
     const { data: trainer } = await admin.from("profiles").select("full_name").eq("user_id", t.trainer_id).maybeSingle();
@@ -216,6 +217,14 @@ Deno.serve(async (req) => {
       const OUT: Record<string, string> = { PASSED: "Corrections accepted; forwarded to the HOD", RETURNED: "Returned to the trainer", FULL: "Sent for full re-validation" };
       d.table([{ label: "Date", w: 0.18 }, { label: "Checked by", w: 0.26 }, { label: "Outcome", w: 0.26 }, { label: "Note", w: 0.3 }],
         followups.map((f) => [day(f.checked_at), f.checked_by_name || "", OUT[f.outcome] || f.outcome, f.note || ""]));
+    }
+
+    if (endorsements?.length) {
+      d.heading("Endorsement");
+      const OFFICE: Record<string, string> = { HOD: "Head of Department", IQA: "IQAO", DP: "Deputy Principal (Academics)" };
+      d.table([{ label: "Date", w: 0.18 }, { label: "Office", w: 0.24 }, { label: "Name", w: 0.22 }, { label: "Action", w: 0.36 }],
+        endorsements.map((e) => [day(e.acted_at), OFFICE[e.stage] || e.stage, e.acted_by_name || "",
+          e.action === "ENDORSED" ? "Endorsed" : `Sent back for full re-validation: ${e.reason || ""}`]));
     }
 
     // Sign-off: names and signatures of the members present (no stamp).

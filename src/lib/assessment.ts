@@ -68,7 +68,7 @@ export function describeRequirement(type: UnitType | null | undefined, level: nu
 // --- Step 2: assessment tools submitted by trainers ---------------------------
 
 export type PaperKind = 'CANDIDATE_TOOL' | 'ASSESSOR_GUIDE' | 'CHECKLIST';
-export type ToolStatus = 'DRAFT' | 'SUBMITTED' | 'RETURNED' | 'VALIDATED';
+export type ToolStatus = 'DRAFT' | 'SUBMITTED' | 'RETURNED' | 'VALIDATED' | 'HOD_ENDORSED' | 'IQA_ENDORSED' | 'ENDORSED';
 
 export const PAPERS: Record<PaperKind, { label: string; hint: string }> = {
   CANDIDATE_TOOL: { label: "Candidate's tool", hint: 'The question paper, one per candidate' },
@@ -120,7 +120,11 @@ export const TOOL_STATUS: Record<ToolStatus, { label: string; tone: 'muted' | 'i
   SUBMITTED: { label: 'Waiting for the validation committee', tone: 'info' },
   RETURNED: { label: 'Returned for changes', tone: 'warn' },
   VALIDATED: { label: 'Passed validation, with the HOD for endorsement', tone: 'ok' },
+  HOD_ENDORSED: { label: 'Endorsed by the HOD, with the IQAO', tone: 'ok' },
+  IQA_ENDORSED: { label: 'Endorsed by the IQAO, with the Deputy Principal', tone: 'ok' },
+  ENDORSED: { label: 'Endorsed, with the Exam Office', tone: 'ok' },
 };
+export const END_OF_SESSION_LABEL = 'End of Training Session paper';
 
 /** Count of tools per category, and what is still short of the rule. */
 export function toolProgress(

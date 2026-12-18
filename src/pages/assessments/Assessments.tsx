@@ -16,7 +16,7 @@ import { useAcademicSessions } from '@/hooks/useAcademicSession';
 import { sessionLabel, type SessionTerm } from '@/lib/sessions';
 import {
   useAssessmentPeriods, useAssessmentSettings, useSavePeriod, useUpdateAssessmentSettings,
-  type AssessmentPeriod, type AssessmentSettings,
+  type AssessmentPeriod, type AssessmentSettings, type TimetableMode,
 } from '@/hooks/useAssessment';
 import { CATEGORY, categoriesFor, type UnitType } from '@/lib/assessment';
 
@@ -129,7 +129,7 @@ function PeriodsCard() {
         ) : (
           <ul className="divide-y rounded-lg border">
             {periods.map((p) => (
-              <li key={p.id} className="p-3 flex flex-col sm:flex-row sm:items-center gap-3">
+              <li key={p.id} className="p-3 flex flex-col xl:flex-row xl:items-center gap-3">
                 <div className="flex-1 min-w-0">
                   <p className="font-medium flex items-center gap-2 flex-wrap">
                     {p.title}
@@ -140,6 +140,7 @@ function PeriodsCard() {
                   </p>
                   {p.notes && <p className="text-sm text-muted-foreground mt-0.5">{p.notes}</p>}
                 </div>
+                <TermOptions p={p} />
                 <div className="flex items-center gap-2 flex-wrap">
                   <label className="flex items-center gap-2 text-sm text-muted-foreground">Closes
                     <Input type="date" className="h-9 w-[160px]" aria-label="Closing date" defaultValue={toDateInput(p.closes_at)}
@@ -187,22 +188,19 @@ function SettingsCard({ canEdit }: { canEdit: boolean }) {
   const { data: s, isLoading } = useAssessmentSettings();
   const update = useUpdateAssessmentSettings();
   const [form, setForm] = useState<AssessmentSettings | null>(null);
-  const [checklistText, setChecklistText] = useState('');
-  useEffect(() => { if (s) { setForm(s); setChecklistText((s.checklist || []).join('\n')); } }, [s]);
-  const dirty = useMemo(() => !!s && !!form && (JSON.stringify({ ...form, checklist: null }) !== JSON.stringify({ ...s, checklist: null }) || checklistText !== (s.checklist || []).join('\n')), [s, form, checklistText]);
+  useEffect(() => { if (s) setForm(s); }, [s]);
+  const dirty = useMemo(() => !!s && !!form && JSON.stringify(form) !== JSON.stringify(s), [s, form]);
   if (isLoading || !form) return null;
 
   const num = (k: keyof AssessmentSettings) => (e: React.ChangeEvent<HTMLInputElement>) => setForm({ ...form, [k]: Number(e.target.value) || 0 });
   const toggleLevel = (l: number) => setForm({ ...form, levels: form.levels.includes(l) ? form.levels.filter((x) => x !== l) : [...form.levels, l].sort() });
   const saveAll = async () => {
-    const checklist = checklistText.split('\n').map((x) => x.trim()).filter(Boolean);
     if (!form.levels.length) { toast({ title: 'Keep at least one level', variant: 'destructive' }); return; }
     if (form.minimum_committee_size < 3 || form.minimum_committee_size % 2 === 0) { toast({ title: 'Committee size must be an odd number, 3 or more', variant: 'destructive' }); return; }
-    if (!checklist.length) { toast({ title: 'The validation checklist needs at least one item', variant: 'destructive' }); return; }
     try {
       await update.mutateAsync({
         dp_stage_enabled: form.dp_stage_enabled, spare_copies: form.spare_copies,
-        minimum_per_category: form.minimum_per_category, minimum_committee_size: form.minimum_committee_size, levels: form.levels, checklist,
+        minimum_per_category: form.minimum_per_category, minimum_committee_size: form.minimum_committee_size, levels: form.levels,
       });
       toast({ title: 'Assessment settings saved' });
     } catch (e) {
@@ -239,11 +237,7 @@ function SettingsCard({ canEdit }: { canEdit: boolean }) {
               ))}
             </div>
           </div>
-          <div>
-            <Label>Validation checklist (one item per line)</Label>
-            <p className="text-sm text-muted-foreground">The committee answers each item for every paper, and the answers go into the validation report.</p>
-            <Textarea className="mt-1.5" rows={8} value={checklistText} onChange={(e) => setChecklistText(e.target.value)} />
-          </div>
+          <p className="text-sm text-muted-foreground">Validation committees use the checklist of the CDACC validation report (Parts A and B, the five principles of assessment), so every report has the same items.</p>
           {canEdit && (
             <Button onClick={saveAll} disabled={!dirty || update.isPending}>
               {update.isPending ? <Loader2 className="w-4 h-4 mr-1 animate-spin" /> : <Save className="w-4 h-4 mr-1" />}Save settings
@@ -252,5 +246,46 @@ function SettingsCard({ canEdit }: { canEdit: boolean }) {
         </fieldset>
       </CardContent>
     </Card>
+  );
+}
+
+const TIMETABLE_MODES = [
+  { key: 'OFF', label: 'Not collected' },
+  { key: 'OPTIONAL', label: 'Optional' },
+  { key: 'MANDATORY', label: 'Mandatory' },
+] as const;
+
+/** Per term: the department timetable and End of Training Session papers. */
+function TermOptions({ p }: { p: AssessmentPeriod }) {
+  const save = useSavePeriod();
+  const set = async (patch: Partial<AssessmentPeriod>, done: string) => {
+    try { await save.mutateAsync({ id: p.id, ...patch }); toast({ title: done }); }
+    catch (e) { toast({ title: 'Not saved', description: e instanceof Error ? e.message : String(e), variant: 'destructive' }); }
+  };
+  return (
+    <div className="flex flex-col gap-2 text-sm xl:w-[26rem]">
+      <label className="flex items-center justify-between gap-2">
+        <span className="text-muted-foreground">Department timetable</span>
+        <Select value={p.timetable_mode} onValueChange={(v) => set({ timetable_mode: v as TimetableMode },
+          v === 'MANDATORY' ? 'Timetable now mandatory: HODs upload it before endorsing' : v === 'OFF' ? 'Timetables not collected this term' : 'Timetable optional this term')}>
+          <SelectTrigger className="h-9 w-[150px]" aria-label="Department timetable"><SelectValue /></SelectTrigger>
+          <SelectContent>{TIMETABLE_MODES.map((m) => <SelectItem key={m.key} value={m.key}>{m.label}</SelectItem>)}</SelectContent>
+        </Select>
+      </label>
+      <label className="flex items-center justify-between gap-2">
+        <span className="text-muted-foreground">End of Training Session papers</span>
+        <Switch checked={p.eots_enabled} disabled={save.isPending} aria-label="End of Training Session papers"
+          onCheckedChange={(v) => set({ eots_enabled: v }, v ? 'End of Training Session papers open' : 'End of Training Session papers closed')} />
+      </label>
+      {p.eots_enabled && (
+        <div className="flex flex-wrap items-center justify-end gap-2">
+          <span className="text-muted-foreground">Sat between (optional)</span>
+          <Input type="date" className="h-9 w-[150px]" aria-label="End of Training Session from" defaultValue={p.eots_from ?? ''}
+            onBlur={(e) => { if ((e.target.value || null) !== p.eots_from) set({ eots_from: e.target.value || null }, 'Date saved'); }} />
+          <Input type="date" className="h-9 w-[150px]" aria-label="End of Training Session to" defaultValue={p.eots_to ?? ''}
+            onBlur={(e) => { if ((e.target.value || null) !== p.eots_to) set({ eots_to: e.target.value || null }, 'Date saved'); }} />
+        </div>
+      )}
+    </div>
   );
 }

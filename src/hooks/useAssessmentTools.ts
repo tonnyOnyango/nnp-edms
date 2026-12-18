@@ -50,6 +50,7 @@ export interface AssessmentTool {
   covers: string | null;
   special_printing: boolean;
   printing_notes: string | null;
+  end_of_session: boolean;
   administer_on: string | null;
   candidates: number;
   status: ToolStatus;
@@ -154,6 +155,8 @@ export interface SaveToolInput {
   special_printing: boolean;
   printing_notes: string;
   candidates: number;
+  /** End of Training Session paper (only when the term allows it). */
+  end_of_session?: boolean;
   papers: PaperInput[];
   submit: boolean;
 }
@@ -171,6 +174,7 @@ export function useSaveAssessmentTool() {
       const fields = {
         covers: input.covers, candidates: input.candidates,
         special_printing: input.special_printing, printing_notes: input.special_printing ? input.printing_notes : null,
+        ...(input.end_of_session === undefined ? {} : { end_of_session: input.end_of_session }),
       };
       if (!id) {
         const { data, error } = await db.from('assessment_tools')

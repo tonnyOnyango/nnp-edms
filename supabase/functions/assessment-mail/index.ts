@@ -32,16 +32,17 @@ function compose(row: Row, name: string) {
   if (row.kind === "RETURNED") {
     const paper = paperLine(p as Paper);
     const kind = p.decision === "MINOR" ? "minor" : "significant";
-    const title = p.again ? `${p.tool} returned again` : `${p.tool} returned by the validation committee`;
+    const title = p.returned_by ? `${p.tool} sent back by ${p.returned_by}`
+      : p.again ? `${p.tool} returned again` : `${p.tool} returned by the validation committee`;
     const comments: string[] = Array.isArray(p.comments) ? p.comments : [];
     const actions: string[] = Array.isArray(p.actions) ? p.actions : [];
     const next = p.decision === "MINOR"
       ? "Correct the paper and submit it again. The Chair or Secretary will check the corrections; no new sitting is needed."
       : "Rework the paper and submit it again. The committee will validate it again at its next sitting.";
     const html = layout(title, `${hello}
-<p>${p.again ? "The Chair or Secretary checked your corrections to" : `The validation committee met on ${esc(day(p.held_on))} and reviewed`} <b>${esc(paper)}</b>.
-It needs a <b>${kind} change</b>${p.due_on ? `, to be done by <b>${esc(day(p.due_on))}</b>` : ""}.</p>
-${comments.length ? `<p style="margin-bottom:0"><b>${p.again ? "Still to correct" : "Comments"}</b></p>${list(comments)}` : ""}
+<p>${p.returned_by ? `During endorsement, ${esc(p.returned_by)} sent back` : p.again ? "The Chair or Secretary checked your corrections to" : `The validation committee met on ${esc(day(p.held_on))} and reviewed`} <b>${esc(paper)}</b>.
+${p.returned_by ? "It needs correcting and will be validated again in full." : `It needs a <b>${kind} change</b>${p.due_on ? `, to be done by <b>${esc(day(p.due_on))}</b>` : ""}.`}</p>
+${comments.length ? `<p style="margin-bottom:0"><b>${p.returned_by ? "Reason" : p.again ? "Still to correct" : "Comments"}</b></p>${list(comments)}` : ""}
 ${actions.length ? `<p style="margin-bottom:0"><b>Action plan</b></p>${list(actions, true)}` : ""}
 <p>${esc(next)} The validation report is available on the paper.</p>${button}`);
     const text = [`Dear ${name || "colleague"},`, "", `${paper}: ${kind} change${p.due_on ? `, due ${day(p.due_on)}` : ""}.`,

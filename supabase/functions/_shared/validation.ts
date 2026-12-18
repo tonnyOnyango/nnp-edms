@@ -122,7 +122,8 @@ export interface ReviewData {
 }
 
 export const emptyReview = (): ReviewData => ({
-  documents: { tools: true, checklist: true }, checklist: {}, dimensions: {}, comments: [],
+  // Documents start as availed: the committee only marks what is missing.
+  documents: Object.fromEntries(DOCUMENTS.map((d) => [d.key, true])), checklist: {}, dimensions: {}, comments: [],
   decision: null, due_on: null, actions: [],
 });
 
@@ -175,6 +176,18 @@ export function suggestedActions(r: ReviewData): string[] {
     ...g.noItems.map((c) => c.action),
     ...g.notMet.map((d) => d.action),
   ];
+}
+
+/** Everything in order: all documents, every checklist item Yes, every principle met, no change. */
+export function allInOrder(r: ReviewData): ReviewData {
+  return {
+    ...r,
+    documents: Object.fromEntries(DOCUMENTS.map((d) => [d.key, true])),
+    checklist: Object.fromEntries(CHECKLIST.map((c) => [c.key, true])),
+    dimensions: Object.fromEntries(DIMENSIONS.map((d) => [d.key, true])),
+    comments: r.comments.length ? r.comments : [QUICK_COMMENTS.pass[0]],
+    decision: 'NO_CHANGE', due_on: null, actions: [],
+  };
 }
 
 /** A week from today, as yyyy-mm-dd (the usual time allowed for corrections). */

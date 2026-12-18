@@ -54,6 +54,7 @@ const superAdminItems: NavItem[] = [
 
 const examOfficerItems: NavItem[] = [
   { to: '/', icon: Home, label: 'Home' },
+  { to: '/assessments/endorse', icon: FileStack, label: 'Formative papers' },
   { to: '/assessments', icon: ClipboardCheck, label: 'Assessments' },
 ];
 
@@ -76,19 +77,27 @@ export const moreNavMap: Partial<Record<UserRole, NavItem[]>> = {
     { to: '/committee', icon: UsersRound, label: 'Validation committee', committeeOnly: true },
   ],
   HOD: [
+    { to: '/assessments/endorse', icon: Stamp, label: 'Endorse assessments' },
     { to: '/hod/committees', icon: UsersRound, label: 'Validation committees' },
     { to: '/committee', icon: UsersRound, label: 'My committee', committeeOnly: true },
     { to: '/assessments/mine', icon: ClipboardCheck, label: 'My assessments' },
     { to: '/archive', icon: FileArchive, label: 'Approved documents' },
   ],
   IQA: [
+    { to: '/assessments/endorse', icon: Stamp, label: 'Endorse assessments' },
+    { to: '/committee', icon: UsersRound, label: 'Validation committee', committeeOnly: true },
     { to: '/archive', icon: FileArchive, label: 'Approved documents' },
     { to: '/iqa/pack-capacity', icon: Gauge, label: 'Pack capacity' },
     { to: '/iqa/bulk-assign', icon: UsersRound, label: 'Bulk assign' },
   ],
+  DP_ACADEMICS: [
+    { to: '/assessments/endorse', icon: Stamp, label: 'Endorse assessments' },
+    { to: '/committee', icon: UsersRound, label: 'Validation committee', committeeOnly: true },
+  ],
   SUPER_ADMIN: [
     { to: '/admin/departments', icon: Building2, label: 'Departments' },
     { to: '/assessments', icon: ClipboardCheck, label: 'Assessments' },
+    { to: '/assessments/endorse', icon: FileStack, label: 'Formative papers' },
     { to: '/hod/committees', icon: UsersRound, label: 'Validation committees' },
     { to: '/archive', icon: FileArchive, label: 'Approved documents' },
     { to: '/admin/assignments', icon: ListChecks, label: 'Assignments' },
