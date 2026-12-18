@@ -22,6 +22,7 @@ import { useAuth } from '@/contexts/AuthContext';
 import { useCurrentSession } from '@/hooks/useAcademicSession';
 import { useWording } from '@/hooks/useAssessment';
 import { openTimetable } from '@/hooks/useEndorsement';
+import { ValidationReportButton } from '@/components/assessment/ValidationReportButton';
 import { PaperFiles } from '@/components/assessment/PaperFiles';
 import {
   downloadPrintPdf, logPaperDownload, sheetsOf, useIssuePaper, usePrintLog, usePrintRoom, useRecordPrinting, useSetPaperDates,
@@ -258,9 +259,14 @@ function PaperRow({ p, checked, onToggle, onAction, onCard }: {
           {(p.files || []).map((f) => `${f.kind === 'CANDIDATE_TOOL' ? "Candidate's tool" : f.kind === 'ASSESSOR_GUIDE' ? "Assessor's guide" : 'Checklist'} ${f.copies} × ${f.pages ?? '?'} p`).join(' · ')}
           {p.special_printing && p.printing_notes ? <span className="block font-medium text-amber-800 dark:text-amber-300">Special: {p.printing_notes}</span> : null}
         </p>
-        {p.files?.length ? (
-          <PaperFiles files={p.files} title={`${p.label} ${p.unit_code}`}
-            onOpen={(f) => void logPaperDownload(p.id, f.file_name).catch(() => undefined)} />
+        {p.files?.length || p.last_review_id ? (
+          <div className="flex flex-wrap items-center gap-2">
+            {p.files?.length ? (
+              <PaperFiles files={p.files} title={`${p.label} ${p.unit_code}`}
+                onOpen={(f) => void logPaperDownload(p.id, f.file_name).catch(() => undefined)} />
+            ) : null}
+            {p.last_review_id && <ValidationReportButton reviewId={p.last_review_id} name={`${p.label} ${p.unit_code} ${p.class_code}`} />}
+          </div>
         ) : null}
 
         <div className="flex flex-wrap items-center gap-2">
