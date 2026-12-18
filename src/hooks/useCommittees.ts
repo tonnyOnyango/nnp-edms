@@ -44,7 +44,11 @@ export interface MyCommittee {
   my_role: CommitteeRole;
   not_ready: string | null;
   members: CommitteeMember[];
-  papers: { id: string; label: string; unit_code: string; unit_name: string | null; class_code: string; submitted_at: string; mine: boolean }[];
+  papers: { id: string; label: string; unit_code: string; unit_name: string | null; class_code: string; submitted_at: string; mine: boolean; review_mode?: 'FULL' | 'MINOR_CHECK' }[];
+  /** The sitting in progress, if any. */
+  sitting?: { id: string; status: 'OPEN' | 'CLOSED'; held_on: string; venue: string; i_confirmed: boolean | null; i_present: boolean | null } | null;
+  last_venue?: string | null;
+  past?: { id: string; held_on: string; venue: string; papers: number }[];
 }
 
 /** Same rule as committee_not_ready_reason(): odd, at least the minimum, a Chair and a Secretary. */

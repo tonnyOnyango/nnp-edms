@@ -4,6 +4,7 @@ import { AlertTriangle, CalendarRange, CheckCircle2, Eye, FileText, Loader2, Loc
 import { PageHeader } from '@/components/common/PageHeader';
 import { PdfViewerDialog } from '@/components/common/PdfViewer';
 import { UnitTypeLevelChip } from '@/components/assessment/UnitTypeLevelFields';
+import { ReviewFeedback } from '@/components/assessment/ReviewFeedback';
 import { Card, CardContent } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -200,6 +201,7 @@ function UnitCard({ unit, details, tools, minimum, canAdd, onOpen }: {
                     <Badge variant="outline" className={cn('w-fit',
                       st.tone === 'info' && 'border-sky-300 text-sky-800 dark:text-sky-200',
                       st.tone === 'warn' && 'border-amber-400 text-amber-800 dark:text-amber-200',
+                      st.tone === 'ok' && 'border-emerald-400 text-emerald-800 dark:text-emerald-200',
                     )}>{st.label}</Badge>
                   </button>
                 </li>
@@ -330,8 +332,16 @@ function ToolDialog({ open, onOpenChange, unit, category, tool, nextNumber, canE
               <Lock className="mt-0.5 h-4 w-4 shrink-0" />
               {tool.status === 'DRAFT'
                 ? 'Submissions are closed, so this draft can no longer be changed.'
-                : `Submitted on ${day(tool.submitted_at)}. You can view it, but not change it.`}
+                : tool.status === 'VALIDATED'
+                  ? 'Passed validation. It is with the HOD for endorsement, so it can no longer be changed.'
+                  : tool.review_mode === 'MINOR_CHECK'
+                    ? `Corrections submitted on ${day(tool.submitted_at)}. The Chair or Secretary is checking them.`
+                    : `Submitted on ${day(tool.submitted_at)}. You can view it, but not change it.`}
             </div>
+          )}
+
+          {tool?.last_review_id && (
+            <ReviewFeedback toolId={tool.id} reviewId={tool.last_review_id} label={`${label} ${unit.unit_code} ${unit.class_code}`} status={tool.status} />
           )}
 
           <div className="grid gap-4 sm:grid-cols-2">
@@ -429,7 +439,7 @@ function ToolDialog({ open, onOpenChange, unit, category, tool, nextNumber, canE
               <div className="flex flex-col-reverse gap-2 sm:flex-row">
                 <Button type="button" variant="outline" disabled={busy || !detailsOk} onClick={() => run(false)}>Save as draft</Button>
                 <Button type="button" disabled={busy || !detailsOk || missing.length > 0 || noPages.length > 0} onClick={() => setConfirmSubmit(true)}>
-                  {save.isPending && <Loader2 className="mr-1 h-4 w-4 animate-spin" />}Submit for validation
+                  {save.isPending && <Loader2 className="mr-1 h-4 w-4 animate-spin" />}{tool?.status === 'RETURNED' ? 'Submit corrections' : 'Submit for validation'}
                 </Button>
               </div>
             </DialogFooter>

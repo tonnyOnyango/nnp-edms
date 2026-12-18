@@ -1,0 +1,103 @@
+// Sends the validation emails queued in assessment_mail_outbox:
+//   RETURNED: one email per returned paper (decision, comments, action plan, due date)
+//   PASSED:   one summary of the papers that passed and went to the HOD
+// Called by the app after a sitting is finalised or minor corrections are
+// checked (any signed-in user may ask: it only sends what is queued). An email
+// that failed is tried again on later calls, up to five times.
+
+import { createClient } from "npm:@supabase/supabase-js@2.95.0";
+import { esc, layout, mailConfigured, portalUrl, sendMail } from "../_shared/mail.ts";
+
+const cors = {
+  "Access-Control-Allow-Origin": "*",
+  "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type, x-cron-secret",
+};
+const json = (p: unknown, s = 200) => new Response(JSON.stringify(p), { status: s, headers: { ...cors, "Content-Type": "application/json" } });
+const MAX_ATTEMPTS = 5;
+
+type Paper = { tool: string; unit_code: string; unit_name: string | null; class_code: string };
+type Row = { id: string; to_user: string; kind: "RETURNED" | "PASSED"; payload: Record<string, any>; attempts: number }; // deno-lint-ignore-line no-explicit-any
+
+const day = (iso: string | null | undefined) =>
+  iso ? new Date(`${String(iso).slice(0, 10)}T00:00:00Z`).toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric", timeZone: "UTC" }) : "";
+const paperLine = (p: Paper) => `${p.tool} · ${p.unit_code}${p.unit_name ? ` ${p.unit_name}` : ""} · Class ${p.class_code}`;
+const list = (items: string[], ordered = false) =>
+  items.length ? `<${ordered ? "ol" : "ul"} style="margin:4px 0 12px;padding-left:20px">${items.map((i) => `<li>${esc(i)}</li>`).join("")}</${ordered ? "ol" : "ul"}>` : "";
+
+function compose(row: Row, name: string) {
+  const link = `${portalUrl()}/assessments/mine`;
+  const p = row.payload;
+  const hello = `<p>Dear ${esc(name || "colleague")},</p>`;
+  const button = `<p><a href="${esc(link)}" style="display:inline-block;background:#0f4c81;color:#fff;text-decoration:none;padding:8px 14px;border-radius:6px">Open my assessments</a></p>`;
+  if (row.kind === "RETURNED") {
+    const paper = paperLine(p as Paper);
+    const kind = p.decision === "MINOR" ? "minor" : "significant";
+    const title = p.again ? `${p.tool} returned again` : `${p.tool} returned by the validation committee`;
+    const comments: string[] = Array.isArray(p.comments) ? p.comments : [];
+    const actions: string[] = Array.isArray(p.actions) ? p.actions : [];
+    const next = p.decision === "MINOR"
+      ? "Correct the paper and submit it again. The Chair or Secretary will check the corrections; no new sitting is needed."
+      : "Rework the paper and submit it again. The committee will validate it again at its next sitting.";
+    const html = layout(title, `${hello}
+<p>${p.again ? "The Chair or Secretary checked your corrections to" : `The validation committee met on ${esc(day(p.held_on))} and reviewed`} <b>${esc(paper)}</b>.
+It needs a <b>${kind} change</b>${p.due_on ? `, to be done by <b>${esc(day(p.due_on))}</b>` : ""}.</p>
+${comments.length ? `<p style="margin-bottom:0"><b>${p.again ? "Still to correct" : "Comments"}</b></p>${list(comments)}` : ""}
+${actions.length ? `<p style="margin-bottom:0"><b>Action plan</b></p>${list(actions, true)}` : ""}
+<p>${esc(next)} The validation report is available on the paper.</p>${button}`);
+    const text = [`Dear ${name || "colleague"},`, "", `${paper}: ${kind} change${p.due_on ? `, due ${day(p.due_on)}` : ""}.`,
+      ...(comments.length ? ["", p.again ? "Still to correct:" : "Comments:", ...comments.map((c) => `- ${c}`)] : []),
+      ...(actions.length ? ["", "Action plan:", ...actions.map((a, i) => `${i + 1}. ${a}`)] : []),
+      "", next, link].join("\n");
+    return { subject: `${title}: ${p.unit_code}`, html, text };
+  }
+  const papers: Paper[] = Array.isArray(p.papers) ? p.papers : [];
+  const n = papers.length;
+  const title = `${n} paper${n === 1 ? "" : "s"} passed validation`;
+  const intro = p.corrections
+    ? "Your corrections were accepted. This paper passed validation and has been pushed to the HOD for endorsement:"
+    : `The validation committee met on ${day(p.held_on)}. These papers passed validation and have been pushed to the HOD for endorsement:`;
+  const html = layout(title, `${hello}<p>${esc(intro)}</p>${list(papers.map(paperLine))}<p>No action is needed from you. The validation reports are available on each paper.</p>${button}`);
+  const text = [`Dear ${name || "colleague"},`, "", intro, ...papers.map((x) => `- ${paperLine(x)}`), "", "No action is needed from you.", link].join("\n");
+  return { subject: title, html, text };
+}
+
+Deno.serve(async (req) => {
+  if (req.method === "OPTIONS") return new Response("ok", { headers: cors });
+  const admin = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!);
+
+  // Either the scheduled task or any signed-in user.
+  const cronSecret = Deno.env.get("CRON_SECRET");
+  const byCron = !!cronSecret && req.headers.get("x-cron-secret") === cronSecret;
+  if (!byCron) {
+    const auth = req.headers.get("Authorization") || "";
+    const { data, error } = await admin.auth.getUser(auth.replace(/^Bearer\s+/i, ""));
+    if (error || !data.user) return json({ error: "Sign in first." }, 401);
+  }
+
+  // Without email set up, leave everything queued for when it is.
+  if (!mailConfigured()) return json({ sent: 0, skipped: 0, failed: 0, waiting: "email is not set up" });
+
+  const { data: rows, error } = await admin.from("assessment_mail_outbox")
+    .select("id, to_user, kind, payload, attempts").is("sent_at", null).lt("attempts", MAX_ATTEMPTS)
+    .order("created_at").limit(100);
+  if (error) return json({ error: error.message }, 500);
+
+  const result = { sent: 0, skipped: 0, failed: 0 };
+  for (const row of (rows || []) as Row[]) {
+    // Claim the row so two callers never send the same email.
+    const { data: claimed } = await admin.from("assessment_mail_outbox")
+      .update({ attempts: row.attempts + 1 }).eq("id", row.id).eq("attempts", row.attempts).is("sent_at", null).select("id");
+    if (!claimed?.length) continue;
+    const { data: person } = await admin.from("profiles").select("full_name, email").eq("user_id", row.to_user).maybeSingle();
+    const m = compose(row, person?.full_name || "");
+    const r = await sendMail({ to: person?.email || "", ...m });
+    if (r.ok || r.skipped === "demo address" || r.skipped === "no address") {
+      await admin.from("assessment_mail_outbox").update({ sent_at: new Date().toISOString(), error: r.ok ? null : r.skipped }).eq("id", row.id);
+      if (r.ok) result.sent++; else result.skipped++;
+    } else {
+      await admin.from("assessment_mail_outbox").update({ error: r.error || r.skipped || "not sent" }).eq("id", row.id);
+      result.failed++;
+    }
+  }
+  return json(result);
+});

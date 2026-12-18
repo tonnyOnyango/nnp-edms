@@ -15,6 +15,7 @@ import { Loader2, Save, Upload, CheckCircle2, AlertCircle, Trash2 } from 'lucide
 import { SignatureCreator } from '@/components/common/SignatureCreator';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { useDepartments } from '@/hooks/useDepartments';
+import { useIsCommitteeMember } from '@/hooks/useCommittees';
 
 export default function ProfileSettings() {
   const { active: DEPARTMENTS, sectionsOf } = useDepartments();
@@ -39,6 +40,8 @@ export default function ProfileSettings() {
   const stampInputRef = useRef<HTMLInputElement>(null);
 
   const isApprover = currentUser?.roles.some(r => r === 'HOD' || r === 'DP_ACADEMICS' || r === 'IQA');
+  // Committee members sign validation reports (signature only, no stamp).
+  const onCommittee = useIsCommitteeMember();
 
   const resolvePreview = async (value: string | null): Promise<string | null> => {
     if (!value) return null;
@@ -179,7 +182,7 @@ export default function ProfileSettings() {
   // Approval readiness summary
   const sigReady = !!signatureUrl;
   const stampReady = !!stampUrl;
-  const ready = sigReady && (!stampRequired || stampReady);
+  const ready = sigReady && (!isApprover || !stampRequired || stampReady);
 
   return (
     <div className="space-y-4">
@@ -276,13 +279,16 @@ export default function ProfileSettings() {
         </CardContent>
       </Card>
 
-      {isApprover && (
+      {(isApprover || onCommittee) && (
         <Card>
           <CardContent className="pt-6 space-y-5">
             <div className="flex items-start justify-between gap-2">
               <div>
-                <h3 className="font-semibold text-sm">Signature & Stamp</h3>
-                <p className="text-xs text-muted-foreground mt-0.5">Used when you approve, verify, or archive documents.</p>
+                <h3 className="font-semibold text-sm">{isApprover ? 'Signature & Stamp' : 'Signature'}</h3>
+                <p className="text-xs text-muted-foreground mt-0.5">
+                  {isApprover ? 'Used when you approve, verify, or archive documents.' : ''}
+                  {onCommittee ? `${isApprover ? ' Also placed' : 'Placed'} on the validation reports of your committee's sittings, once you confirm them.` : ''}
+                </p>
               </div>
               {ready ? (
                 <Badge variant="default" className="gap-1"><CheckCircle2 className="w-3 h-3" /> Ready</Badge>
@@ -336,7 +342,7 @@ export default function ProfileSettings() {
 
             {/* Stamp settings — per-document-type policy controls when stamp is mandatory.
                 The approver can still upload/replace/remove a stamp image. */}
-            <div className="space-y-2 border-t pt-4">
+            {isApprover && <div className="space-y-2 border-t pt-4">
               <div className="flex items-center justify-between gap-2">
                 <Label className="flex flex-col">
                   <span>Use signature-only when policy allows</span>
@@ -375,12 +381,13 @@ export default function ProfileSettings() {
               <p className="text-[0.6875rem] text-muted-foreground">
                 Document types that require a stamp will still need one regardless of this toggle.
               </p>
-            </div>
+            </div>}
 
             {!ready && (
               <div className="rounded border border-amber-500/40 bg-amber-500/10 text-amber-900 dark:text-amber-200 text-xs p-2">
                 {!sigReady
-                  ? 'Add a signature to unlock the “Sign & Approve” action. Quick Verify uses it too.'
+                  ? (isApprover ? 'Add a signature to unlock the “Sign & Approve” action. Quick Verify uses it too.'
+                    : 'Add your signature. Without it, validation reports show your name and the date you confirmed.')
                   : 'Upload a stamp — some document types require one. Super Admin can allow signature-only per document type in Approval Policies.'}
               </div>
             )}

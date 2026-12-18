@@ -68,7 +68,7 @@ export function describeRequirement(type: UnitType | null | undefined, level: nu
 // --- Step 2: assessment tools submitted by trainers ---------------------------
 
 export type PaperKind = 'CANDIDATE_TOOL' | 'ASSESSOR_GUIDE' | 'CHECKLIST';
-export type ToolStatus = 'DRAFT' | 'SUBMITTED' | 'RETURNED';
+export type ToolStatus = 'DRAFT' | 'SUBMITTED' | 'RETURNED' | 'VALIDATED';
 
 export const PAPERS: Record<PaperKind, { label: string; hint: string }> = {
   CANDIDATE_TOOL: { label: "Candidate's tool", hint: 'The question paper, one per candidate' },
@@ -115,10 +115,11 @@ export function defaultCopies(kind: PaperKind, candidates: number, spare = 1): n
   return 1;
 }
 
-export const TOOL_STATUS: Record<ToolStatus, { label: string; tone: 'muted' | 'info' | 'warn' }> = {
+export const TOOL_STATUS: Record<ToolStatus, { label: string; tone: 'muted' | 'info' | 'warn' | 'ok' }> = {
   DRAFT: { label: 'Draft, not submitted', tone: 'muted' },
   SUBMITTED: { label: 'Waiting for the validation committee', tone: 'info' },
   RETURNED: { label: 'Returned for changes', tone: 'warn' },
+  VALIDATED: { label: 'Passed validation, with the HOD for endorsement', tone: 'ok' },
 };
 
 /** Count of tools per category, and what is still short of the rule. */

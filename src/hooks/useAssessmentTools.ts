@@ -53,6 +53,8 @@ export interface AssessmentTool {
   administer_on: string | null;
   candidates: number;
   status: ToolStatus;
+  review_mode: 'FULL' | 'MINOR_CHECK';
+  last_review_id: string | null;
   submitted_at: string | null;
   created_at: string;
   papers: ToolPaper[];

@@ -28,6 +28,7 @@ import Assessments from "./pages/assessments/Assessments";
 import MyAssessments from "./pages/assessments/MyAssessments";
 import Committees from "./pages/hod/Committees";
 import MyCommittee from "./pages/committee/MyCommittee";
+import Sitting from "./pages/committee/Sitting";
 import SystemBackups from "./pages/admin/SystemBackups";
 import ApprovalPolicies from "./pages/admin/ApprovalPolicies";
 import AuditLog from "./pages/admin/AuditLog";
@@ -127,6 +128,7 @@ function ProtectedRoutes() {
         <Route path="/assessments/mine" element={<MyAssessments />} />
         <Route path="/hod/committees" element={<Committees />} />
         <Route path="/committee" element={<MyCommittee />} />
+        <Route path="/committee/sitting/:id" element={<Sitting />} />
         <Route path="/reports" element={<Reports />} />
         <Route path="/profile" element={<ProfileSettings />} />
         <Route path="/notifications" element={<Notifications />} />
