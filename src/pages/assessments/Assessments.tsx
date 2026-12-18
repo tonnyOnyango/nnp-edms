@@ -273,13 +273,13 @@ function TermOptions({ p }: { p: AssessmentPeriod }) {
         </Select>
       </label>
       <label className="flex items-center justify-between gap-2">
-        <span className="text-muted-foreground">End of Training Session papers</span>
+        <span className="text-muted-foreground">End of Training Session submissions</span>
         <Switch checked={p.eots_enabled} disabled={save.isPending} aria-label="End of Training Session papers"
-          onCheckedChange={(v) => set({ eots_enabled: v }, v ? 'End of Training Session papers open' : 'End of Training Session papers closed')} />
+          onCheckedChange={(v) => set({ eots_enabled: v }, v ? 'End of Training Session submissions open' : 'End of Training Session submissions closed')} />
       </label>
       {p.eots_enabled && (
         <div className="flex flex-wrap items-center justify-end gap-2">
-          <span className="text-muted-foreground">Sat between (optional)</span>
+          <span className="text-muted-foreground">Trainers submit between (optional)</span>
           <Input type="date" className="h-9 w-[150px]" aria-label="End of Training Session from" defaultValue={p.eots_from ?? ''}
             onBlur={(e) => { if ((e.target.value || null) !== p.eots_from) set({ eots_from: e.target.value || null }, 'Date saved'); }} />
           <Input type="date" className="h-9 w-[150px]" aria-label="End of Training Session to" defaultValue={p.eots_to ?? ''}

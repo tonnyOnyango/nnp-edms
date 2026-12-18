@@ -35,6 +35,10 @@ import { sessionLabel, type SessionTerm } from '@/lib/sessions';
 
 const day = (iso: string | null | undefined) =>
   iso ? new Date(iso.length === 10 ? `${iso}T00:00:00` : iso).toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' }) : '';
+const today = () => new Date().toLocaleDateString('en-CA');
+/** End of Training Session submissions open now (set by the Exam Office). */
+const isEotsOpen = (p: AssessmentPeriod | undefined) =>
+  !!p?.eots_enabled && (!p.eots_from || p.eots_from <= today()) && (!p.eots_to || p.eots_to >= today());
 const isOpen = (p: AssessmentPeriod | undefined) =>
   !!p && p.status === 'OPEN' && new Date(p.opens_at) <= new Date() && (!p.closes_at || new Date(p.closes_at) >= new Date());
 
@@ -52,7 +56,8 @@ export default function MyAssessments() {
   const open = isOpen(period);
   const minimum = settings?.minimum_per_category ?? 3;
 
-  const [editing, setEditing] = useState<{ unit: UnitSessionConfigRow; category: AssessmentCategory; tool: AssessmentTool | null } | null>(null);
+  const eotsOpen = isEotsOpen(period);
+  const [editing, setEditing] = useState<{ unit: UnitSessionConfigRow; category: AssessmentCategory; tool: AssessmentTool | null; eots: boolean } | null>(null);
 
   if (sessionLoading || unitsLoading || toolsLoading) {
     return <div className="flex justify-center py-12"><Loader2 className="h-6 w-6 animate-spin text-muted-foreground" /></div>;
@@ -66,6 +71,12 @@ export default function MyAssessments() {
       />
 
       <PeriodNotice period={period} open={open} />
+      {eotsOpen && period && (
+        <div className="flex items-start gap-2 rounded-lg border border-violet-300 bg-violet-50 p-3 text-sm text-violet-950 dark:bg-violet-950 dark:text-violet-100">
+          <CalendarRange className="mt-0.5 h-4 w-4 shrink-0" aria-hidden />
+          <span><strong>Open for End of Training Session papers</strong>{period.eots_to ? ` until ${day(period.eots_to)}` : ''}. Add one complete paper for each unit and class, covering the whole training session. It counts like any other formative paper.</span>
+        </div>
+      )}
 
       {gap && gap !== 'unknown' && (
         <Card className="border-sky-300 bg-sky-50 dark:bg-sky-950">
@@ -94,7 +105,8 @@ export default function MyAssessments() {
             tools={tools.filter((t) => t.unit_config_id === u.id || (t.unit_code === u.unit_code && t.class_code === u.class_code))}
             minimum={minimum}
             canAdd={open && !gap}
-            onOpen={(category, tool) => setEditing({ unit: u, category, tool })}
+            canAddEots={eotsOpen && !gap}
+            onOpen={(category, tool, eots = false) => setEditing({ unit: u, category, tool, eots: tool ? tool.end_of_session : eots })}
           />
         ))
       )}
@@ -108,10 +120,8 @@ export default function MyAssessments() {
           category={editing.category}
           tool={editing.tool}
           nextNumber={tools.filter((t) => t.unit_config_id === editing.unit.id && t.category === editing.category).length + 1}
-          canEdit={!editing.tool || editing.tool.status === 'RETURNED' || (editing.tool.status === 'DRAFT' && open)}
-          eotsOpen={!!period?.eots_enabled}
-          eotsTaken={tools.some((t) => t.end_of_session && t.id !== editing.tool?.id
-            && (t.unit_config_id === editing.unit.id || (t.unit_code === editing.unit.unit_code && t.class_code === editing.unit.class_code)))}
+          canEdit={!editing.tool || editing.tool.status === 'RETURNED' || (editing.tool.status === 'DRAFT' && (editing.eots ? eotsOpen : open))}
+          eots={editing.eots}
           spare={settings?.spare_copies ?? 1}
         />
       )}
@@ -141,14 +151,16 @@ function PeriodNotice({ period, open }: { period: AssessmentPeriod | undefined; 
   );
 }
 
-function UnitCard({ unit, details, tools, minimum, canAdd, onOpen }: {
+function UnitCard({ unit, details, tools, minimum, canAdd, canAddEots, onOpen }: {
   unit: UnitSessionConfigRow;
   details?: { unit_type: string; level: number };
   tools: AssessmentTool[];
   minimum: number;
   canAdd: boolean;
-  onOpen: (category: AssessmentCategory, tool: AssessmentTool | null) => void;
+  canAddEots: boolean;
+  onOpen: (category: AssessmentCategory, tool: AssessmentTool | null, eots?: boolean) => void;
 }) {
+  const hasEots = tools.some((t) => t.end_of_session);
   const type = details?.unit_type as 'BASIC' | 'COMMON' | 'CORE' | undefined;
   const submitted = tools.filter((t) => t.status !== 'DRAFT');
   const prog = toolProgress(type, details?.level, submitted, minimum);
@@ -213,9 +225,9 @@ function UnitCard({ unit, details, tools, minimum, canAdd, onOpen }: {
           </ul>
         )}
 
-        {details && canAdd && (
+        {details && (canAdd || (canAddEots && !hasEots)) && (
           <div className="flex flex-wrap gap-2">
-            {prog.cats.map((c) => {
+            {canAdd && prog.cats.map((c) => {
               const n = tools.filter((t) => t.category === c).length + 1;
               return (
                 <Button key={c} size="sm" variant="outline" onClick={() => onOpen(c, null)}>
@@ -223,6 +235,11 @@ function UnitCard({ unit, details, tools, minimum, canAdd, onOpen }: {
                 </Button>
               );
             })}
+            {canAddEots && !hasEots && prog.cats.map((c) => (
+              <Button key={`eots-${c}`} size="sm" variant="outline" className="border-violet-400" onClick={() => onOpen(c, null, true)}>
+                <Plus className="mr-1 h-4 w-4" />Add End of Training Session paper{prog.cats.length > 1 ? ` (${CATEGORY[c].label.toLowerCase()})` : ''}
+              </Button>
+            ))}
           </div>
         )}
       </CardContent>
@@ -233,7 +250,7 @@ function UnitCard({ unit, details, tools, minimum, canAdd, onOpen }: {
 /** askPages: the page count couldn't be read from the file, so the trainer enters it. */
 type PaperState = { copies: number; touched: boolean; file: File | null; pages: number | null; askPages: boolean };
 
-function ToolDialog({ open, onOpenChange, unit, category, tool, nextNumber, canEdit, spare, eotsOpen, eotsTaken }: {
+function ToolDialog({ open, onOpenChange, unit, category, tool, nextNumber, canEdit, spare, eots }: {
   open: boolean;
   onOpenChange: (o: boolean) => void;
   unit: UnitSessionConfigRow;
@@ -242,8 +259,8 @@ function ToolDialog({ open, onOpenChange, unit, category, tool, nextNumber, canE
   nextNumber: number;
   canEdit: boolean;
   spare: number;
-  eotsOpen: boolean;
-  eotsTaken: boolean;
+  /** An End of Training Session paper (fixed when it is added). */
+  eots: boolean;
 }) {
   const save = useSaveAssessmentTool();
   const del = useDeleteDraftTool();
@@ -251,7 +268,6 @@ function ToolDialog({ open, onOpenChange, unit, category, tool, nextNumber, canE
   const label = tool ? toolLabel(tool) : `${CATEGORY[category].code}${nextNumber}`;
   const [covers, setCovers] = useState(tool?.covers ?? '');
   const [special, setSpecial] = useState(tool?.special_printing ?? false);
-  const [eots, setEots] = useState(tool?.end_of_session ?? false);
   const [notes, setNotes] = useState(tool?.printing_notes ?? '');
   const [candidates, setCandidates] = useState<number | ''>(tool?.candidates ?? '');
   const [state, setState] = useState<Record<PaperKind, PaperState>>(() => Object.fromEntries(papers.map(({ kind }) => {
@@ -308,7 +324,7 @@ function ToolDialog({ open, onOpenChange, unit, category, tool, nextNumber, canE
       const saved = await save.mutateAsync({
         id: tool?.id, unit_config_id: unit.id, category, covers, special_printing: special, printing_notes: notes,
         candidates: Number(candidates), papers: input, submit,
-        ...(eotsOpen || tool?.end_of_session ? { end_of_session: eots } : {}),
+        ...(!tool && eots ? { end_of_session: true } : {}),
       });
       toast({
         title: submit ? `${toolLabel(saved)} submitted` : `${toolLabel(saved)} saved as a draft`,
@@ -327,7 +343,7 @@ function ToolDialog({ open, onOpenChange, unit, category, tool, nextNumber, canE
       <Dialog open={open} onOpenChange={onOpenChange}>
         <DialogContent className="max-h-[92vh] max-w-2xl overflow-y-auto">
           <DialogHeader>
-            <DialogTitle>{label} · {CATEGORY[category].label} assessment</DialogTitle>
+            <DialogTitle>{label} · {eots ? END_OF_SESSION_LABEL : `${CATEGORY[category].label} assessment`}</DialogTitle>
             <DialogDescription>
               {unit.unit_code}{unit.unit_name ? ` · ${unit.unit_name}` : ''} · Class {unit.class_code}
               {tool && <> · <span className="font-medium">{TOOL_STATUS[tool.status].label}</span></>}
@@ -420,20 +436,10 @@ function ToolDialog({ open, onOpenChange, unit, category, tool, nextNumber, canE
             )}
           </div>
 
-          {(eotsOpen || tool?.end_of_session) && (
-            <div className="rounded-md border p-3">
-              <div className="flex items-start justify-between gap-3">
-                <div>
-                  <Label htmlFor="eots" className="text-sm font-medium">{END_OF_SESSION_LABEL}</Label>
-                  <p className="text-sm text-muted-foreground">
-                    {eotsTaken && !eots
-                      ? 'Another paper of this unit and class is already the End of Training Session paper.'
-                      : 'The complete paper covering the whole training session. One per unit and class; it counts like any other formative paper.'}
-                  </p>
-                </div>
-                <Switch id="eots" checked={eots} disabled={!canEdit || (eotsTaken && !eots) || (!eotsOpen && !eots)} onCheckedChange={setEots} />
-              </div>
-            </div>
+          {eots && (
+            <p className="rounded-md border border-violet-300 bg-violet-50 p-3 text-sm text-violet-950 dark:bg-violet-950 dark:text-violet-100">
+              <strong>{END_OF_SESSION_LABEL}.</strong> The complete paper covering the whole training session. It counts like any other formative paper.
+            </p>
           )}
 
           <div className="rounded-md border p-3">
