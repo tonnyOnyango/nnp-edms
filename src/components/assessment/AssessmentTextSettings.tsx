@@ -218,18 +218,18 @@ export function TemplateCard({ canEdit }: { canEdit: boolean }) {
             hint="Each item is answered Yes or No. A No suggests its action; a No on a minor item alone suggests a minor change.">
             {t.parts.map((p, pi) => (
               <div key={pi} className="space-y-2 rounded-md border p-2">
-                <div className="flex items-center gap-2">
-                  <Input value={p.title} aria-label="Part title" placeholder="Part title" onChange={(e) => setPart(pi, { title: e.target.value })} className="font-medium" />
+                <div className="flex flex-wrap items-center justify-end gap-2 sm:flex-nowrap">
+                  <Input value={p.title} aria-label="Part title" placeholder="Part title" onChange={(e) => setPart(pi, { title: e.target.value })} className="w-full font-medium sm:w-auto sm:flex-1" />
                   <RowTools i={pi} n={t.parts.length} label={p.title || 'part'} onMove={(by) => setT({ ...t, parts: move(t.parts, pi, by) })} onRemove={() => setT({ ...t, parts: t.parts.filter((_, j) => j !== pi) })} />
                 </div>
                 {p.items.map((it, ii) => (
                   <div key={it.key} className="space-y-1.5 rounded-md bg-muted/40 p-2">
-                    <div className="flex items-center gap-2">
+                    <div className="flex flex-wrap items-center justify-end gap-2 sm:flex-nowrap">
                       <span className="w-8 shrink-0 text-sm text-muted-foreground">{itemNumber(pi, ii)}</span>
-                      <Input value={it.text} aria-label="Checklist item" placeholder="What the committee checks" onChange={(e) => setItem(pi, ii, { text: e.target.value })} />
+                      <Input className="min-w-0 flex-1 basis-[calc(100%-2.5rem)] sm:basis-auto" value={it.text} aria-label="Checklist item" placeholder="What the committee checks" onChange={(e) => setItem(pi, ii, { text: e.target.value })} />
                       <RowTools i={ii} n={p.items.length} label={it.text || 'item'} onMove={(by) => setPart(pi, { items: move(p.items, ii, by) })} onRemove={() => setPart(pi, { items: p.items.filter((_, j) => j !== ii) })} />
                     </div>
-                    <div className="flex flex-col gap-2 pl-10 sm:flex-row sm:items-center">
+                    <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:pl-10">
                       <Input value={it.action} aria-label="Suggested action when No" placeholder="Suggested action when the answer is No" onChange={(e) => setItem(pi, ii, { action: e.target.value })} className="sm:flex-1" />
                       <label className="flex shrink-0 items-center gap-2 text-sm"><Switch checked={it.minor} onCheckedChange={(v) => setItem(pi, ii, { minor: v })} />Minor</label>
                     </div>
@@ -244,8 +244,8 @@ export function TemplateCard({ canEdit }: { canEdit: boolean }) {
           <Block title={`Quality of the tool (${t.dimensions.length} principles)`} hint="Each is marked Met or Not met, with a line for each.">
             {t.dimensions.map((d, i) => (
               <div key={d.key} className="space-y-1.5 rounded-md border p-2">
-                <div className="flex items-center gap-2">
-                  <Input value={d.label} aria-label="Principle" placeholder="Principle" className="font-medium" onChange={(e) => setDim(i, { label: e.target.value })} />
+                <div className="flex flex-wrap items-center justify-end gap-2 sm:flex-nowrap">
+                  <Input value={d.label} aria-label="Principle" placeholder="Principle" className="w-full font-medium sm:w-auto sm:flex-1" onChange={(e) => setDim(i, { label: e.target.value })} />
                   <RowTools i={i} n={t.dimensions.length} label={d.label || 'principle'} onMove={(by) => setT({ ...t, dimensions: move(t.dimensions, i, by) })} onRemove={() => setT({ ...t, dimensions: t.dimensions.filter((_, j) => j !== i) })} />
                 </div>
                 <Input value={d.met} aria-label="When met" placeholder="When met" onChange={(e) => setDim(i, { met: e.target.value })} />
