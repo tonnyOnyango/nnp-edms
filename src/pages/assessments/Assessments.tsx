@@ -20,6 +20,7 @@ import {
 } from '@/hooks/useAssessment';
 import { CATEGORY, categoriesFor, type UnitType } from '@/lib/assessment';
 import { TemplateCard, WordingCard } from '@/components/assessment/AssessmentTextSettings';
+import { UNIT_DOC_CHOICES } from '@/hooks/useUnitDocuments';
 
 const LEVEL_CHOICES = [3, 4, 5, 6, 7];
 const day = (iso: string | null) => (iso ? new Date(iso).toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' }) : '');
@@ -204,6 +205,7 @@ function SettingsCard({ canEdit }: { canEdit: boolean }) {
       await update.mutateAsync({
         dp_stage_enabled: form.dp_stage_enabled, spare_copies: form.spare_copies,
         minimum_per_category: form.minimum_per_category, minimum_committee_size: form.minimum_committee_size, levels: form.levels,
+        required_unit_docs: form.required_unit_docs,
       });
       toast({ title: 'Assessment settings saved' });
     } catch (e) {
@@ -226,6 +228,17 @@ function SettingsCard({ canEdit }: { canEdit: boolean }) {
             </span>
             <Switch checked={form.dp_stage_enabled} onCheckedChange={(v) => setForm({ ...form, dp_stage_enabled: v })} disabled={!canEdit} />
           </label>
+          <div className="rounded-lg border p-3 space-y-2">
+            <span className="font-medium block">Unit documents before formative assessments</span>
+            <span className="text-sm text-muted-foreground block">A trainer adds and submits formative assessments for a unit only after uploading these for the unit this term (any state but rejected).</span>
+            {UNIT_DOC_CHOICES.map((d) => (
+              <label key={d} className="flex items-center justify-between gap-4 text-sm">
+                <span>{d}</span>
+                <Switch checked={form.required_unit_docs.includes(d)} disabled={!canEdit}
+                  onCheckedChange={(v) => setForm({ ...form, required_unit_docs: v ? UNIT_DOC_CHOICES.filter((x) => x === d || form.required_unit_docs.includes(x)) : form.required_unit_docs.filter((x) => x !== d) })} />
+              </label>
+            ))}
+          </div>
           <div className="grid grid-cols-2 gap-3 max-w-xl">
             <div><Label>Minimum per unit each term</Label><Input className="mt-1.5" type="number" min={1} max={20} value={form.minimum_per_category} onChange={num('minimum_per_category')} /></div>
             <div><Label>Spare copies per paper</Label><Input className="mt-1.5" type="number" min={0} max={20} value={form.spare_copies} onChange={num('spare_copies')} /></div>

@@ -34,6 +34,7 @@ import {
 import { sessionLabel, type SessionTerm } from '@/lib/sessions';
 import { printStateLabel } from '@/lib/wording';
 import { useMyIssuedPapers } from '@/hooks/usePrintRoom';
+import { unitDocUploadLink, useMissingUnitDocs } from '@/hooks/useUnitDocuments';
 
 const day = (iso: string | null | undefined) =>
   iso ? new Date(iso.length === 10 ? `${iso}T00:00:00` : iso).toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' }) : '';
@@ -59,6 +60,7 @@ export default function MyAssessments() {
   const minimum = settings?.minimum_per_category ?? 3;
 
   const eotsOpen = isEotsOpen(period);
+  const missingDocs = useMissingUnitDocs(year, term);
   const [editing, setEditing] = useState<{ unit: UnitSessionConfigRow; category: AssessmentCategory; tool: AssessmentTool | null; eots: boolean } | null>(null);
 
   if (sessionLoading || unitsLoading || toolsLoading) {
@@ -107,8 +109,9 @@ export default function MyAssessments() {
             details={details[normalizeUnitCode(u.unit_code)]}
             tools={tools.filter((t) => t.unit_config_id === u.id || (t.unit_code === u.unit_code && t.class_code === u.class_code))}
             minimum={minimum}
-            canAdd={open && !gap}
-            canAddEots={eotsOpen && !gap}
+            docsMissing={missingDocs(u.unit_code)}
+            canAdd={open && !gap && !missingDocs(u.unit_code).length}
+            canAddEots={eotsOpen && !gap && !missingDocs(u.unit_code).length}
             onOpen={(category, tool, eots = false) => setEditing({ unit: u, category, tool, eots: tool ? tool.end_of_session : eots })}
           />
         ))
@@ -125,6 +128,7 @@ export default function MyAssessments() {
           nextNumber={tools.filter((t) => t.unit_config_id === editing.unit.id && t.category === editing.category).length + 1}
           canEdit={!editing.tool || editing.tool.status === 'RETURNED' || (editing.tool.status === 'DRAFT' && (editing.eots ? eotsOpen : open))}
           eots={editing.eots}
+          docsMissing={missingDocs(editing.unit.unit_code)}
           spare={settings?.spare_copies ?? 1}
         />
       )}
@@ -168,8 +172,10 @@ function PeriodNotice({ period, open }: { period: AssessmentPeriod | undefined; 
   );
 }
 
-function UnitCard({ unit, details, tools, minimum, canAdd, canAddEots, onOpen }: {
+function UnitCard({ unit, details, tools, minimum, docsMissing, canAdd, canAddEots, onOpen }: {
   unit: UnitSessionConfigRow;
+  /** Required unit documents (Learning Plan, Course Outline) not uploaded yet. */
+  docsMissing: string[];
   details?: { unit_type: string; level: number };
   tools: AssessmentTool[];
   minimum: number;
@@ -196,6 +202,18 @@ function UnitCard({ unit, details, tools, minimum, canAdd, canAddEots, onOpen }:
           </div>
           <UnitTypeLevelChip unitCode={unit.unit_code} unitName={unit.unit_name} />
         </div>
+
+        {docsMissing.length > 0 && (
+          <div className="space-y-2 rounded-md border border-amber-400 bg-amber-50 p-3 text-sm dark:bg-amber-950/30">
+            <p className="flex items-start gap-1.5"><FileText className="mt-0.5 h-4 w-4 shrink-0" />
+              <span>Upload this unit's {docsMissing.join(' and ')} first. Formative assessments for a unit follow its learning plan and course outline.</span></p>
+            <div className="flex flex-wrap gap-2">
+              {docsMissing.map((d) => (
+                <Button key={d} asChild size="sm" variant="outline"><Link to={unitDocUploadLink(d, unit.unit_code)}><Upload className="mr-1 h-4 w-4" />Upload {d}</Link></Button>
+              ))}
+            </div>
+          </div>
+        )}
 
         {details ? (
           <>
@@ -270,7 +288,7 @@ function UnitCard({ unit, details, tools, minimum, canAdd, canAddEots, onOpen }:
 /** askPages: the page count couldn't be read from the file, so the trainer enters it. */
 type PaperState = { copies: number; touched: boolean; file: File | null; pages: number | null; askPages: boolean };
 
-function ToolDialog({ open, onOpenChange, unit, category, tool, nextNumber, canEdit, spare, eots }: {
+function ToolDialog({ open, onOpenChange, unit, category, tool, nextNumber, canEdit, spare, eots, docsMissing }: {
   open: boolean;
   onOpenChange: (o: boolean) => void;
   unit: UnitSessionConfigRow;
@@ -279,6 +297,8 @@ function ToolDialog({ open, onOpenChange, unit, category, tool, nextNumber, canE
   nextNumber: number;
   canEdit: boolean;
   spare: number;
+  /** Required unit documents not uploaded yet: the paper can't be submitted. */
+  docsMissing: string[];
   /** An End of Training Session paper (fixed when it is added). */
   eots: boolean;
 }) {
@@ -490,11 +510,16 @@ function ToolDialog({ open, onOpenChange, unit, category, tool, nextNumber, canE
               </div>
               <div className="flex flex-col-reverse gap-2 sm:flex-row">
                 <Button type="button" variant="outline" disabled={busy || !detailsOk} onClick={() => run(false)}>Save as draft</Button>
-                <Button type="button" disabled={busy || !detailsOk || missing.length > 0 || noPages.length > 0} onClick={() => setConfirmSubmit(true)}>
+                <Button type="button" disabled={busy || !detailsOk || missing.length > 0 || noPages.length > 0 || docsMissing.length > 0} onClick={() => setConfirmSubmit(true)}>
                   {save.isPending && <Loader2 className="mr-1 h-4 w-4 animate-spin" />}{tool?.status === 'RETURNED' ? 'Submit corrections' : 'Submit for validation'}
                 </Button>
               </div>
             </DialogFooter>
+          )}
+          {canEdit && docsMissing.length > 0 && (
+            <p className="text-right text-sm text-amber-800 dark:text-amber-300">
+              Upload this unit's {docsMissing.join(' and ')} (My documents) before submitting.
+            </p>
           )}
           {canEdit && (!detailsOk || missing.length > 0 || noPages.length > 0) && (
             <p className="text-right text-sm text-muted-foreground">

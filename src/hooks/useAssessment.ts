@@ -16,6 +16,8 @@ export interface AssessmentSettings {
   checklist: string[];
   /** Words for each approval step; empty means the built-in ones. */
   wording: StoredWording;
+  /** Unit documents a trainer uploads before adding formative assessments for the unit. */
+  required_unit_docs: string[];
   /** The validation report template; null means the built-in CDACC one. */
   validation_template: ValidationTemplate | null;
   updated_at: string;
@@ -23,7 +25,7 @@ export interface AssessmentSettings {
 export const DEFAULT_SETTINGS: AssessmentSettings = {
   dp_stage_enabled: true, spare_copies: 1,
   minimum_per_category: 3, minimum_committee_size: 3, levels: [4, 5, 6], checklist: [],
-  wording: {}, validation_template: null, updated_at: '',
+  wording: {}, validation_template: null, required_unit_docs: ['Learning Plan', 'Course Outline'], updated_at: '',
 };
 
 export interface UnitDetails {
