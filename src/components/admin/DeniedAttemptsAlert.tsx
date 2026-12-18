@@ -1,5 +1,6 @@
 // Alerts Super Admins when a security-sensitive action was denied recently.
-// Denied attempts are written server-side to `security_events`.
+// Denied attempts are written server-side to `security_events`. That table also
+// records accounts an administrator removed (USER_REMOVED): those are not denials.
 
 import { useQuery } from '@tanstack/react-query';
 import { Link } from 'react-router-dom';
@@ -18,6 +19,7 @@ export function DeniedAttemptsAlert() {
         .from('security_events' as never)
         .select('id, action, created_at')
         .gte('created_at' as never, since as never)
+        .neq('action' as never, 'USER_REMOVED' as never)
         .order('created_at' as never, { ascending: false });
       if (error) return [];
       return (data as unknown as { id: string; action: string }[]) || [];
@@ -33,7 +35,7 @@ export function DeniedAttemptsAlert() {
       <AlertDescription className="flex flex-wrap items-center gap-2 text-xs">
         <span>Blocked attempts to create notifications or permanently delete verifier packs were recorded.</span>
         <Button asChild size="sm" variant="outline" className="h-7">
-          <Link to="/admin/audit-log?denied=1">Review in audit log</Link>
+          <Link to="/admin/audit?denied=1">Review in audit log</Link>
         </Button>
       </AlertDescription>
     </Alert>

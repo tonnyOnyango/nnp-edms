@@ -95,8 +95,11 @@ export default function AuditLog() {
           affected_email: emailOf.get(x.details?.target_user_id) ?? null,
           performed_by: x.actor_id,
           performed_by_email: x.actor_email ?? emailOf.get(x.actor_id) ?? null,
-          details: `${x.target_table ?? ''} ${x.target_id ?? ''} — ${x.reason ?? 'blocked by access policy'}`.trim(),
-          denied: true,
+          // Removed accounts are kept here too, with the reason given; they were not denied.
+          details: x.action === 'USER_REMOVED'
+            ? `${x.details?.full_name || ''} ${x.details?.email ? `<${x.details.email}>` : ''} — ${x.reason ?? 'removed by an administrator'}`.trim()
+            : `${x.target_table ?? ''} ${x.target_id ?? ''} — ${x.reason ?? 'blocked by access policy'}`.trim(),
+          denied: x.action !== 'USER_REMOVED',
         }))),
       ].sort((a, b) => (a.when < b.when ? 1 : -1));
       setRows(merged);
@@ -168,6 +171,7 @@ export default function AuditLog() {
       const { data, error } = await supabase
         .from('security_events' as never)
         .select('*')
+        .neq('action' as never, 'USER_REMOVED' as never)
         .order('created_at' as never, { ascending: false })
         .limit(5000);
       if (error) throw error;

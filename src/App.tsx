@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { BrowserRouter, Route, Routes, Navigate } from "react-router-dom";
+import { BrowserRouter, Route, Routes, Navigate, useLocation } from "react-router-dom";
 import { Toaster as Sonner } from "@/components/ui/sonner";
 import { Toaster } from "@/components/ui/toaster";
 import { TooltipProvider } from "@/components/ui/tooltip";
@@ -59,6 +59,12 @@ import BulkAssign from "./pages/iqa/BulkAssign";
 import NotFound from "./pages/NotFound";
 import { Loader2 } from "lucide-react";
 
+/** The audit log's old address, with its filters (e.g. ?denied=1). */
+function ToAuditLog() {
+  const { search } = useLocation();
+  return <Navigate to={`/admin/audit${search}`} replace />;
+}
+
 const queryClient = new QueryClient();
 
 function ProtectedRoutes() {
@@ -117,6 +123,7 @@ function ProtectedRoutes() {
         <Route path="/admin/backups" element={<SystemBackups />} />
         <Route path="/admin/policies" element={<ApprovalPolicies />} />
         <Route path="/admin/audit" element={<AuditLog />} />
+        <Route path="/admin/audit-log" element={<ToAuditLog />} />
         <Route path="/admin/offload-schedules" element={<OffloadSchedules />} />
         <Route path="/admin/storage-audit" element={<StorageAudit />} />
         <Route path="/admin/integration-health" element={<IntegrationHealth />} />
