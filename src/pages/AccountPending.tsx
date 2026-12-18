@@ -5,6 +5,7 @@ import { useAuth } from '@/contexts/AuthContext';
 import { useProfileCompleteness } from '@/hooks/useProfileCompleteness';
 import polytechnicLogo from '@/assets/polytechnic-logo.jpg';
 import { Clock, LogOut, UserCircle, XCircle } from 'lucide-react';
+import { SYSTEM_NAME, SYSTEM_SHORT } from '@/lib/systemName';
 
 /** Minimal layout for accounts that are waiting for approval. */
 export function PendingShell({ children }: { children: React.ReactNode }) {
@@ -15,7 +16,7 @@ export function PendingShell({ children }: { children: React.ReactNode }) {
       <header className="border-b bg-card">
         <div className="page-container flex items-center gap-3 py-3">
           <img src={polytechnicLogo} alt="" className="w-9 h-9 object-contain" />
-          <p className="flex-1 text-sm font-semibold text-primary">Document Management System</p>
+          <p className="flex-1 text-sm font-semibold text-primary">{SYSTEM_NAME} ({SYSTEM_SHORT})</p>
           {pathname === '/profile' && (
             <Button asChild size="sm" variant="ghost"><Link to="/">Account status</Link></Button>
           )}

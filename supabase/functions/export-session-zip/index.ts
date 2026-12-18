@@ -364,7 +364,7 @@ Deno.serve(async (req) => {
 
     const exportedAt = new Date().toISOString();
     const readme =
-      `Nyamira National Polytechnic — EDMS Session Export\n` +
+      `Nyamira National Polytechnic — ADAMS Session Export\n` +
       `Session: ${SESSION_LABEL[session]} ${year}\n` +
       `Exported at: ${exportedAt}\n` +
       `Exported by: ${actorEmail} (user id: ${userId})\n` +
@@ -395,7 +395,7 @@ Deno.serve(async (req) => {
       `    be honoured per DPA 2019, ss.26 & 40.\n\n` +
       `Data controller: Nyamira National Polytechnic.\n` +
       `An immutable audit record of this export has been retained in\n` +
-      `the EDMS audit log.\n`;
+      `the ADAMS audit log.\n`;
 
     await zipWriter.add("manifest.csv", new TextReader(csvRows.join("\n")));
     await zipWriter.add("README.txt", new TextReader(readme));

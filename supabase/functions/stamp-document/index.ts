@@ -45,6 +45,7 @@ const STAMP_VERSION = "3.1.0";
 import { DRIVE_BASE as GATEWAY, driveCredentials } from "../_shared/drive.ts";
 import { hodDepartments, sameDemoSide } from "../_shared/demo.ts";
 import { institutionLogoJpeg } from "../_shared/brandLogo.ts";
+import { SYSTEM_NAME, SYSTEM_SHORT } from "../_shared/systemName.ts";
 
 /** A single signing slot on the approval sheet. */
 interface StageLayout {
@@ -171,7 +172,7 @@ async function ensureApprovalSheet(pdfDoc: any, bold: any, regular: any, layout:
     textX = 104;
   } catch { /* the sheet still works without the logo */ }
   page.drawText(INSTITUTION_NAME, { x: textX, y: height - 46, size: 13, font: bold, color: BRAND.navy });
-  page.drawText("Electronic Document Management System", { x: textX, y: height - 58, size: 8.5, font: regular, color: BRAND.grey });
+  page.drawText(SYSTEM_NAME, { x: textX, y: height - 58, size: 8.5, font: regular, color: BRAND.grey });
   page.drawText(layout.headerTitle, { x: textX, y: height - 77, size: 12, font: bold, color: BRAND.navy });
   page.drawText(
     "System-generated. Each stage below is signed in order by the responsible officer.",
@@ -552,7 +553,7 @@ Deno.serve(async (req) => {
         ty = drawWrapped(sheet, `Role: ${STAGE_LABEL[stage]}`, { x, y: ty, size: 9, font: helv, maxWidth }) - 4;
         ty = drawWrapped(sheet, `Date: ${stageDate.toLocaleDateString()}`, { x, y: ty, size: 9, font: helv, maxWidth }) - 4;
         drawWrapped(sheet, `Timestamp: ${stageDate.toLocaleString()}`, { x, y: ty, size: 7, font: helv, color: BRAND.grey, maxWidth });
-        const note = "Approved electronically in the EDMS — no wet signature supplied for this stage.";
+        const note = `Approved electronically in ${SYSTEM_SHORT} — no wet signature supplied for this stage.`;
         const noteLines = wrapText(helv, note, 7, maxWidth).length;
         drawWrapped(sheet, note, { x, y: box.y + 12 + (noteLines - 1) * 10, size: 7, font: helv, color: BRAND.grey, maxWidth });
       } else {

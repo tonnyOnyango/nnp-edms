@@ -1,8 +1,9 @@
 import polytechnicLogo from '@/assets/polytechnic-logo.jpg';
 import { ExternalLink } from 'lucide-react';
 import { cn } from '@/lib/utils';
+import { SYSTEM_NAME, SYSTEM_SHORT } from '@/lib/systemName';
 
-const APP_VERSION = 'EDMS v1.0';
+const APP_VERSION = `${SYSTEM_SHORT} v1.0`;
 const SITE_URL = 'https://nyamirapoly.ac.ke';
 const DEV_URL = 'https://tonnyomondi.lovable.app';
 
@@ -51,7 +52,7 @@ export function Footer({ variant = 'full' }: { variant?: 'full' | 'compact' }) {
               nyamirapoly.ac.ke <ExternalLink className="w-3 h-3" />
             </a>
             <p className="mt-2 text-xs text-muted-foreground max-w-prose">
-              Electronic Document Management System for CBET / TVET CDACC teaching documents.
+              {SYSTEM_NAME}: CBET / TVET CDACC teaching documents and formative assessments.
             </p>
           </div>
         </div>

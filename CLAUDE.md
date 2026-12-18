@@ -1,6 +1,6 @@
-# NNP AEDMS on the campus server
+# NNP ADAMS on the campus server
 
-This copy runs the Nyamira National Polytechnic EDMS on jitume-server.
+This copy runs the Nyamira National Polytechnic Academic Documents and Assessment Management System (ADAMS) on jitume-server. The name lives in `src/lib/systemName.ts` (app) and `supabase/functions/_shared/systemName.ts` (PDFs, mail sender).
 
 ## Branches
 - `campus` is ours: Lovable's code + self-hosting changes + our own UI work. Commit here and `git push` (the server's push is limited to `campus`).

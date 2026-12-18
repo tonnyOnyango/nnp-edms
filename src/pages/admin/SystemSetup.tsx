@@ -13,6 +13,7 @@ import { Link, Navigate } from 'react-router-dom';
 import { SystemResetCard } from '@/components/admin/SystemResetCard';
 import { ActionGuardButton } from '@/components/common/ActionGuardButton';
 import { useDepartments } from '@/hooks/useDepartments';
+import { SYSTEM_SHORT } from '@/lib/systemName';
 
 const SUPER_ADMIN_EMAIL = 'tonny.omondi@nyamirapoly.ac.ke';
 const ALL_ROLES: UserRole[] = ['TRAINER', 'HOD', 'DP_ACADEMICS', 'IQA', 'EXAM_OFFICER', 'SUPER_ADMIN'];
@@ -161,7 +162,7 @@ export default function SystemSetup() {
 
   return (
     <div className="space-y-4">
-      <PageHeader title="System setup wizard" subtitle="Configure your EDMS in three guided steps" />
+      <PageHeader title="System setup wizard" subtitle={`Configure ${SYSTEM_SHORT} in three guided steps`} />
 
       {/* Stepper */}
       <div className="flex items-center gap-2 text-xs flex-wrap">

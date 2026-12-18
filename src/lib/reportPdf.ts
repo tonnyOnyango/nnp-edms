@@ -3,6 +3,7 @@ import { jsPDF } from 'jspdf';
 import autoTable from 'jspdf-autotable';
 import logoUrl from '@/assets/polytechnic-logo.jpg';
 import type { TrainerCoverage, MissingRow, DeptCoverage, FlowStats } from '@/lib/reportMetrics';
+import { SYSTEM_NAME, SYSTEM_SHORT } from '@/lib/systemName';
 
 interface Args {
   sessionTitle: string;
@@ -51,7 +52,7 @@ export async function exportReportPdf({
   doc.setFontSize(15);
   doc.text('The Nyamira National Polytechnic', pageWidth / 2, 46, { align: 'center' });
   doc.setFontSize(12);
-  doc.text('Electronic Document Management System — Submission Report', pageWidth / 2, 64, { align: 'center' });
+  doc.text(`${SYSTEM_SHORT} — Submission Report`, pageWidth / 2, 64, { align: 'center' });
 
   doc.setFont('helvetica', 'normal');
   doc.setFontSize(9);
@@ -150,9 +151,9 @@ export async function exportReportPdf({
     doc.setPage(i);
     doc.setFontSize(8);
     const footY = doc.internal.pageSize.getHeight() - 20;
-    doc.text('The Nyamira National Polytechnic — EDMS', 40, footY);
+    doc.text(`The Nyamira National Polytechnic — ${SYSTEM_SHORT}`, 40, footY);
     doc.text(`Page ${i} of ${pages}`, pageWidth - 40, footY, { align: 'right' });
   }
 
-  doc.save(`EDMS-report-${sessionTitle.replace(/\s+/g, '-')}.pdf`);
+  doc.save(`${SYSTEM_SHORT}-report-${sessionTitle.replace(/\s+/g, '-')}.pdf`);
 }

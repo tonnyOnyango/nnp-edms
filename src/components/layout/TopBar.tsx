@@ -7,6 +7,7 @@ import {
 import { useUnreadNotificationCount } from '@/hooks/useNotifications';
 import { cn } from '@/lib/utils';
 import polytechnicLogo from '@/assets/polytechnic-logo.jpg';
+import { SYSTEM_NAME, SYSTEM_SHORT } from '@/lib/systemName';
 
 const roleLabels: Record<UserRole, string> = {
   TRAINER: 'Trainer',
@@ -58,7 +59,10 @@ export function TopBar() {
               <span className="sm:hidden">Nyamira Polytechnic</span>
               <span className="hidden sm:inline">The Nyamira National Polytechnic</span>
             </span>
-            <span className="text-xs text-muted-foreground truncate">Document Management System</span>
+            <span className="text-xs text-muted-foreground truncate" title={SYSTEM_NAME}>
+              <span className="lg:hidden">{SYSTEM_SHORT} · Documents and Assessment</span>
+              <span className="hidden lg:inline">{SYSTEM_NAME} ({SYSTEM_SHORT})</span>
+            </span>
           </div>
         </Link>
 

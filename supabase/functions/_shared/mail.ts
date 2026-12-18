@@ -4,6 +4,7 @@
 // and other .test addresses are never mailed.
 
 import nodemailer from "npm:nodemailer@6.9.16";
+import { SYSTEM_SHORT } from "./systemName.ts";
 
 export type Mail = { to: string; subject: string; html: string; text: string };
 export type MailResult = { ok: boolean; skipped?: string; error?: string };
@@ -35,7 +36,7 @@ export async function sendMail(m: Mail): Promise<MailResult> {
     });
   }
   const fromAddr = Deno.env.get("SMTP_ADMIN_EMAIL") || Deno.env.get("SMTP_USER")!;
-  const fromName = Deno.env.get("SMTP_SENDER_NAME") || "AEDMS";
+  const fromName = Deno.env.get("SMTP_SENDER_NAME") || SYSTEM_SHORT;
   try {
     await transport.sendMail({ from: `"${fromName}" <${fromAddr}>`, to, subject: m.subject, html: m.html, text: m.text });
     return { ok: true };
@@ -49,7 +50,7 @@ export { esc };
 
 /** Plain, readable layout shared by every email. `body` is HTML. */
 export function layout(title: string, body: string): string {
-  const name = esc(Deno.env.get("SMTP_SENDER_NAME") || "AEDMS");
+  const name = esc(Deno.env.get("SMTP_SENDER_NAME") || SYSTEM_SHORT);
   return `<!doctype html><html><body style="margin:0;background:#f4f6f8;font-family:Arial,Helvetica,sans-serif;color:#1f2933">
 <div style="max-width:600px;margin:0 auto;padding:20px">
 <div style="background:#fff;border-radius:8px;padding:20px 24px;border:1px solid #e3e8ee">

@@ -16,6 +16,7 @@ import { Separator } from '@/components/ui/separator';
 import polytechnicLogo from '@/assets/polytechnic-logo.jpg';
 import { Footer } from '@/components/layout/Footer';
 import { useDepartments } from '@/hooks/useDepartments';
+import { SYSTEM_NAME, SYSTEM_SHORT } from '@/lib/systemName';
 
 export default function Auth() {
   const { active: DEPARTMENTS, sectionsOf } = useDepartments();
@@ -144,7 +145,7 @@ export default function Auth() {
           <img src={polytechnicLogo} alt="Nyamira National Polytechnic" className="w-20 h-20 mx-auto object-contain mb-2" />
           <CardTitle className="text-xl font-bold text-primary">The Nyamira National Polytechnic</CardTitle>
           <p className="text-xs text-secondary font-medium">Home of Innovation</p>
-          <p className="text-sm text-muted-foreground mt-2">Academic Document Management System</p>
+          <p className="text-sm text-muted-foreground mt-2">{SYSTEM_NAME} ({SYSTEM_SHORT})</p>
         </CardHeader>
         <CardContent>
           {idleSignedOut && (

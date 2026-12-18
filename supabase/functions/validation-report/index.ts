@@ -13,6 +13,7 @@ import { corsHeaders } from "npm:@supabase/supabase-js@2.95.0/cors";
 import { createClient } from "npm:@supabase/supabase-js@2.95.0";
 import { PDFDocument, StandardFonts, rgb, type PDFFont, type PDFImage, type PDFPage } from "npm:pdf-lib@1.17.1";
 import { institutionLogoJpeg } from "../_shared/brandLogo.ts";
+import { SYSTEM_SHORT } from "../_shared/systemName.ts";
 import {
   decisionLabel, itemNumber, resolveTemplate, toReviewData,
 } from "../_shared/validation.ts";
@@ -287,7 +288,7 @@ Deno.serve(async (req) => {
       p.drawText(pg, { x: W - M - d.regular.widthOfTextAtSize(pg, 7.5), y: M - 18, size: 7.5, font: d.regular, color: MUTED });
     });
     d.pdf.setTitle(`${tpl.title} ${t.code}${t.number} ${t.unit_code}`);
-    d.pdf.setProducer("AEDMS");
+    d.pdf.setProducer(SYSTEM_SHORT);
 
     const bytes = await d.pdf.save();
     return new Response(bytes, { headers: { ...corsHeaders, "Content-Type": "application/pdf",

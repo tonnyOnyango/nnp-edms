@@ -12,6 +12,7 @@ import { corsHeaders } from "npm:@supabase/supabase-js@2.95.0/cors";
 import { createClient } from "npm:@supabase/supabase-js@2.95.0";
 import { PDFDocument, StandardFonts, rgb, type PDFFont, type PDFPage } from "npm:pdf-lib@1.17.1";
 import qrcode from "npm:qrcode-generator@1.4.4";
+import { SYSTEM_SHORT } from "../_shared/systemName.ts";
 
 const INSTITUTION_NAME = Deno.env.get("INSTITUTION_NAME") || "The Nyamira National Polytechnic";
 const json = (p: unknown, s = 200) => new Response(JSON.stringify(p), { status: s, headers: { ...corsHeaders, "Content-Type": "application/json" } });
@@ -240,7 +241,7 @@ Deno.serve(async (req) => {
 
     const pdf = kind === "cards" ? await cards(papers, origin, officer) : await list(papers);
     pdf.setTitle(kind === "cards" ? "Issue cards" : "Print list");
-    pdf.setProducer("AEDMS");
+    pdf.setProducer(SYSTEM_SHORT);
     const bytes = await pdf.save();
     return new Response(bytes, { headers: { ...corsHeaders, "Content-Type": "application/pdf",
       "Content-Disposition": `attachment; filename="${kind === "cards" ? "issue-cards" : "print-list"}.pdf"` } });

@@ -9,6 +9,7 @@ import { Badge } from '@/components/ui/badge';
 import { FileSignature } from 'lucide-react';
 import { useActiveStampLayout } from '@/hooks/useStampLayouts';
 import polytechnicLogo from '@/assets/polytechnic-logo.jpg';
+import { SYSTEM_NAME } from '@/lib/systemName';
 
 const INSTITUTION = 'The Nyamira National Polytechnic';
 
@@ -45,7 +46,7 @@ export function ApprovalSheetBody({ docLabel, trainerName, highlightStage, orien
         <img src={polytechnicLogo} alt="" className="w-10 h-10 object-contain shrink-0" />
         <div className="min-w-0">
           <p className="text-[12px] font-bold text-sky-800 leading-tight">{INSTITUTION}</p>
-          <p className="text-[8px] text-slate-500">Electronic Document Management System</p>
+          <p className="text-[8px] text-slate-500">{SYSTEM_NAME}</p>
           <p className="text-[11px] font-bold text-sky-800 mt-0.5">{headerTitle}</p>
         </div>
       </div>
