@@ -17,6 +17,7 @@ import {
 import { toast } from '@/hooks/use-toast';
 import { cn } from '@/lib/utils';
 import { supabase } from '@/integrations/supabase/client';
+import { useAuth } from '@/contexts/AuthContext';
 import { PaperFiles } from '@/components/assessment/PaperFiles';
 import { roleLabel } from '@/hooks/useCommittees';
 import { DOCX_TYPE, VAULT, isPaperFile, isWordFile } from '@/hooks/useAssessmentTools';
@@ -289,6 +290,16 @@ function ReviewEditor({ sittingId, paper }: { sittingId: string; paper: SittingP
     } catch (e) { setState('error'); setErr(errText(e)); }
   };
   useEffect(() => () => { clearTimeout(timer.current); void flush(); }, []); // eslint-disable-line react-hooks/exhaustive-deps
+
+  // The Chair and the Secretary can both record: take in what the other one
+  // saved, unless there are changes here not yet saved.
+  const { user } = useAuth();
+  const serverAt = paper.review?.updated_at;
+  const serverBy = (paper.review as { updated_by?: string } | null)?.updated_by;
+  useEffect(() => {
+    if (!paper.review || serverBy === user?.id || pending.current || state === 'saving') return;
+    setValue(toReviewData(paper.review));
+  }, [serverAt]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const change = (v: ReviewData) => {
     setValue(v);
