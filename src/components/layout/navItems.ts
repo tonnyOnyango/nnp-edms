@@ -116,6 +116,7 @@ export const moreNavMap: Partial<Record<UserRole, NavItem[]>> = {
 
 /** Active for the exact path, or for child routes (e.g. /teaching/123 highlights My Teaching). */
 export function isNavActive(pathname: string, to: string) {
-  if (to === '/') return pathname === '/';
+  // These have their own menu items under them (My assessments, Print room…).
+  if (to === '/' || to === '/assessments') return pathname === to;
   return pathname === to || pathname.startsWith(to + '/');
 }

@@ -67,6 +67,11 @@ export function usePrintRoom(year?: number, term?: string) {
     queryFn: async (): Promise<PrintRoom> => {
       const { data, error } = await db.rpc('print_room', { p_year: year, p_term: term });
       err(error);
+      // The candidate's tool first, then the guide, then the checklists.
+      const order: PaperKind[] = ['CANDIDATE_TOOL', 'ASSESSOR_GUIDE', 'CHECKLIST'];
+      for (const d of (data as PrintRoom).departments) {
+        for (const p of d.papers) p.files?.sort((a, b) => order.indexOf(a.kind) - order.indexOf(b.kind));
+      }
       return data as PrintRoom;
     },
   });

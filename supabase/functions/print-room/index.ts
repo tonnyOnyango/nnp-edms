@@ -231,7 +231,9 @@ Deno.serve(async (req) => {
     const user = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_ANON_KEY")!, { global: { headers: { Authorization: auth } } });
     const { data, error } = await user.rpc("print_room_papers", { p_tool_ids: ids });
     if (error) return json({ error: error.message }, 403);
-    const papers = (data || []) as Paper[];
+    // The candidate's tool first, then the guide, then the checklists.
+    const ORDER = ["CANDIDATE_TOOL", "ASSESSOR_GUIDE", "CHECKLIST"];
+    const papers = ((data || []) as Paper[]).map((p) => ({ ...p, files: (p.files || []).sort((a, b) => ORDER.indexOf(a.kind) - ORDER.indexOf(b.kind)) }));
     if (!papers.length) return json({ error: "None of those papers is in the print room." }, 404);
     const { data: settings } = await user.from("assessment_settings").select("wording").eq("id", 1).maybeSingle();
     const officer = String(settings?.wording?.AO?.office || "").trim() || "Assessment Officer";
