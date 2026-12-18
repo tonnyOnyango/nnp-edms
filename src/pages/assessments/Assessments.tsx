@@ -19,6 +19,7 @@ import {
   type AssessmentPeriod, type AssessmentSettings, type TimetableMode,
 } from '@/hooks/useAssessment';
 import { CATEGORY, categoriesFor, type UnitType } from '@/lib/assessment';
+import { TemplateCard, WordingCard } from '@/components/assessment/AssessmentTextSettings';
 
 const LEVEL_CHOICES = [3, 4, 5, 6, 7];
 const day = (iso: string | null) => (iso ? new Date(iso).toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' }) : '');
@@ -43,6 +44,8 @@ export default function Assessments() {
       <PeriodsCard />
       <RulesCard />
       <SettingsCard canEdit={canEditSettings} />
+      <WordingCard canEdit={canEditSettings} />
+      <TemplateCard canEdit={canEditSettings} />
     </div>
   );
 }
@@ -218,8 +221,8 @@ function SettingsCard({ canEdit }: { canEdit: boolean }) {
         <fieldset disabled={!canEdit} className="space-y-4">
           <label className="flex items-start justify-between gap-4 rounded-lg border p-3">
             <span>
-              <span className="font-medium block">Deputy Principal (Academics) approves papers</span>
-              <span className="text-sm text-muted-foreground">When off, papers go from the IQAO straight to the Exam Officer. The validation committee report always reaches the DP either way.</span>
+              <span className="font-medium block">Deputy Principal (Academics) step</span>
+              <span className="text-sm text-muted-foreground">When off, papers go from the IQAO straight to the Exam Officer, and the IQAO's step becomes both (for example "Verify and approve"). The validation committee report always reaches the DP either way.</span>
             </span>
             <Switch checked={form.dp_stage_enabled} onCheckedChange={(v) => setForm({ ...form, dp_stage_enabled: v })} disabled={!canEdit} />
           </label>
@@ -237,8 +240,7 @@ function SettingsCard({ canEdit }: { canEdit: boolean }) {
               ))}
             </div>
           </div>
-          <p className="text-sm text-muted-foreground">Validation committees use the checklist of the CDACC validation report (Parts A and B, the five principles of assessment), so every report has the same items.</p>
-          {canEdit && (
+                    {canEdit && (
             <Button onClick={saveAll} disabled={!dirty || update.isPending}>
               {update.isPending ? <Loader2 className="w-4 h-4 mr-1 animate-spin" /> : <Save className="w-4 h-4 mr-1" />}Save settings
             </Button>
@@ -267,7 +269,7 @@ function TermOptions({ p }: { p: AssessmentPeriod }) {
       <label className="flex items-center justify-between gap-2">
         <span className="text-muted-foreground">Department timetable</span>
         <Select value={p.timetable_mode} onValueChange={(v) => set({ timetable_mode: v as TimetableMode },
-          v === 'MANDATORY' ? 'Timetable now mandatory: HODs upload it before endorsing' : v === 'OFF' ? 'Timetables not collected this term' : 'Timetable optional this term')}>
+          v === 'MANDATORY' ? 'Timetable now mandatory: HODs upload it before passing papers on' : v === 'OFF' ? 'Timetables not collected this term' : 'Timetable optional this term')}>
           <SelectTrigger className="h-9 w-[150px]" aria-label="Department timetable"><SelectValue /></SelectTrigger>
           <SelectContent>{TIMETABLE_MODES.map((m) => <SelectItem key={m.key} value={m.key}>{m.label}</SelectItem>)}</SelectContent>
         </Select>

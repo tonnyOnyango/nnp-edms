@@ -119,10 +119,11 @@ export const TOOL_STATUS: Record<ToolStatus, { label: string; tone: 'muted' | 'i
   DRAFT: { label: 'Draft, not submitted', tone: 'muted' },
   SUBMITTED: { label: 'Waiting for the validation committee', tone: 'info' },
   RETURNED: { label: 'Returned for changes', tone: 'warn' },
-  VALIDATED: { label: 'Passed validation, with the HOD for endorsement', tone: 'ok' },
-  HOD_ENDORSED: { label: 'Endorsed by the HOD, with the IQAO', tone: 'ok' },
-  IQA_ENDORSED: { label: 'Endorsed by the IQAO, with the Deputy Principal', tone: 'ok' },
-  ENDORSED: { label: 'Endorsed, with the Exam Office', tone: 'ok' },
+  // The last four use the administrator's wording: see statusLabel in lib/wording.
+  VALIDATED: { label: 'Validated, with the HOD', tone: 'ok' },
+  HOD_ENDORSED: { label: 'Recommended by the HOD, with the IQAO', tone: 'ok' },
+  IQA_ENDORSED: { label: 'Verified by the IQAO, with the Deputy Principal', tone: 'ok' },
+  ENDORSED: { label: 'Approved, with the Exam Office', tone: 'ok' },
 };
 export const END_OF_SESSION_LABEL = 'End of Training Session paper';
 

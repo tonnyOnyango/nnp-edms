@@ -1,4 +1,5 @@
-// The validation report of one paper (PDF), after the CDACC validation report:
+// The validation report of one paper (PDF), after the CDACC validation report
+// (or the template the administrator set, as the review kept it):
 //   A1 details, A2 panel, A3 documents availed, A4 quality of the tool,
 //   checklist Parts A and B, B comments, C decision, D action plan,
 //   then the follow-up check (minor changes) and the panel's sign-off:
@@ -13,8 +14,22 @@ import { createClient } from "npm:@supabase/supabase-js@2.95.0";
 import { PDFDocument, StandardFonts, rgb, type PDFFont, type PDFImage, type PDFPage } from "npm:pdf-lib@1.17.1";
 import { institutionLogoJpeg } from "../_shared/brandLogo.ts";
 import {
-  CHECKLIST, CHECKLIST_PARTS, DIMENSIONS, DOCUMENTS, decisionLabel, toReviewData,
+  decisionLabel, itemNumber, resolveTemplate, toReviewData,
 } from "../_shared/validation.ts";
+
+// The words for each approval step (assessment_settings.wording), as in src/lib/wording.ts.
+type Stage = "HOD" | "IQA" | "DP";
+const DEFAULT_WORDING: Record<Stage, { office: string; verb: string; done: string }> = {
+  HOD: { office: "HOD", verb: "Recommend", done: "Recommended" },
+  IQA: { office: "IQAO", verb: "Verify", done: "Verified" },
+  DP: { office: "Deputy Principal", verb: "Approve", done: "Approved" },
+};
+// deno-lint-ignore no-explicit-any
+const resolveWording = (w: any) => Object.fromEntries((Object.keys(DEFAULT_WORDING) as Stage[]).map((k) => [k, {
+  office: String(w?.[k]?.office || "").trim() || DEFAULT_WORDING[k].office,
+  verb: String(w?.[k]?.verb || "").trim() || DEFAULT_WORDING[k].verb,
+  done: String(w?.[k]?.done || "").trim() || DEFAULT_WORDING[k].done,
+}])) as typeof DEFAULT_WORDING;
 
 const INSTITUTION_NAME = Deno.env.get("INSTITUTION_NAME") || "The Nyamira National Polytechnic";
 const json = (p: unknown, s = 200) => new Response(JSON.stringify(p), { status: s, headers: { ...corsHeaders, "Content-Type": "application/json" } });
@@ -126,18 +141,23 @@ Deno.serve(async (req) => {
 
     const { data: r, error } = await admin.from("validation_reviews").select("*").eq("id", reviewId).single();
     if (error || !r) return json({ error: "Report not found." }, 404);
-    const [{ data: s }, { data: t }, { data: members }, { data: followups }, { data: endorsements }] = await Promise.all([
+    const [{ data: s }, { data: t }, { data: members }, { data: followups }, { data: endorsements }, { data: settings }] = await Promise.all([
       admin.from("validation_sittings").select("*, committee:validation_committees(name)").eq("id", r.sitting_id).single(),
       admin.from("assessment_tools").select("*").eq("id", r.tool_id).single(),
       admin.from("validation_sitting_members").select("*").eq("sitting_id", r.sitting_id),
       admin.from("validation_followups").select("*").eq("review_id", r.id).order("checked_at"),
       admin.from("assessment_endorsements").select("*").eq("review_id", r.id).order("acted_at"),
+      admin.from("assessment_settings").select("wording").eq("id", 1).maybeSingle(),
     ]);
     if (!s || !t) return json({ error: "Report not found." }, 404);
     const { data: trainer } = await admin.from("profiles").select("full_name").eq("user_id", t.trainer_id).maybeSingle();
     const order = (role: string) => (role === "CHAIR" ? 0 : role === "SECRETARY" ? 1 : 2);
     const panel = (members || []).sort((a, b) => order(a.role) - order(b.role) || a.full_name.localeCompare(b.full_name));
-    const v = toReviewData(r);
+    // The template the review was filled in with (none kept: the built-in one).
+    const tpl = resolveTemplate(r.template);
+    const v = toReviewData(r, tpl);
+    const words = resolveWording(settings?.wording);
+    const hodStep = `the ${words.HOD.office} to ${words.HOD.verb.toLowerCase()}`;
     const trainerName = trainer?.full_name || "the trainer";
 
     const d = await Doc.create();
@@ -155,11 +175,11 @@ Deno.serve(async (req) => {
     };
     centre(INSTITUTION_NAME.toUpperCase(), 13);
     centre(`${s.department}`, 10, false, MUTED);
-    centre("ASSESSMENT TOOL VALIDATION REPORT", 12, true, HEAD);
+    centre(tpl.title.toUpperCase(), 12, true, HEAD);
     if (s.status !== "FINAL") centre("DRAFT: not yet confirmed by every member present", 9, true, rgb(0.7, 0.1, 0.1));
     d.y -= 4;
 
-    d.heading("A1. Details");
+    d.heading(tpl.sections.details);
     d.table([{ label: "", w: 0.3 }, { label: "", w: 0.7 }], [
       ["Institution", INSTITUTION_NAME],
       ["Date of validation", day(s.held_on)],
@@ -172,63 +192,68 @@ Deno.serve(async (req) => {
       ["Validation committee", s.committee?.name || ""],
     ], { header: false });
 
-    d.heading("A2. Validation panel");
+    d.heading(tpl.sections.panel);
     d.table([{ label: "Name", w: 0.36 }, { label: "Designation", w: 0.18 }, { label: "Contact", w: 0.32 }, { label: "Attendance", w: 0.14 }],
       panel.map((m) => [m.full_name, ROLE[m.role] || m.role, m.email || "", m.present ? "Present" : "Absent"]));
 
-    d.heading("A3. Documents availed");
+    d.heading(tpl.sections.documents);
     d.table([{ label: "Document", w: 0.82 }, { label: "Availed", w: 0.18 }],
-      DOCUMENTS.map((x) => [x.label, v.documents[x.key] === undefined ? "-" : v.documents[x.key] ? "Yes" : "No"]));
+      tpl.documents.map((x) => [x.label, v.documents[x.key] === undefined ? "-" : v.documents[x.key] ? "Yes" : "No"]));
 
-    d.heading("A4. Quality of the assessment tool");
-    d.table([{ label: "Principle", w: 0.2 }, { label: "Finding", w: 0.14 }, { label: "Remark", w: 0.66 }],
-      DIMENSIONS.map((x) => [x.label, v.dimensions[x.key] === undefined ? "-" : v.dimensions[x.key] ? "Met" : "Not met",
+    if (tpl.dimensions.length) {
+      d.heading(tpl.sections.quality);
+      d.table([{ label: "Principle", w: 0.2 }, { label: "Finding", w: 0.14 }, { label: "Remark", w: 0.66 }],
+      tpl.dimensions.map((x) => [x.label, v.dimensions[x.key] === undefined ? "-" : v.dimensions[x.key] ? "Met" : "Not met",
         v.dimensions[x.key] === undefined ? "" : v.dimensions[x.key] ? x.met : x.notMet]));
-
-    for (const part of CHECKLIST_PARTS) {
-      d.heading(`Checklist Part ${part.part}: ${part.title}`);
-      d.table([{ label: "No.", w: 0.08 }, { label: "Criterion", w: 0.76 }, { label: "Yes / No", w: 0.16 }],
-        CHECKLIST.filter((c) => c.part === part.part).map((c) => [c.key, c.text, v.checklist[c.key] === undefined ? "-" : v.checklist[c.key] ? "Yes" : "No"]));
     }
 
-    d.heading("B. Comments and recommendations");
+    tpl.parts.forEach((part, pi) => {
+      if (!part.items.length) return;
+      d.heading(`${tpl.sections.checklist}${part.title ? ` ${part.title}` : ""}`);
+      d.table([{ label: "No.", w: 0.08 }, { label: "Criterion", w: 0.76 }, { label: "Yes / No", w: 0.16 }],
+        part.items.map((c, ci) => [itemNumber(pi, ci), c.text, v.checklist[c.key] === undefined ? "-" : v.checklist[c.key] ? "Yes" : "No"]));
+    });
+
+    d.heading(tpl.sections.comments);
     if (v.comments.length) v.comments.forEach((c, i) => d.text(`${i + 1}. ${c}`, { x: M + 4, width: W - 2 * M - 8 }));
     else d.text("None.", { color: MUTED });
     if (v.marked_copy_name) d.text(`A marked copy of the paper (${v.marked_copy_name}) is attached to the paper in the system.`, { color: MUTED });
 
-    d.heading("C. Decision");
+    d.heading(tpl.sections.decision);
     d.table([{ label: "", w: 0.3 }, { label: "", w: 0.7 }], [
       ["Decision", decisionLabel(v.decision)],
       ["Person responsible", v.decision && v.decision !== "NO_CHANGE" ? trainerName : "-"],
       ["Due date", v.due_on ? day(v.due_on) : "-"],
-      ["Next step", v.decision === "NO_CHANGE" ? "Passed validation; forwarded to the HOD for endorsement."
-        : v.decision === "MINOR" ? "Trainer corrects; the Chair or Secretary checks the corrections and forwards to the HOD."
+      ["Next step", v.decision === "NO_CHANGE" ? `Passed validation; forwarded to ${hodStep}.`
+        : v.decision === "MINOR" ? `Trainer corrects; the Chair or Secretary checks the corrections and forwards them to ${hodStep}.`
         : v.decision === "SIGNIFICANT" ? "Trainer reworks; validated again in full at a sitting." : "-"],
     ], { header: false });
 
     if (v.actions.length) {
-      d.heading("D. Action plan");
+      d.heading(tpl.sections.actions);
       d.table([{ label: "No.", w: 0.08 }, { label: "Action", w: 0.56 }, { label: "Responsible", w: 0.18 }, { label: "Due", w: 0.18 }],
         v.actions.map((a, i) => [String(i + 1), a, trainerName, v.due_on ? day(v.due_on) : ""]));
     }
 
     if (followups?.length) {
-      d.heading("Follow-up of corrections");
-      const OUT: Record<string, string> = { PASSED: "Corrections accepted; forwarded to the HOD", RETURNED: "Returned to the trainer", FULL: "Sent for full re-validation" };
+      d.heading(tpl.sections.followup);
+      const OUT: Record<string, string> = { PASSED: `Corrections accepted; forwarded to the ${words.HOD.office}`, RETURNED: "Returned to the trainer", FULL: "Sent for full re-validation" };
       d.table([{ label: "Date", w: 0.18 }, { label: "Checked by", w: 0.26 }, { label: "Outcome", w: 0.26 }, { label: "Note", w: 0.3 }],
         followups.map((f) => [day(f.checked_at), f.checked_by_name || "", OUT[f.outcome] || f.outcome, f.note || ""]));
     }
 
     if (endorsements?.length) {
-      d.heading("Endorsement");
-      const OFFICE: Record<string, string> = { HOD: "Head of Department", IQA: "IQAO", DP: "Deputy Principal (Academics)" };
+      d.heading(tpl.sections.approvals);
+      // With no DP step the IQAO's step is the last: it verifies and approves.
+      const doneWord = (stage: Stage) => (stage === "IQA" && t.endorsed_at && !t.dp_endorsed_at
+        ? `${words.IQA.done} and ${words.DP.done.toLowerCase()}` : (words[stage]?.done ?? stage));
       d.table([{ label: "Date", w: 0.18 }, { label: "Office", w: 0.24 }, { label: "Name", w: 0.22 }, { label: "Action", w: 0.36 }],
-        endorsements.map((e) => [day(e.acted_at), OFFICE[e.stage] || e.stage, e.acted_by_name || "",
-          e.action === "ENDORSED" ? "Endorsed" : `Sent back for full re-validation: ${e.reason || ""}`]));
+        endorsements.map((e) => [day(e.acted_at), words[e.stage as Stage]?.office || e.stage, e.acted_by_name || "",
+          e.action === "ENDORSED" ? doneWord(e.stage as Stage) : `Sent back for full re-validation: ${e.reason || ""}`]));
     }
 
     // Sign-off: names and signatures of the members present (no stamp).
-    d.heading("Sign-off by the validation panel");
+    d.heading(tpl.sections.signoff);
     const present = panel.filter((m) => m.present);
     const { data: profs } = await admin.from("profiles").select("user_id, signature_url").in("user_id", present.map((m) => m.user_id));
     const sigOf = new Map((profs || []).map((p) => [p.user_id, p.signature_url as string | null]));
@@ -261,7 +286,7 @@ Deno.serve(async (req) => {
       const pg = `Page ${i + 1} of ${pages.length}`;
       p.drawText(pg, { x: W - M - d.regular.widthOfTextAtSize(pg, 7.5), y: M - 18, size: 7.5, font: d.regular, color: MUTED });
     });
-    d.pdf.setTitle(`Validation report ${t.code}${t.number} ${t.unit_code}`);
+    d.pdf.setTitle(`${tpl.title} ${t.code}${t.number} ${t.unit_code}`);
     d.pdf.setProducer("AEDMS");
 
     const bytes = await d.pdf.save();

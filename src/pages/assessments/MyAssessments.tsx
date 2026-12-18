@@ -21,7 +21,7 @@ import { toast } from '@/hooks/use-toast';
 import { cn } from '@/lib/utils';
 import { useCurrentSession } from '@/hooks/useAcademicSession';
 import { useMyUnitConfigs, type UnitSessionConfigRow } from '@/hooks/useUnitSessionConfig';
-import { useAssessmentPeriods, useAssessmentSettings, useUnitDetails, type AssessmentPeriod } from '@/hooks/useAssessment';
+import { useAssessmentPeriods, useAssessmentSettings, useUnitDetails, useWording, type AssessmentPeriod } from '@/hooks/useAssessment';
 import {
   isPaperFile, isWordFile, paperPageCount, toolLabel, useDeleteDraftTool, vaultDownloadUrl, useMyAssessmentTools, useSaveAssessmentTool, vaultRef,
   type AssessmentTool, type PaperInput,
@@ -160,6 +160,7 @@ function UnitCard({ unit, details, tools, minimum, canAdd, canAddEots, onOpen }:
   canAddEots: boolean;
   onOpen: (category: AssessmentCategory, tool: AssessmentTool | null, eots?: boolean) => void;
 }) {
+  const { statusLabel } = useWording();
   const hasEots = tools.some((t) => t.end_of_session);
   const type = details?.unit_type as 'BASIC' | 'COMMON' | 'CORE' | undefined;
   const submitted = tools.filter((t) => t.status !== 'DRAFT');
@@ -204,7 +205,7 @@ function UnitCard({ unit, details, tools, minimum, canAdd, canAddEots, onOpen }:
         {tools.length > 0 && (
           <ul className="divide-y rounded-md border">
             {tools.map((t) => {
-              const st = TOOL_STATUS[t.status];
+              const st = { ...TOOL_STATUS[t.status], label: statusLabel(t.status) };
               return (
                 <li key={t.id}>
                   <button type="button" onClick={() => onOpen(t.category, t)}
@@ -262,6 +263,7 @@ function ToolDialog({ open, onOpenChange, unit, category, tool, nextNumber, canE
   /** An End of Training Session paper (fixed when it is added). */
   eots: boolean;
 }) {
+  const { statusLabel } = useWording();
   const save = useSaveAssessmentTool();
   const del = useDeleteDraftTool();
   const papers = papersFor(category);
@@ -346,7 +348,7 @@ function ToolDialog({ open, onOpenChange, unit, category, tool, nextNumber, canE
             <DialogTitle>{label} · {eots ? END_OF_SESSION_LABEL : `${CATEGORY[category].label} assessment`}</DialogTitle>
             <DialogDescription>
               {unit.unit_code}{unit.unit_name ? ` · ${unit.unit_name}` : ''} · Class {unit.class_code}
-              {tool && <> · <span className="font-medium">{TOOL_STATUS[tool.status].label}</span></>}
+              {tool && <> · <span className="font-medium">{statusLabel(tool.status)}</span></>}
             </DialogDescription>
           </DialogHeader>
 
@@ -356,7 +358,7 @@ function ToolDialog({ open, onOpenChange, unit, category, tool, nextNumber, canE
               {tool.status === 'DRAFT'
                 ? 'Submissions are closed, so this draft can no longer be changed.'
                 : ['VALIDATED', 'HOD_ENDORSED', 'IQA_ENDORSED', 'ENDORSED'].includes(tool.status)
-                  ? `${TOOL_STATUS[tool.status].label}. It can no longer be changed.`
+                  ? `${statusLabel(tool.status)}. It can no longer be changed.`
                   : tool.review_mode === 'MINOR_CHECK'
                     ? `Corrections submitted on ${day(tool.submitted_at)}. The Chair or Secretary is checking them.`
                     : `Submitted on ${day(tool.submitted_at)}. You can view it, but not change it.`}

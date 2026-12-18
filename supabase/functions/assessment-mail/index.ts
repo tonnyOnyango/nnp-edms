@@ -24,7 +24,8 @@ const paperLine = (p: Paper) => `${p.tool} · ${p.unit_code}${p.unit_name ? ` ${
 const list = (items: string[], ordered = false) =>
   items.length ? `<${ordered ? "ol" : "ul"} style="margin:4px 0 12px;padding-left:20px">${items.map((i) => `<li>${esc(i)}</li>`).join("")}</${ordered ? "ol" : "ul"}>` : "";
 
-function compose(row: Row, name: string) {
+/** hodStep: where a passed paper goes, in the administrator's words ("the HOD to recommend"). */
+function compose(row: Row, name: string, hodStep = "the HOD to recommend") {
   const link = `${portalUrl()}/assessments/mine`;
   const p = row.payload;
   const hello = `<p>Dear ${esc(name || "colleague")},</p>`;
@@ -40,7 +41,7 @@ function compose(row: Row, name: string) {
       ? "Correct the paper and submit it again. The Chair or Secretary will check the corrections; no new sitting is needed."
       : "Rework the paper and submit it again. The committee will validate it again at its next sitting.";
     const html = layout(title, `${hello}
-<p>${p.returned_by ? `During endorsement, ${esc(p.returned_by)} sent back` : p.again ? "The Chair or Secretary checked your corrections to" : `The validation committee met on ${esc(day(p.held_on))} and reviewed`} <b>${esc(paper)}</b>.
+<p>${p.returned_by ? `After validation, ${esc(p.returned_by)} sent back` : p.again ? "The Chair or Secretary checked your corrections to" : `The validation committee met on ${esc(day(p.held_on))} and reviewed`} <b>${esc(paper)}</b>.
 ${p.returned_by ? "It needs correcting and will be validated again in full." : `It needs a <b>${kind} change</b>${p.due_on ? `, to be done by <b>${esc(day(p.due_on))}</b>` : ""}.`}</p>
 ${comments.length ? `<p style="margin-bottom:0"><b>${p.returned_by ? "Reason" : p.again ? "Still to correct" : "Comments"}</b></p>${list(comments)}` : ""}
 ${actions.length ? `<p style="margin-bottom:0"><b>Action plan</b></p>${list(actions, true)}` : ""}
@@ -55,8 +56,8 @@ ${actions.length ? `<p style="margin-bottom:0"><b>Action plan</b></p>${list(acti
   const n = papers.length;
   const title = `${n} paper${n === 1 ? "" : "s"} passed validation`;
   const intro = p.corrections
-    ? "Your corrections were accepted. This paper passed validation and has been pushed to the HOD for endorsement:"
-    : `The validation committee met on ${day(p.held_on)}. These papers passed validation and have been pushed to the HOD for endorsement:`;
+    ? `Your corrections were accepted. This paper passed validation and has gone to ${hodStep}:`
+    : `The validation committee met on ${day(p.held_on)}. These papers passed validation and have gone to ${hodStep}:`;
   const html = layout(title, `${hello}<p>${esc(intro)}</p>${list(papers.map(paperLine))}<p>No action is needed from you. The validation reports are available on each paper.</p>${button}`);
   const text = [`Dear ${name || "colleague"},`, "", intro, ...papers.map((x) => `- ${paperLine(x)}`), "", "No action is needed from you.", link].join("\n");
   return { subject: title, html, text };
@@ -83,6 +84,11 @@ Deno.serve(async (req) => {
     .order("created_at").limit(100);
   if (error) return json({ error: error.message }, 500);
 
+  // The HOD's step in the administrator's words (assessment_settings.wording).
+  const { data: settings } = await admin.from("assessment_settings").select("wording").eq("id", 1).maybeSingle();
+  const hod = settings?.wording?.HOD || {};
+  const hodStep = `the ${String(hod.office || "").trim() || "HOD"} to ${(String(hod.verb || "").trim() || "Recommend").toLowerCase()}`;
+
   const result = { sent: 0, skipped: 0, failed: 0 };
   for (const row of (rows || []) as Row[]) {
     // Claim the row so two callers never send the same email.
@@ -90,7 +96,7 @@ Deno.serve(async (req) => {
       .update({ attempts: row.attempts + 1 }).eq("id", row.id).eq("attempts", row.attempts).is("sent_at", null).select("id");
     if (!claimed?.length) continue;
     const { data: person } = await admin.from("profiles").select("full_name, email").eq("user_id", row.to_user).maybeSingle();
-    const m = compose(row, person?.full_name || "");
+    const m = compose(row, person?.full_name || "", hodStep);
     const r = await sendMail({ to: person?.email || "", ...m });
     if (r.ok || r.skipped === "demo address" || r.skipped === "no address") {
       await admin.from("assessment_mail_outbox").update({ sent_at: new Date().toISOString(), error: r.ok ? null : r.skipped }).eq("id", row.id);

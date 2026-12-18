@@ -20,14 +20,15 @@ import { supabase } from '@/integrations/supabase/client';
 import { useAuth } from '@/contexts/AuthContext';
 import { PaperFiles } from '@/components/assessment/PaperFiles';
 import { roleLabel } from '@/hooks/useCommittees';
+import { useWording } from '@/hooks/useAssessment';
 import { DOCX_TYPE, VAULT, isPaperFile, isWordFile } from '@/hooks/useAssessmentTools';
 import {
   downloadValidationReport, isRecorder, saveReview, useSittingActions, useSittingView,
   type SittingPaper, type SittingView,
 } from '@/hooks/useSittings';
 import {
-  CHECKLIST, CHECKLIST_PARTS, DECISIONS, DIMENSIONS, DOCUMENTS, QUICK_COMMENTS, decisionLabel, defaultDueDate,
-  allInOrder, suggestDecision, suggestedActions, toReviewData, type Decision, type ReviewData,
+  DECISIONS, allItems, decisionLabel, defaultDueDate, itemNumber, resolveTemplate,
+  allInOrder, suggestDecision, suggestedActions, toReviewData, type Decision, type ReviewData, type ValidationTemplate,
 } from '@/lib/validation';
 
 const day = (iso: string | null | undefined) =>
@@ -258,16 +259,23 @@ function PaperPanel({ s, paper, recorder }: { s: SittingView; paper: SittingPape
         {paper.review
           ? (editable
             ? <ReviewEditor sittingId={s.id} paper={paper} />
-            : <ReviewForm value={toReviewData(paper.review)} readOnly />)
+            : <ReviewForm value={toReviewData(paper.review, reviewTemplate(paper))} template={reviewTemplate(paper)} readOnly />)
           : <p className="text-sm text-muted-foreground">Not reviewed at this sitting.</p>}
       </CardContent>
     </Card>
   );
 }
 
+/** A report heading without its code, for the form ("A3. Documents availed" gives "Documents availed"). */
+const plain = (h: string) => h.replace(/^[A-Z]?\d*\.\s*/, '');
+
+/** The template a review was filled in with (none stored: the built-in one). */
+const reviewTemplate = (paper: SittingPaper) => resolveTemplate(paper.review?.template);
+
 /** The recorder's form: keeps its own copy and saves shortly after each change. */
 function ReviewEditor({ sittingId, paper }: { sittingId: string; paper: SittingPaper }) {
-  const [value, setValue] = useState<ReviewData>(() => toReviewData(paper.review));
+  const t = reviewTemplate(paper);
+  const [value, setValue] = useState<ReviewData>(() => toReviewData(paper.review, t));
   const [state, setState] = useState<'saved' | 'saving' | 'error'>('saved');
   const [err, setErr] = useState('');
   const pending = useRef<ReviewData | null>(null);
@@ -298,7 +306,7 @@ function ReviewEditor({ sittingId, paper }: { sittingId: string; paper: SittingP
   const serverBy = (paper.review as { updated_by?: string } | null)?.updated_by;
   useEffect(() => {
     if (!paper.review || serverBy === user?.id || pending.current || state === 'saving') return;
-    setValue(toReviewData(paper.review));
+    setValue(toReviewData(paper.review, t));
   }, [serverAt]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const change = (v: ReviewData) => {
@@ -310,7 +318,7 @@ function ReviewEditor({ sittingId, paper }: { sittingId: string; paper: SittingP
 
   return (
     <div className="space-y-3">
-      <ReviewForm value={value} onChange={change} toolId={paper.id} />
+      <ReviewForm value={value} template={t} onChange={change} toolId={paper.id} />
       <p className={cn('text-right text-sm', state === 'error' ? 'text-destructive' : 'text-muted-foreground')}>
         {state === 'saving' ? 'Saving…' : state === 'error' ? `Not saved: ${err}` : 'Saved'}
       </p>
@@ -350,21 +358,22 @@ function Step({ n, title, children, action }: { n: number; title: string; childr
 }
 
 /** The five parts of the validation report. Read-only for members and after the sitting. */
-function ReviewForm({ value: v, onChange, readOnly, toolId }: {
-  value: ReviewData; onChange?: (v: ReviewData) => void; readOnly?: boolean; toolId?: string;
+function ReviewForm({ value: v, template: t, onChange, readOnly, toolId }: {
+  value: ReviewData; template: ValidationTemplate; onChange?: (v: ReviewData) => void; readOnly?: boolean; toolId?: string;
 }) {
   const set = (patch: Partial<ReviewData>) => onChange?.({ ...v, ...patch });
   const [comment, setComment] = useState('');
   const [action, setAction] = useState('');
   const [uploading, setUploading] = useState(false);
-  const suggestion = suggestDecision(v);
-  const suggestions = suggestedActions(v).filter((a) => !v.actions.includes(a));
-  const quick = (suggestion === 'NO_CHANGE' ? QUICK_COMMENTS.pass : QUICK_COMMENTS.change).filter((c) => !v.comments.includes(c));
+  const { wording } = useWording();
+  const suggestion = suggestDecision(v, t);
+  const suggestions = suggestedActions(v, t).filter((a) => !v.actions.includes(a));
+  const quick = (suggestion === 'NO_CHANGE' ? t.quick_comments.pass : t.quick_comments.change).filter((c) => !v.comments.includes(c));
 
   const choose = (d: Decision) => set({
     decision: d,
     due_on: d === 'NO_CHANGE' ? null : (v.due_on || defaultDueDate()),
-    actions: d === 'NO_CHANGE' ? [] : (v.actions.length ? v.actions : suggestedActions(v)),
+    actions: d === 'NO_CHANGE' ? [] : (v.actions.length ? v.actions : suggestedActions(v, t)),
   });
 
   const uploadMarked = async (file: File) => {
@@ -386,12 +395,12 @@ function ReviewForm({ value: v, onChange, readOnly, toolId }: {
       {!readOnly && (
         <div className="flex flex-col gap-2 rounded-md border border-emerald-300 bg-emerald-50 p-3 text-sm dark:bg-emerald-950/30 sm:flex-row sm:items-center sm:justify-between">
           <span>Nothing to correct? One tap answers everything Yes and records <span className="font-medium">No change</span>. Change any answer after if needed.</span>
-          <Button type="button" size="sm" className="shrink-0" onClick={() => onChange?.(allInOrder(v))}><CheckCircle2 className="mr-1 h-4 w-4" />All in order</Button>
+          <Button type="button" size="sm" className="shrink-0" onClick={() => onChange?.(allInOrder(v, t))}><CheckCircle2 className="mr-1 h-4 w-4" />All in order</Button>
         </div>
       )}
-      <Step n={1} title="Documents availed">
+      <Step n={1} title={plain(t.sections.documents)}>
         <ul className="space-y-1.5">
-          {DOCUMENTS.map((d) => (
+          {t.documents.map((d) => (
             <li key={d.key} className="flex items-center justify-between gap-3 text-sm">
               <span>{d.label}</span>
               <YesNo label={d.label} readOnly={readOnly} value={v.documents[d.key]} onChange={(x) => set({ documents: { ...v.documents, [d.key]: x } })} />
@@ -400,18 +409,18 @@ function ReviewForm({ value: v, onChange, readOnly, toolId }: {
         </ul>
       </Step>
 
-      <Step n={2} title="Checklist" action={!readOnly && (
-        <Button type="button" size="sm" variant="outline" onClick={() => set({ checklist: Object.fromEntries(CHECKLIST.map((c) => [c.key, v.checklist[c.key] ?? true])) })}>
+      <Step n={2} title={plain(t.sections.checklist)} action={!readOnly && (
+        <Button type="button" size="sm" variant="outline" onClick={() => set({ checklist: Object.fromEntries(allItems(t).map((c) => [c.key, v.checklist[c.key] ?? true])) })}>
           Rest are Yes
         </Button>
       )}>
-        {CHECKLIST_PARTS.map(({ part, title }) => (
-          <div key={part} className="space-y-1.5">
-            <p className="text-sm font-medium text-muted-foreground">Part {part}: {title}</p>
+        {t.parts.map((part, pi) => (
+          <div key={pi} className="space-y-1.5">
+            {part.title && <p className="text-sm font-medium text-muted-foreground">{part.title}</p>}
             <ul className="space-y-1.5">
-              {CHECKLIST.filter((c) => c.part === part).map((c) => (
+              {part.items.map((c, ci) => (
                 <li key={c.key} className="flex items-center justify-between gap-3 text-sm">
-                  <span><span className="mr-1 text-muted-foreground">{c.key}</span>{c.text}</span>
+                  <span><span className="mr-1 text-muted-foreground">{itemNumber(pi, ci)}</span>{c.text}</span>
                   <YesNo label={c.text} readOnly={readOnly} value={v.checklist[c.key]} onChange={(x) => set({ checklist: { ...v.checklist, [c.key]: x } })} />
                 </li>
               ))}
@@ -420,13 +429,13 @@ function ReviewForm({ value: v, onChange, readOnly, toolId }: {
         ))}
       </Step>
 
-      <Step n={3} title="Quality of the tool" action={!readOnly && (
-        <Button type="button" size="sm" variant="outline" onClick={() => set({ dimensions: Object.fromEntries(DIMENSIONS.map((d) => [d.key, v.dimensions[d.key] ?? true])) })}>
+      <Step n={3} title={plain(t.sections.quality)} action={!readOnly && (
+        <Button type="button" size="sm" variant="outline" onClick={() => set({ dimensions: Object.fromEntries(t.dimensions.map((d) => [d.key, v.dimensions[d.key] ?? true])) })}>
           Rest are met
         </Button>
       )}>
         <ul className="space-y-2">
-          {DIMENSIONS.map((d) => (
+          {t.dimensions.map((d) => (
             <li key={d.key} className="flex items-start justify-between gap-3 text-sm">
               <span>
                 <span className="font-medium">{d.label}</span>
@@ -438,7 +447,7 @@ function ReviewForm({ value: v, onChange, readOnly, toolId }: {
         </ul>
       </Step>
 
-      <Step n={4} title="Comments and recommendations">
+      <Step n={4} title={plain(t.sections.comments)}>
         {v.comments.length > 0 ? (
           <ul className="space-y-1">
             {v.comments.map((c, i) => (
@@ -478,7 +487,7 @@ function ReviewForm({ value: v, onChange, readOnly, toolId }: {
         )}
       </Step>
 
-      <Step n={5} title="Decision">
+      <Step n={5} title={plain(t.sections.decision)}>
         {!readOnly && (
           <p className="text-sm text-muted-foreground">
             {suggestion ? <>The answers point to <span className="font-medium text-foreground">{decisionLabel(suggestion)}</span>. The committee decides.</>
@@ -496,7 +505,7 @@ function ReviewForm({ value: v, onChange, readOnly, toolId }: {
               <button key={d.key} type="button" aria-pressed={v.decision === d.key} onClick={() => choose(d.key)}
                 className={cn('rounded-md border p-2 text-left text-sm', v.decision === d.key ? 'border-primary bg-primary/5 ring-1 ring-primary' : 'hover:bg-muted/60')}>
                 <span className="font-medium">{d.label}{suggestion === d.key ? ' · suggested' : ''}</span>
-                <span className="block text-muted-foreground">{d.hint}</span>
+                <span className="block text-muted-foreground">{d.key === 'NO_CHANGE' ? `Passes validation and goes to the ${wording.HOD.office} to ${wording.HOD.verb.toLowerCase()}.` : d.hint}</span>
               </button>
             ))}
           </div>

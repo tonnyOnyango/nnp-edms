@@ -15,6 +15,7 @@ import { toast } from '@/hooks/use-toast';
 import { PaperFiles, type PaperFile } from '@/components/assessment/PaperFiles';
 import { roleLabel, useMyCommittees, type MyCommittee as Committee } from '@/hooks/useCommittees';
 import { isRecorder, useCheckMinor, useMinorChecks, useOpenSitting, type MinorCheck } from '@/hooks/useSittings';
+import { useWording } from '@/hooks/useAssessment';
 
 const day = (iso: string) =>
   new Date(iso.length === 10 ? `${iso}T00:00:00` : iso).toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' });
@@ -171,6 +172,7 @@ function CommitteeCard({ c }: { c: Committee }) {
 /** A paper back with minor corrections: the Chair or Secretary checks the action plan was done. */
 function MinorCheckRow({ m }: { m: MinorCheck }) {
   const check = useCheckMinor();
+  const { wording } = useWording();
   const [mode, setMode] = useState<'RETURNED' | 'FULL' | null>(null);
   const [note, setNote] = useState('');
   const run = async (outcome: 'PASSED' | 'RETURNED' | 'FULL') => {
@@ -178,7 +180,7 @@ function MinorCheckRow({ m }: { m: MinorCheck }) {
       await check.mutateAsync({ tool_id: m.id, outcome, note });
       toast({
         title: outcome === 'PASSED' ? `${m.label} passed` : outcome === 'RETURNED' ? `${m.label} returned` : `${m.label} goes to the next sitting`,
-        description: outcome === 'PASSED' ? 'It goes to the HOD for endorsement and the trainer is told.'
+        description: outcome === 'PASSED' ? `It goes to the ${wording.HOD.office} to ${wording.HOD.verb.toLowerCase()} and the trainer is told.`
           : outcome === 'RETURNED' ? 'The trainer is told what still needs correcting.' : 'The committee will validate it again in full.',
       });
       setMode(null); setNote('');

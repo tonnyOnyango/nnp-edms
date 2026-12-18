@@ -8,6 +8,7 @@ import { PaperFiles } from '@/components/assessment/PaperFiles';
 import { downloadValidationReport } from '@/hooks/useSittings';
 import { decisionLabel, type Decision } from '@/lib/validation';
 import { cn } from '@/lib/utils';
+import { useWording } from '@/hooks/useAssessment';
 
 // The review tables are newer than the generated types, hence the cast.
 const db = supabase as unknown as { from: (t: string) => any }; // eslint-disable-line @typescript-eslint/no-explicit-any
@@ -23,14 +24,14 @@ interface Feedback {
   sitting: { held_on: string; venue: string } | null;
 }
 interface Followup { outcome: 'PASSED' | 'RETURNED' | 'FULL'; note: string | null; checked_by_name: string | null; checked_at: string }
-interface Endorsement { stage: 'HOD' | 'IQA' | 'DP'; action: 'ENDORSED' | 'RETURNED'; reason: string | null; acted_by_name: string | null; acted_at: string }
-const OFFICE = { HOD: 'the HOD', IQA: 'the IQAO', DP: 'the Deputy Principal' } as const;
+interface Endorsement { review_id: string | null; stage: 'HOD' | 'IQA' | 'DP'; action: 'ENDORSED' | 'RETURNED'; reason: string | null; acted_by_name: string | null; acted_at: string }
 
 const day = (iso: string) =>
   new Date(iso.length === 10 ? `${iso}T00:00:00` : iso).toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' });
 
 /** What the validation committee decided on a trainer's paper, with its report. */
 export function ReviewFeedback({ toolId, reviewId, label, status }: { toolId: string; reviewId: string; label: string; status: string }) {
+  const { wording } = useWording();
   const [busy, setBusy] = useState(false);
   const { data, isLoading } = useQuery({
     queryKey: ['assessment-review', reviewId],
@@ -40,7 +41,7 @@ export function ReviewFeedback({ toolId, reviewId, label, status }: { toolId: st
           .eq('id', reviewId).maybeSingle(),
         db.from('validation_followups').select('outcome, note, checked_by_name, checked_at').eq('tool_id', toolId)
           .order('checked_at', { ascending: false }).limit(1),
-        db.from('assessment_endorsements').select('stage, action, reason, acted_by_name, acted_at').eq('tool_id', toolId)
+        db.from('assessment_endorsements').select('review_id, stage, action, reason, acted_by_name, acted_at').eq('tool_id', toolId)
           .order('acted_at', { ascending: false }).limit(1),
       ]);
       if (r.error) throw r.error;
@@ -54,7 +55,7 @@ export function ReviewFeedback({ toolId, reviewId, label, status }: { toolId: st
   const f = data?.followup;
   const returned = status === 'RETURNED';
   // Sent back during endorsement (after the committee passed it).
-  const sentBack = returned && data?.endorsement?.action === 'RETURNED' && r.decision === 'NO_CHANGE' ? data.endorsement : null;
+  const sentBack = returned && data?.endorsement?.action === 'RETURNED' && data.endorsement.review_id === reviewId ? data.endorsement : null;
 
   return (
     <div className={cn('space-y-2 rounded-md border p-3 text-sm', returned ? 'border-amber-400 bg-amber-50 dark:bg-amber-950/30' : 'bg-muted/40')}>
@@ -72,7 +73,7 @@ export function ReviewFeedback({ toolId, reviewId, label, status }: { toolId: st
       </div>
       {sentBack && (
         <p className="rounded bg-background p-2">
-          <span className="font-medium">Sent back by {OFFICE[sentBack.stage]}{sentBack.acted_by_name ? ` (${sentBack.acted_by_name})` : ''}, {day(sentBack.acted_at)}:</span> {sentBack.reason}
+          <span className="font-medium">Sent back by the {wording[sentBack.stage].office}{sentBack.acted_by_name ? ` (${sentBack.acted_by_name})` : ''}, {day(sentBack.acted_at)}:</span> {sentBack.reason}
         </p>
       )}
       {f && f.outcome === 'RETURNED' && returned && (

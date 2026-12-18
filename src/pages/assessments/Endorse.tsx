@@ -21,13 +21,14 @@ import {
   openTimetable, timetableExt, useEndorse, useEndorsementOverview, useSendBack, useUploadTimetable,
   type EndorseDepartment, type EndorsePaper, type EndorseStage,
 } from '@/hooks/useEndorsement';
-import { CATEGORY, END_OF_SESSION_LABEL, PAPERS, TOOL_STATUS } from '@/lib/assessment';
+import { CATEGORY, END_OF_SESSION_LABEL, PAPERS } from '@/lib/assessment';
+import { useWording } from '@/hooks/useAssessment';
+import { lastVerb } from '@/lib/wording';
 import { sessionLabel, type SessionTerm } from '@/lib/sessions';
 
 const day = (iso: string | null | undefined) =>
   iso ? new Date(iso.length === 10 ? `${iso}T00:00:00` : iso).toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' }) : '';
 const errText = (e: unknown) => (e instanceof Error ? e.message : String(e));
-const STAGE_NAME: Record<EndorseStage, string> = { HOD: 'HOD', IQA: 'IQAO', DP: 'Deputy Principal' };
 const SEND_BACK_REASONS = [
   'Content goes beyond the unit.',
   'Not at the level of the qualification.',
@@ -36,7 +37,10 @@ const SEND_BACK_REASONS = [
   'Does not match the department timetable.',
 ];
 
-/** Papers past validation for the HOD, IQAO and DP to endorse, and for the Exam Office to plan printing. */
+/**
+ * Papers past validation for the HOD to recommend, the IQAO to verify and the
+ * DP to approve (as the administrator words them), and for the Exam Office to plan printing.
+ */
 export default function Endorse() {
   const { activeRole } = useAuth();
   const { data: session, isLoading: sLoading } = useCurrentSession();
@@ -49,6 +53,11 @@ export default function Endorse() {
   const [sendBack, setSendBack] = useState<EndorsePaper | null>(null);
 
   const endorser = activeRole === 'HOD' || activeRole === 'IQA' || activeRole === 'DP_ACADEMICS';
+  const { wording, dpOn } = useWording();
+  const myStage: EndorseStage | null = activeRole === 'HOD' ? 'HOD' : activeRole === 'IQA' ? 'IQA' : activeRole === 'DP_ACADEMICS' ? 'DP' : null;
+  // The action of this office: Recommend, Verify (and approve, with no DP step) or Approve.
+  const verb = myStage === 'IQA' ? lastVerb(wording, dpOn) : myStage ? wording[myStage].verb : '';
+  const done = (myStage === 'IQA' && !dpOn ? wording.DP.done : myStage ? wording[myStage].done : '').toLowerCase();
   const departments = useMemo(() => data?.departments ?? [], [data]);
   const waiting = useMemo(() => departments.flatMap((d) => d.papers.filter((p) => p.my_stage)), [departments]);
   const shown = (d: EndorseDepartment) => (endorser && onlyMine ? d.papers.filter((p) => p.my_stage) : d.papers);
@@ -59,11 +68,11 @@ export default function Endorse() {
       const r = await endorse.mutateAsync(ids);
       setSelected(new Set());
       toast({
-        title: r.endorsed ? `${r.endorsed} paper${r.endorsed === 1 ? '' : 's'} endorsed` : 'Nothing endorsed',
-        description: r.skipped.length ? `Not endorsed: ${r.skipped.map((x) => `${x.tool} (${x.reason})`).join('; ')}` : 'They move on to the next office.',
+        title: r.endorsed ? `${r.endorsed} paper${r.endorsed === 1 ? '' : 's'} ${done}` : `Nothing ${done}`,
+        description: r.skipped.length ? `Not ${done}: ${r.skipped.map((x) => `${x.tool} (${x.reason})`).join('; ')}` : 'They move on to the next office.',
         variant: r.skipped.length && !r.endorsed ? 'destructive' : undefined,
       });
-    } catch (e) { toast({ title: 'Not endorsed', description: errText(e), variant: 'destructive' }); }
+    } catch (e) { toast({ title: `Not ${done}`, description: errText(e), variant: 'destructive' }); }
   };
 
   if (sLoading || isLoading) return <div className="flex justify-center py-12"><Loader2 className="h-6 w-6 animate-spin text-muted-foreground" /></div>;
@@ -71,7 +80,7 @@ export default function Endorse() {
   return (
     <div className="space-y-4 pb-20">
       <PageHeader
-        title={endorser ? 'Endorse assessments' : 'Formative papers'}
+        title={endorser ? `${verb} assessments` : 'Formative papers'}
         subtitle={year && term ? `${sessionLabel(year, term)} · each department's timetable first, then its papers by trainer` : undefined}
       />
       {error && <p className="text-sm text-destructive">{errText(error)}</p>}
@@ -80,8 +89,8 @@ export default function Endorse() {
       {endorser && data?.period && (
         <div className="flex flex-col gap-2 rounded-lg border bg-muted/40 p-3 text-sm sm:flex-row sm:items-center sm:justify-between">
           <span className="flex items-start gap-2"><Stamp className="mt-0.5 h-4 w-4 shrink-0" />
-            {waiting.length ? `${waiting.length} paper${waiting.length === 1 ? '' : 's'} waiting for your endorsement.` : 'Nothing is waiting for your endorsement.'}
-            {' '}Order: HOD, IQAO{data.dp_stage ? ', Deputy Principal' : ''}, then the Exam Office. Sending a paper back returns it to the trainer for full validation again.
+            {waiting.length ? `${waiting.length} paper${waiting.length === 1 ? '' : 's'} waiting for you to ${verb.toLowerCase()}.` : `Nothing is waiting for you to ${verb.toLowerCase()}.`}
+            {' '}Order: {wording.HOD.office} ({wording.HOD.verb.toLowerCase()}), {wording.IQA.office} ({lastVerb(wording, data.dp_stage).toLowerCase()}){data.dp_stage ? `, ${wording.DP.office} (${wording.DP.verb.toLowerCase()})` : ''}, then the Exam Office. Sending a paper back returns it to the trainer for full validation again.
           </span>
           <div className="inline-flex shrink-0 overflow-hidden rounded-md border" role="group" aria-label="Show">
             {[true, false].map((v) => (
@@ -105,7 +114,7 @@ export default function Endorse() {
 
       {data?.period && departments.map((d) => (
         <DepartmentCard key={d.department} d={d} papers={shown(d)} year={year!} term={term!} mode={data.period!.timetable_mode}
-          selected={selected} onToggle={toggle} onSendBack={setSendBack} endorser={endorser} />
+          selected={selected} onToggle={toggle} onSendBack={setSendBack} endorser={endorser} hodVerb={wording.HOD.verb.toLowerCase()} />
       ))}
 
       {selected.size > 0 && (
@@ -114,7 +123,7 @@ export default function Endorse() {
             <span className="text-sm">{selected.size} selected</span>
             <Button size="sm" variant="ghost" onClick={() => setSelected(new Set())}>Clear</Button>
             <Button size="sm" disabled={endorse.isPending} onClick={() => void doEndorse([...selected])}>
-              {endorse.isPending ? <Loader2 className="mr-1 h-4 w-4 animate-spin" /> : <CheckCircle2 className="mr-1 h-4 w-4" />}Endorse
+              {endorse.isPending ? <Loader2 className="mr-1 h-4 w-4 animate-spin" /> : <CheckCircle2 className="mr-1 h-4 w-4" />}{verb}
             </Button>
           </div>
         </div>
@@ -125,9 +134,9 @@ export default function Endorse() {
   );
 }
 
-function DepartmentCard({ d, papers, year, term, mode, selected, onToggle, onSendBack, endorser }: {
+function DepartmentCard({ d, papers, year, term, mode, selected, onToggle, onSendBack, endorser, hodVerb }: {
   d: EndorseDepartment; papers: EndorsePaper[]; year: number; term: string; mode: 'OFF' | 'OPTIONAL' | 'MANDATORY';
-  selected: Set<string>; onToggle: (id: string, on: boolean) => void; onSendBack: (p: EndorsePaper) => void; endorser: boolean;
+  selected: Set<string>; onToggle: (id: string, on: boolean) => void; onSendBack: (p: EndorsePaper) => void; endorser: boolean; hodVerb: string;
 }) {
   const upload = useUploadTimetable();
   const missing = mode === 'MANDATORY' && !d.timetable;
@@ -174,7 +183,7 @@ function DepartmentCard({ d, papers, year, term, mode, selected, onToggle, onSen
                 <span>
                   <span className="font-medium">No formative assessment timetable yet</span>
                   <span className="block text-muted-foreground">
-                    {mode === 'MANDATORY' ? (d.i_head ? 'Required: upload it before endorsing this term\'s papers.' : 'Required from the HOD before endorsement.') : 'Optional this term.'}
+                    {mode === 'MANDATORY' ? (d.i_head ? `Required: upload it before you ${hodVerb} this term's papers.` : `Required from the HOD before the papers go on.`) : 'Optional this term.'}
                   </span>
                 </span>
               )}
@@ -199,12 +208,12 @@ function DepartmentCard({ d, papers, year, term, mode, selected, onToggle, onSen
         )}
 
         {!papers.length ? (
-          <p className="text-sm text-muted-foreground">{endorser ? 'Nothing waiting for you here.' : 'No endorsed papers yet.'}</p>
+          <p className="text-sm text-muted-foreground">{endorser ? 'Nothing waiting for you here.' : 'No papers past validation yet.'}</p>
         ) : byTrainer.map(([trainer, list]) => (
           <div key={trainer} className="space-y-1.5">
             <p className="flex items-center gap-1.5 text-sm font-medium"><UserRound className="h-4 w-4" />{trainer}</p>
             <ul className="divide-y rounded-md border">
-              {list.map((p) => <PaperRow key={p.id} p={p} checked={selected.has(p.id)} onToggle={onToggle} onSendBack={onSendBack} blocked={missing && p.my_stage === 'HOD'} />)}
+              {list.map((p) => <PaperRow key={p.id} p={p} checked={selected.has(p.id)} onToggle={onToggle} onSendBack={onSendBack} blocked={missing && p.my_stage === 'HOD'} hodVerb={hodVerb} />)}
             </ul>
           </div>
         ))}
@@ -213,11 +222,11 @@ function DepartmentCard({ d, papers, year, term, mode, selected, onToggle, onSen
   );
 }
 
-function PaperRow({ p, checked, onToggle, onSendBack, blocked }: {
-  p: EndorsePaper; checked: boolean; onToggle: (id: string, on: boolean) => void; onSendBack: (p: EndorsePaper) => void; blocked: boolean;
+function PaperRow({ p, checked, onToggle, onSendBack, blocked, hodVerb }: {
+  p: EndorsePaper; checked: boolean; onToggle: (id: string, on: boolean) => void; onSendBack: (p: EndorsePaper) => void; blocked: boolean; hodVerb: string;
 }) {
   const [busy, setBusy] = useState(false);
-  const st = TOOL_STATUS[p.status];
+  const { wording, statusLabel } = useWording();
   const printing = (p.files || []).map((f) => `${PAPERS[f.kind]?.label ?? f.kind}: ${f.copies} × ${f.pages ?? '?'} p`).join(' · ');
   return (
     <li className="flex gap-3 p-3 text-sm">
@@ -232,7 +241,7 @@ function PaperRow({ p, checked, onToggle, onSendBack, blocked }: {
         </div>
         <p className="text-muted-foreground">
           {CATEGORY[p.category]?.label} · {p.candidates} candidates{p.validated_at ? ` · validated ${day(p.validated_at)}` : ''}
-          {' · '}<span className={cn(p.my_stage && 'font-medium text-foreground')}>{p.my_stage ? `Waiting for you (${STAGE_NAME[p.my_stage]})` : st.label}</span>
+          {' · '}<span className={cn(p.my_stage && 'font-medium text-foreground')}>{p.my_stage ? `Waiting for you (${wording[p.my_stage].office})` : statusLabel(p.status)}</span>
         </p>
         {printing && <p className="flex items-start gap-1 text-muted-foreground"><Printer className="mt-0.5 h-3.5 w-3.5 shrink-0" />{printing}{p.special_printing ? ` · Special: ${p.printing_notes}` : ''}</p>}
         <div className="flex flex-wrap items-center gap-2">
@@ -249,7 +258,7 @@ function PaperRow({ p, checked, onToggle, onSendBack, blocked }: {
             <Button size="sm" variant="ghost" className="text-destructive" onClick={() => onSendBack(p)}><Undo2 className="mr-1 h-4 w-4" />Send back</Button>
           )}
         </div>
-        {blocked && <p className="flex items-center gap-1 text-amber-800 dark:text-amber-300"><AlertTriangle className="h-3.5 w-3.5" />Upload the department timetable to endorse.</p>}
+        {blocked && <p className="flex items-center gap-1 text-amber-800 dark:text-amber-300"><AlertTriangle className="h-3.5 w-3.5" />Upload the department timetable to {hodVerb} papers.</p>}
       </div>
     </li>
   );

@@ -2,7 +2,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { supabase } from '@/integrations/supabase/client';
 import type { CommitteeRole } from '@/hooks/useCommittees';
 import type { PaperKind } from '@/lib/assessment';
-import type { Decision, ReviewData } from '@/lib/validation';
+import type { Decision, ReviewData, ValidationTemplate } from '@/lib/validation';
 
 // The sitting tables are newer than the generated types, hence the casts.
 const db = supabase as unknown as { from: (t: string) => any; rpc: (f: string, a?: object) => any }; // eslint-disable-line @typescript-eslint/no-explicit-any
@@ -22,6 +22,8 @@ export interface SittingReview extends ReviewData {
   id: string;
   decided_at: string | null;
   updated_at: string;
+  /** The template the review is filled in with; null for the built-in one. */
+  template?: Partial<ValidationTemplate> | null;
 }
 export interface SittingPaper {
   id: string;

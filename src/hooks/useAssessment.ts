@@ -1,6 +1,8 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { supabase } from '@/integrations/supabase/client';
-import { normalizeUnitCode, type UnitType } from '@/lib/assessment';
+import { normalizeUnitCode, type ToolStatus, type UnitType } from '@/lib/assessment';
+import { resolveTemplate, type ValidationTemplate } from '@/lib/validation';
+import { resolveWording, statusLabel, type StageWords, type Stage } from '@/lib/wording';
 
 // The assessment tables are newer than the generated types, hence the casts.
 const db = supabase as unknown as { from: (t: string) => any; rpc: (f: string, a?: object) => any }; // eslint-disable-line @typescript-eslint/no-explicit-any
@@ -12,11 +14,16 @@ export interface AssessmentSettings {
   minimum_committee_size: number;
   levels: number[];
   checklist: string[];
+  /** Words for each approval step; empty means the built-in ones. */
+  wording: Partial<Record<Stage, Partial<StageWords>>>;
+  /** The validation report template; null means the built-in CDACC one. */
+  validation_template: ValidationTemplate | null;
   updated_at: string;
 }
 export const DEFAULT_SETTINGS: AssessmentSettings = {
   dp_stage_enabled: true, spare_copies: 1,
-  minimum_per_category: 3, minimum_committee_size: 3, levels: [4, 5, 6], checklist: [], updated_at: '',
+  minimum_per_category: 3, minimum_committee_size: 3, levels: [4, 5, 6], checklist: [],
+  wording: {}, validation_template: null, updated_at: '',
 };
 
 export interface UnitDetails {
@@ -38,7 +45,7 @@ export interface AssessmentPeriod {
   status: 'OPEN' | 'CLOSED';
   notes: string | null;
   created_at: string;
-  /** Department formative timetable this term: not collected, optional, or needed before HOD endorsement. */
+  /** Department formative timetable this term: not collected, optional, or needed before the HOD passes papers on. */
   timetable_mode: TimetableMode;
   /** End of Training Session papers allowed this term, with an optional window. */
   eots_enabled: boolean;
@@ -57,6 +64,20 @@ export function useAssessmentSettings() {
     },
     staleTime: 60_000,
   });
+}
+
+/** The words for each approval step, as the administrator set them. */
+export function useWording() {
+  const { data } = useAssessmentSettings();
+  const wording = resolveWording(data?.wording);
+  const dpOn = data?.dp_stage_enabled ?? true;
+  return { wording, dpOn, statusLabel: (s: ToolStatus) => statusLabel(s, wording, dpOn) };
+}
+
+/** The current validation report template (new reviews use it). */
+export function useValidationTemplate() {
+  const { data } = useAssessmentSettings();
+  return resolveTemplate(data?.validation_template);
 }
 
 export function useUpdateAssessmentSettings() {
