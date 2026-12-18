@@ -123,6 +123,6 @@ export function roleLabel(r: UserRole): string {
     DP_ACADEMICS: 'Deputy Principal Academics',
     IQA: 'Internal Quality Assurance',
     SUPER_ADMIN: 'Super Admin',
-    EXAM_OFFICER: 'Examination Officer',
+    EXAM_OFFICER: 'Assessment Officer',
   } as Record<UserRole, string>)[r];
 }

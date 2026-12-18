@@ -123,7 +123,7 @@ export const TOOL_STATUS: Record<ToolStatus, { label: string; tone: 'muted' | 'i
   VALIDATED: { label: 'Validated, with the HOD', tone: 'ok' },
   HOD_ENDORSED: { label: 'Recommended by the HOD, with the IQAO', tone: 'ok' },
   IQA_ENDORSED: { label: 'Verified by the IQAO, with the Deputy Principal', tone: 'ok' },
-  ENDORSED: { label: 'Approved, with the Exam Office', tone: 'ok' },
+  ENDORSED: { label: 'Approved, with the Assessment Officer', tone: 'ok' },
 };
 export const END_OF_SESSION_LABEL = 'End of Training Session paper';
 

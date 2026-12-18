@@ -2,7 +2,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { supabase } from '@/integrations/supabase/client';
 import { normalizeUnitCode, type ToolStatus, type UnitType } from '@/lib/assessment';
 import { resolveTemplate, type ValidationTemplate } from '@/lib/validation';
-import { resolveWording, statusLabel, type StageWords, type Stage } from '@/lib/wording';
+import { resolveWording, statusLabel, type StoredWording } from '@/lib/wording';
 
 // The assessment tables are newer than the generated types, hence the casts.
 const db = supabase as unknown as { from: (t: string) => any; rpc: (f: string, a?: object) => any }; // eslint-disable-line @typescript-eslint/no-explicit-any
@@ -15,7 +15,7 @@ export interface AssessmentSettings {
   levels: number[];
   checklist: string[];
   /** Words for each approval step; empty means the built-in ones. */
-  wording: Partial<Record<Stage, Partial<StageWords>>>;
+  wording: StoredWording;
   /** The validation report template; null means the built-in CDACC one. */
   validation_template: ValidationTemplate | null;
   updated_at: string;
@@ -143,7 +143,7 @@ export function useSavePeriod() {
         if (String(error.message).includes('assessment_periods_one_per_term')) throw new Error('A period for that term already exists. Reopen it instead.');
         throw error;
       }
-      if (!data?.length) throw new Error('Only the system administrator or an Exam Officer can manage assessment periods.');
+      if (!data?.length) throw new Error('Only the system administrator or the Assessment Officer can manage assessment periods.');
     },
     onSuccess: () => qc.invalidateQueries({ queryKey: ['assessment-periods'] }),
   });

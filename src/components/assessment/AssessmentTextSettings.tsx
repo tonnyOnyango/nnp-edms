@@ -65,7 +65,7 @@ export function WordingCard({ canEdit }: { canEdit: boolean }) {
       <CardHeader className="pb-3">
         <CardTitle className="flex items-center gap-2 text-base"><Stamp className="h-4 w-4 text-primary" />Wording of the approval steps</CardTitle>
         <p className="text-sm text-muted-foreground">
-          What each office does to a paper after validation. The built-in words follow the CDACC guide: the HOD recommends, the IQAO verifies, the Deputy Principal approves.
+          What each office does to a paper after validation. The built-in words follow the CDACC guide: the HOD recommends, the IQAO verifies, the Deputy Principal approves, and the Assessment Officer prints, stores and issues the papers.
           {!canEdit && <span className="mt-1 flex items-center gap-1"><Lock className="h-3.5 w-3.5" />Only the system administrator can change these.</span>}
         </p>
       </CardHeader>
@@ -84,6 +84,11 @@ export function WordingCard({ canEdit }: { canEdit: boolean }) {
               </div>
             </div>
           ))}
+          <div className="space-y-2 rounded-lg border p-3">
+            <p className="text-sm font-medium">The office that prints, stores and issues the papers</p>
+            <div className="sm:w-1/3"><Label htmlFor="w-AO-office">Office</Label>
+              <Input id="w-AO-office" className="mt-1" value={form.AO.office} placeholder={DEFAULT_WORDING.AO.office} onChange={(e) => setForm({ ...form, AO: { office: e.target.value } })} /></div>
+          </div>
           <div className="rounded-lg bg-muted/50 p-3 text-sm">
             <p className="font-medium">Trainers will see</p>
             <ul className="mt-1 list-disc pl-5 text-muted-foreground">

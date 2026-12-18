@@ -1,0 +1,185 @@
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { supabase } from '@/integrations/supabase/client';
+import type { TimetableMode } from '@/hooks/useAssessment';
+import type { Timetable } from '@/hooks/useEndorsement';
+import type { AssessmentCategory, PaperKind } from '@/lib/assessment';
+
+// The print-room functions are newer than the generated types, hence the cast.
+const db = supabase as unknown as { from: (t: string) => any; rpc: (f: string, a?: object) => any }; // eslint-disable-line @typescript-eslint/no-explicit-any
+
+export type PrintStatus = 'STORED' | 'ISSUED';
+export interface PrintFile { kind: PaperKind; storage_path: string; file_name: string; pages: number | null; copies: number }
+export interface PrintPaper {
+  id: string;
+  label: string;
+  category: AssessmentCategory;
+  end_of_session: boolean;
+  unit_code: string;
+  unit_name: string | null;
+  class_code: string;
+  level: number | null;
+  department: string;
+  candidates: number;
+  special_printing: boolean;
+  printing_notes: string | null;
+  covers: string | null;
+  trainer_id: string;
+  trainer: string | null;
+  administer_on: string | null;
+  approved_at: string | null;
+  last_review_id: string | null;
+  print_status: PrintStatus | null;
+  issue_code: string | null;
+  print_count: number;
+  stored_at: string | null;
+  stored_by_name: string | null;
+  store_location: string | null;
+  issued_at: string | null;
+  issued_by_name: string | null;
+  issued_to: string | null;
+  issued_to_name: string | null;
+  stand_in_reason: string | null;
+  received_at: string | null;
+  files: PrintFile[] | null;
+}
+export interface PrintDepartment { department: string; timetable: Timetable | null; papers: PrintPaper[] }
+export interface PrintRoom {
+  period: { id: string; timetable_mode: TimetableMode; status: string } | null;
+  departments: PrintDepartment[];
+}
+export interface PrintLogEntry { id: string; action: string; reason: string | null; detail: Record<string, unknown>; actor_name: string | null; at: string }
+export interface IssuedPaper {
+  id: string; label: string; unit_code: string; unit_name: string | null; class_code: string; candidates: number;
+  issue_code: string | null; administer_on: string | null; issued_at: string; issued_by_name: string | null;
+  received_at: string | null; stand_in: boolean; trainer: string | null;
+}
+
+/** Sheets to print (one-sided); null when a file's page count is missing. */
+export const sheetsOf = (p: Pick<PrintPaper, 'files'>) =>
+  (p.files || []).reduce<number | null>((n, f) => (n !== null && f.pages ? n + f.pages * f.copies : null), 0);
+
+const err = (e: { message: string } | null) => { if (e) throw new Error(e.message); };
+
+export function usePrintRoom(year?: number, term?: string) {
+  return useQuery({
+    queryKey: ['print-room', year, term],
+    enabled: !!year && !!term,
+    queryFn: async (): Promise<PrintRoom> => {
+      const { data, error } = await db.rpc('print_room', { p_year: year, p_term: term });
+      err(error);
+      return data as PrintRoom;
+    },
+  });
+}
+
+function usePrintAction<T, R>(fn: (v: T) => Promise<R>) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: fn,
+    onSuccess: () => { void qc.invalidateQueries({ queryKey: ['print-room'] }); void qc.invalidateQueries({ queryKey: ['print-log'] }); },
+  });
+}
+
+export const useSetPaperDates = () => usePrintAction(async ({ ids, date }: { ids: string[]; date: string | null }) => {
+  const { data, error } = await db.rpc('set_paper_dates', { p_tool_ids: ids, p_date: date });
+  err(error);
+  return data as number;
+});
+
+export const useRecordPrinting = () => usePrintAction(async ({ ids, location, reprintReason }: { ids: string[]; location?: string; reprintReason?: string }) => {
+  const { data, error } = await db.rpc('record_paper_printing', { p_tool_ids: ids, p_location: location || null, p_reprint_reason: reprintReason || null });
+  err(error);
+  return data as { done: number; skipped: { tool: string; reason: string }[] };
+});
+
+export const useIssuePaper = () => usePrintAction(async ({ id, to, reason }: { id: string; to?: string | null; reason?: string }) => {
+  const { error } = await db.rpc('issue_paper', { p_tool_id: id, p_to: to || null, p_reason: reason || null });
+  err(error);
+});
+
+export const useUndoIssue = () => usePrintAction(async ({ id, reason }: { id: string; reason: string }) => {
+  const { error } = await db.rpc('undo_paper_issue', { p_tool_id: id, p_reason: reason });
+  err(error);
+});
+
+/** Staff of the paper's department who may collect in the trainer's place. */
+export function useStandIns(toolId: string | null) {
+  return useQuery({
+    queryKey: ['paper-stand-ins', toolId],
+    enabled: !!toolId,
+    queryFn: async (): Promise<{ user_id: string; full_name: string }[]> => {
+      const { data, error } = await db.rpc('paper_stand_ins', { p_tool_id: toolId });
+      err(error);
+      return data || [];
+    },
+  });
+}
+
+export function usePrintLog(toolId: string | null) {
+  return useQuery({
+    queryKey: ['print-log', toolId],
+    enabled: !!toolId,
+    queryFn: async (): Promise<PrintLogEntry[]> => {
+      const { data, error } = await db.from('assessment_print_log').select('id, action, reason, detail, actor_name, at')
+        .eq('tool_id', toolId).order('at', { ascending: false });
+      err(error);
+      return data || [];
+    },
+  });
+}
+
+/** Recorded each time the Assessment Officer opens or downloads a paper's file. */
+export async function logPaperDownload(toolId: string, fileName: string) {
+  await db.rpc('log_paper_download', { p_tool_id: toolId, p_file: fileName });
+}
+
+/** The print list or the issue cards (PDF) for the chosen papers, saved to this computer. */
+export async function downloadPrintPdf(kind: 'list' | 'cards', ids: string[]) {
+  const { data: s } = await supabase.auth.getSession();
+  const res = await fetch(`${import.meta.env.VITE_SUPABASE_URL}/functions/v1/print-room`, {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+      apikey: import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY,
+      Authorization: `Bearer ${s.session?.access_token ?? ''}`,
+    },
+    body: JSON.stringify({ kind, ids, origin: window.location.origin }),
+  });
+  if (!res.ok) {
+    const body = await res.json().catch(() => ({}));
+    throw new Error(body.error || `Could not make the ${kind === 'cards' ? 'issue cards' : 'print list'} (${res.status}).`);
+  }
+  const blob = await res.blob();
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = kind === 'cards' ? 'issue-cards.pdf' : 'print-list.pdf';
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 30_000);
+}
+
+/** Papers issued to me (as trainer or stand-in), to confirm I received them. */
+export function useMyIssuedPapers() {
+  return useQuery({
+    queryKey: ['my-issued-papers'],
+    queryFn: async (): Promise<IssuedPaper[]> => {
+      const { data, error } = await db.rpc('my_issued_papers');
+      err(error);
+      return (data || []) as IssuedPaper[];
+    },
+    staleTime: 30_000,
+  });
+}
+
+export function useConfirmReceived() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: async (id: string) => {
+      const { error } = await db.rpc('confirm_paper_received', { p_tool_id: id });
+      err(error);
+    },
+    onSuccess: () => { void qc.invalidateQueries({ queryKey: ['my-issued-papers'] }); void qc.invalidateQueries({ queryKey: ['assessment-tools'] }); },
+  });
+}

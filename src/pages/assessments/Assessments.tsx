@@ -33,7 +33,7 @@ export default function Assessments() {
     return (
       <div>
         <PageHeader title="Assessments" />
-        <p className="text-sm text-muted-foreground">This page is for the system administrator and the Exam Officer.</p>
+        <p className="text-sm text-muted-foreground">This page is for the system administrator and the Assessment Officer.</p>
       </div>
     );
   }
@@ -222,7 +222,7 @@ function SettingsCard({ canEdit }: { canEdit: boolean }) {
           <label className="flex items-start justify-between gap-4 rounded-lg border p-3">
             <span>
               <span className="font-medium block">Deputy Principal (Academics) step</span>
-              <span className="text-sm text-muted-foreground">When off, papers go from the IQAO straight to the Exam Officer, and the IQAO's step becomes both (for example "Verify and approve"). The validation committee report always reaches the DP either way.</span>
+              <span className="text-sm text-muted-foreground">When off, papers go from the IQAO straight to the Assessment Officer, and the IQAO's step becomes both (for example "Verify and approve"). The validation committee report always reaches the DP either way.</span>
             </span>
             <Switch checked={form.dp_stage_enabled} onCheckedChange={(v) => setForm({ ...form, dp_stage_enabled: v })} disabled={!canEdit} />
           </label>

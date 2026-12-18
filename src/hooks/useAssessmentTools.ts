@@ -56,6 +56,9 @@ export interface AssessmentTool {
   status: ToolStatus;
   review_mode: 'FULL' | 'MINOR_CHECK';
   last_review_id: string | null;
+  /** In the print room: printed, sealed and stored, then issued on the day. */
+  print_status?: 'STORED' | 'ISSUED' | null;
+  received_at?: string | null;
   submitted_at: string | null;
   created_at: string;
   papers: ToolPaper[];

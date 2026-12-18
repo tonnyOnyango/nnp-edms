@@ -32,7 +32,7 @@ export const ROLE_LABELS: Record<UserRole, string> = {
   IQA: 'IQAO (Quality Assurance)',
   DP_ACADEMICS: 'Deputy Principal (Academics)',
   SUPER_ADMIN: 'System Administrator',
-  EXAM_OFFICER: 'Examination Officer',
+  EXAM_OFFICER: 'Assessment Officer',
 };
 
 /** The approval route every document follows, in order. */

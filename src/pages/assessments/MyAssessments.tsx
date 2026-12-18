@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { AlertTriangle, CalendarRange, CheckCircle2, Eye, FileText, Loader2, Lock, Plus, Trash2, Upload, UserCog } from 'lucide-react';
+import { AlertTriangle, CalendarRange, CheckCircle2, Eye, FileText, Loader2, Lock, PackageCheck, Plus, Trash2, Upload, UserCog } from 'lucide-react';
 import { PageHeader } from '@/components/common/PageHeader';
 import { PdfViewerDialog } from '@/components/common/PdfViewer';
 import { UnitTypeLevelChip } from '@/components/assessment/UnitTypeLevelFields';
@@ -32,11 +32,13 @@ import {
   type AssessmentCategory, type PaperKind,
 } from '@/lib/assessment';
 import { sessionLabel, type SessionTerm } from '@/lib/sessions';
+import { printStateLabel } from '@/lib/wording';
+import { useMyIssuedPapers } from '@/hooks/usePrintRoom';
 
 const day = (iso: string | null | undefined) =>
   iso ? new Date(iso.length === 10 ? `${iso}T00:00:00` : iso).toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' }) : '';
 const today = () => new Date().toLocaleDateString('en-CA');
-/** End of Training Session submissions open now (set by the Exam Office). */
+/** End of Training Session submissions open now (set by the Assessment Officer). */
 const isEotsOpen = (p: AssessmentPeriod | undefined) =>
   !!p?.eots_enabled && (!p.eots_from || p.eots_from <= today()) && (!p.eots_to || p.eots_to >= today());
 const isOpen = (p: AssessmentPeriod | undefined) =>
@@ -71,6 +73,7 @@ export default function MyAssessments() {
       />
 
       <PeriodNotice period={period} open={open} />
+      <CollectedNotice />
       {eotsOpen && period && (
         <div className="flex items-start gap-2 rounded-lg border border-violet-300 bg-violet-50 p-3 text-sm text-violet-950 dark:bg-violet-950 dark:text-violet-100">
           <CalendarRange className="mt-0.5 h-4 w-4 shrink-0" aria-hidden />
@@ -129,6 +132,20 @@ export default function MyAssessments() {
   );
 }
 
+/** Sealed papers issued to me that I have not yet confirmed receiving. */
+function CollectedNotice() {
+  const { data = [] } = useMyIssuedPapers();
+  const waiting = data.filter((p) => !p.received_at);
+  if (!waiting.length) return null;
+  return (
+    <div className="flex flex-col gap-2 rounded-lg border border-amber-400 bg-amber-50 p-3 text-sm dark:bg-amber-950/30 sm:flex-row sm:items-center sm:justify-between">
+      <span className="flex items-start gap-2"><PackageCheck className="mt-0.5 h-4 w-4 shrink-0" />
+        {waiting.map((p) => `${p.label} ${p.unit_code}`).join(', ')}: issued to you. Confirm you received {waiting.length === 1 ? 'it' : 'them'}.</span>
+      <Button asChild size="sm"><Link to="/assessments/received">Confirm</Link></Button>
+    </div>
+  );
+}
+
 function PeriodNotice({ period, open }: { period: AssessmentPeriod | undefined; open: boolean }) {
   if (open && period) {
     return (
@@ -144,7 +161,7 @@ function PeriodNotice({ period, open }: { period: AssessmentPeriod | undefined; 
       <span>
         {period && period.status === 'OPEN' && new Date(period.opens_at) > new Date()
           ? `Submissions open on ${day(period.opens_at)}.`
-          : period ? 'Submissions for this term are closed.' : 'Submissions are not open yet. The Exam Officer opens them for the term.'}
+          : period ? 'Submissions for this term are closed.' : 'Submissions are not open yet. The Assessment Officer opens them for the term.'}
         {' '}You can still view what you have submitted.
       </span>
     </div>
@@ -160,7 +177,9 @@ function UnitCard({ unit, details, tools, minimum, canAdd, canAddEots, onOpen }:
   canAddEots: boolean;
   onOpen: (category: AssessmentCategory, tool: AssessmentTool | null, eots?: boolean) => void;
 }) {
-  const { statusLabel } = useWording();
+  const { statusLabel: stageLabel, wording } = useWording();
+  // Past approval, where the paper is in the print room.
+  const statusLabel = (t: AssessmentTool) => printStateLabel(t, wording) ?? stageLabel(t.status);
   const hasEots = tools.some((t) => t.end_of_session);
   const type = details?.unit_type as 'BASIC' | 'COMMON' | 'CORE' | undefined;
   const submitted = tools.filter((t) => t.status !== 'DRAFT');
@@ -205,7 +224,7 @@ function UnitCard({ unit, details, tools, minimum, canAdd, canAddEots, onOpen }:
         {tools.length > 0 && (
           <ul className="divide-y rounded-md border">
             {tools.map((t) => {
-              const st = { ...TOOL_STATUS[t.status], label: statusLabel(t.status) };
+              const st = { ...TOOL_STATUS[t.status], label: statusLabel(t) };
               return (
                 <li key={t.id}>
                   <button type="button" onClick={() => onOpen(t.category, t)}
@@ -263,7 +282,9 @@ function ToolDialog({ open, onOpenChange, unit, category, tool, nextNumber, canE
   /** An End of Training Session paper (fixed when it is added). */
   eots: boolean;
 }) {
-  const { statusLabel } = useWording();
+  const { statusLabel: stageLabel, wording } = useWording();
+  // Past approval, where the paper is in the print room.
+  const statusLabel = (t: AssessmentTool) => printStateLabel(t, wording) ?? stageLabel(t.status);
   const save = useSaveAssessmentTool();
   const del = useDeleteDraftTool();
   const papers = papersFor(category);
@@ -348,7 +369,7 @@ function ToolDialog({ open, onOpenChange, unit, category, tool, nextNumber, canE
             <DialogTitle>{label} · {eots ? END_OF_SESSION_LABEL : `${CATEGORY[category].label} assessment`}</DialogTitle>
             <DialogDescription>
               {unit.unit_code}{unit.unit_name ? ` · ${unit.unit_name}` : ''} · Class {unit.class_code}
-              {tool && <> · <span className="font-medium">{statusLabel(tool.status)}</span></>}
+              {tool && <> · <span className="font-medium">{statusLabel(tool)}</span></>}
             </DialogDescription>
           </DialogHeader>
 
@@ -358,7 +379,7 @@ function ToolDialog({ open, onOpenChange, unit, category, tool, nextNumber, canE
               {tool.status === 'DRAFT'
                 ? 'Submissions are closed, so this draft can no longer be changed.'
                 : ['VALIDATED', 'HOD_ENDORSED', 'IQA_ENDORSED', 'ENDORSED'].includes(tool.status)
-                  ? `${statusLabel(tool.status)}. It can no longer be changed.`
+                  ? `${statusLabel(tool)}. It can no longer be changed.`
                   : tool.review_mode === 'MINOR_CHECK'
                     ? `Corrections submitted on ${day(tool.submitted_at)}. The Chair or Secretary is checking them.`
                     : `Submitted on ${day(tool.submitted_at)}. You can view it, but not change it.`}
@@ -448,7 +469,7 @@ function ToolDialog({ open, onOpenChange, unit, category, tool, nextNumber, canE
             <div className="flex items-start justify-between gap-3">
               <div>
                 <Label htmlFor="special" className="text-sm font-medium">Special printing needs</Label>
-                <p className="text-sm text-muted-foreground">Only if something must be printed a particular way. The Exam Office chooses the paper size.</p>
+                <p className="text-sm text-muted-foreground">Only if something must be printed a particular way. The Assessment Officer chooses the paper size.</p>
               </div>
               <Switch id="special" checked={special} disabled={!canEdit} onCheckedChange={setSpecial} />
             </div>

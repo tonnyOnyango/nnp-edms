@@ -2,7 +2,7 @@ import type { UserRole } from '@/contexts/AuthContext';
 import {
   Home, BookOpen, FileText, Users, Shield, ClipboardList, BarChart3, Settings, FileArchive, Upload,
   LayoutDashboard, ScrollText, ShieldCheck, UserCheck, Activity, CalendarDays, FileStack,
-  DatabaseBackup, ClipboardCheck, ListChecks, HeartPulse, CloudUpload, HardDrive, Stamp, Gauge, UsersRound, Building2,
+  DatabaseBackup, ClipboardCheck, ListChecks, HeartPulse, CloudUpload, HardDrive, Stamp, Gauge, UsersRound, Building2, Printer,
   type LucideIcon,
 } from 'lucide-react';
 
@@ -54,7 +54,7 @@ const superAdminItems: NavItem[] = [
 
 const examOfficerItems: NavItem[] = [
   { to: '/', icon: Home, label: 'Home' },
-  { to: '/assessments/endorse', icon: FileStack, label: 'Formative papers' },
+  { to: '/assessments/print-room', icon: Printer, label: 'Print room' },
   { to: '/assessments', icon: ClipboardCheck, label: 'Assessments' },
 ];
 
@@ -94,10 +94,14 @@ export const moreNavMap: Partial<Record<UserRole, NavItem[]>> = {
     { to: '/assessments/endorse', icon: Stamp, label: 'Assessment papers' },
     { to: '/committee', icon: UsersRound, label: 'Validation committee', committeeOnly: true },
   ],
+  EXAM_OFFICER: [
+    { to: '/assessments/endorse', icon: FileStack, label: 'Formative papers' },
+  ],
   SUPER_ADMIN: [
     { to: '/admin/departments', icon: Building2, label: 'Departments' },
     { to: '/assessments', icon: ClipboardCheck, label: 'Assessments' },
     { to: '/assessments/endorse', icon: FileStack, label: 'Formative papers' },
+    { to: '/assessments/print-room', icon: Printer, label: 'Print room' },
     { to: '/hod/committees', icon: UsersRound, label: 'Validation committees' },
     { to: '/archive', icon: FileArchive, label: 'Approved documents' },
     { to: '/admin/assignments', icon: ListChecks, label: 'Assignments' },

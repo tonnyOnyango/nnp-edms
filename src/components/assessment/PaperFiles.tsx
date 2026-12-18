@@ -9,9 +9,10 @@ import { PAPERS, type PaperKind } from '@/lib/assessment';
 export interface PaperFile { kind?: PaperKind | string; storage_path: string; file_name: string; pages?: number | null; label?: string }
 
 /** Buttons that open a paper's files: PDFs in the app, Word files by download. */
-export function PaperFiles({ files, title }: { files: PaperFile[]; title: string }) {
+export function PaperFiles({ files, title, onOpen }: { files: PaperFile[]; title: string; onOpen?: (f: PaperFile) => void }) {
   const [viewing, setViewing] = useState<PaperFile | null>(null);
   const open = async (f: PaperFile) => {
+    onOpen?.(f);
     if (!isWordFile(f.file_name)) { setViewing(f); return; }
     try { window.location.assign(await vaultDownloadUrl(f.storage_path, f.file_name)); }
     catch (e) { toast({ title: 'Could not open the file', description: e instanceof Error ? e.message : String(e), variant: 'destructive' }); }

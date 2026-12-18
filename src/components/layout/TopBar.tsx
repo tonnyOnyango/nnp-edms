@@ -14,7 +14,7 @@ const roleLabels: Record<UserRole, string> = {
   DP_ACADEMICS: 'DP Academics',
   IQA: 'IQAO',
   SUPER_ADMIN: 'Super Admin',
-  EXAM_OFFICER: 'Exam Officer',
+  EXAM_OFFICER: 'Assessment Officer',
 };
 
 function initials(name: string) {

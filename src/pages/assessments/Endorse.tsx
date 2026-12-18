@@ -39,7 +39,7 @@ const SEND_BACK_REASONS = [
 
 /**
  * Papers past validation for the HOD to recommend, the IQAO to verify and the
- * DP to approve (as the administrator words them), and for the Exam Office to plan printing.
+ * DP to approve (as the administrator words them), and for the Assessment Officer to follow.
  */
 export default function Endorse() {
   const { activeRole } = useAuth();
@@ -90,7 +90,7 @@ export default function Endorse() {
         <div className="flex flex-col gap-2 rounded-lg border bg-muted/40 p-3 text-sm sm:flex-row sm:items-center sm:justify-between">
           <span className="flex items-start gap-2"><Stamp className="mt-0.5 h-4 w-4 shrink-0" />
             {waiting.length ? `${waiting.length} paper${waiting.length === 1 ? '' : 's'} waiting for you to ${verb.toLowerCase()}.` : `Nothing is waiting for you to ${verb.toLowerCase()}.`}
-            {' '}Order: {wording.HOD.office} ({wording.HOD.verb.toLowerCase()}), {wording.IQA.office} ({lastVerb(wording, data.dp_stage).toLowerCase()}){data.dp_stage ? `, ${wording.DP.office} (${wording.DP.verb.toLowerCase()})` : ''}, then the Exam Office. Sending a paper back returns it to the trainer for full validation again.
+            {' '}Order: {wording.HOD.office} ({wording.HOD.verb.toLowerCase()}), {wording.IQA.office} ({lastVerb(wording, data.dp_stage).toLowerCase()}){data.dp_stage ? `, ${wording.DP.office} (${wording.DP.verb.toLowerCase()})` : ''}, then the {wording.AO.office}. Sending a paper back returns it to the trainer for full validation again.
           </span>
           <div className="inline-flex shrink-0 overflow-hidden rounded-md border" role="group" aria-label="Show">
             {[true, false].map((v) => (
@@ -168,7 +168,7 @@ function DepartmentCard({ d, papers, year, term, mode, selected, onToggle, onSen
           )}
         </div>
 
-        {/* The timetable comes first: the Exam Office plans printing from it. */}
+        {/* The timetable comes first: the Assessment Officer plans printing from it. */}
         {mode !== 'OFF' && (
           <div className={cn('flex flex-col gap-2 rounded-md border p-3 text-sm sm:flex-row sm:items-center sm:justify-between',
             missing && 'border-amber-400 bg-amber-50 dark:bg-amber-950/30')}>
