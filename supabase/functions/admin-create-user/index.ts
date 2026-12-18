@@ -60,6 +60,11 @@ Deno.serve(async (req) => {
       department: body.department,
       pf_number: body.pf_number ?? null,
       is_test_user: !!body.is_test_user,
+      // The new-account trigger runs before the pre-approval flag is saved,
+      // so it marks the profile pending: the administrator's account is approved.
+      account_status: "APPROVED",
+      account_reviewed_by: u.user.id,
+      account_reviewed_at: new Date().toISOString(),
     }, { onConflict: "user_id" });
 
     const wanted = new Set<string>(["TRAINER", ...(body.roles ?? [])]);

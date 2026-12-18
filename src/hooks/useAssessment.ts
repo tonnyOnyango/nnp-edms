@@ -53,6 +53,10 @@ export interface AssessmentPeriod {
   eots_enabled: boolean;
   eots_from: string | null;
   eots_to: string | null;
+  /** Who opened the period, and who last opened or closed End of Training Session papers (set by the server). */
+  created_by_name?: string | null;
+  eots_changed_by_name?: string | null;
+  eots_changed_at?: string | null;
 }
 export type TimetableMode = 'OFF' | 'OPTIONAL' | 'MANDATORY';
 

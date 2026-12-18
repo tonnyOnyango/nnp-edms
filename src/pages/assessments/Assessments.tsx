@@ -140,7 +140,7 @@ function PeriodsCard() {
                     <Badge variant={p.status === 'OPEN' ? 'default' : 'secondary'}>{p.status === 'OPEN' ? 'Open' : 'Closed'}</Badge>
                   </p>
                   <p className="text-sm text-muted-foreground">
-                    Opened {day(p.opens_at)}{p.closes_at ? ` · closes ${day(p.closes_at)}` : ' · no closing date'}
+                    Opened {day(p.opens_at)}{p.created_by_name ? ` by ${p.created_by_name}` : ''}{p.closes_at ? ` · closes ${day(p.closes_at)}` : ' · no closing date'}
                   </p>
                   {p.notes && <p className="text-sm text-muted-foreground mt-0.5">{p.notes}</p>}
                 </div>
@@ -292,6 +292,11 @@ function TermOptions({ p }: { p: AssessmentPeriod }) {
         <Switch checked={p.eots_enabled} disabled={save.isPending} aria-label="End of Training Session papers"
           onCheckedChange={(v) => set({ eots_enabled: v }, v ? 'End of Training Session submissions open' : 'End of Training Session submissions closed')} />
       </label>
+      {p.eots_changed_by_name && (
+        <p className="text-right text-muted-foreground">
+          {p.eots_enabled ? 'Opened' : 'Closed'} by {p.eots_changed_by_name}{p.eots_changed_at ? `, ${day(p.eots_changed_at)}` : ''}
+        </p>
+      )}
       {p.eots_enabled && (
         <div className="flex flex-wrap items-center justify-end gap-2">
           <span className="text-muted-foreground">Trainers submit between (optional)</span>
