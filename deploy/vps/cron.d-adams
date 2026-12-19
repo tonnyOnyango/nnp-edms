@@ -11,8 +11,6 @@ PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
 30 6 * * 1-5   root adams-jobs digest
 # Google Drive offload, at night
 30 1 * * *     root adams-jobs offload
-# Database and stored papers backup, at night, kept 14 days
-15 2 * * *     root adams-jobs backup
-# Memory: sample every 5 minutes, report the day's peak each morning
+# Backups: /etc/cron.d/server-backups (dumps), pulled to the campus server
+# Memory: sample every 5 minutes (the morning summary of server-watch reports the peak)
 */5 * * * *    root adams-jobs memsample
-55 5 * * *     root adams-jobs memreport

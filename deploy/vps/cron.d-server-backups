@@ -1,0 +1,4 @@
+# Nightly database dumps of Moodle and ADAMS (deploy/vps/cron.d-server-backups
+# -> /etc/cron.d/server-backups). 22:00 UTC = 01:00 Nairobi. The campus server
+# pulls them at 02:00 Nairobi.
+0 22 * * *  root /usr/local/sbin/server-dumps

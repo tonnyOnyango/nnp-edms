@@ -27,6 +27,8 @@ Users ──HTTPS──> Cloudflare Tunnel / reverse proxy ──> website serve
 | `crontab.example` | Host cron: verifier reminders, Drive offload schedules, nightly DB backup. |
 | `backup-db.sh` | Nightly `pg_dumpall` with retention. |
 | `vps/` | ADAMS on a VPS shared with Moodle: compose override, Apache sites, exam mode, jobs, publishing. Steps in `VPS-GUIDE.md`. |
+| `release.sh` | Puts the committed code live on both copies (online VPS and campus test copy). |
+| `backup-pull.sh` | Campus side of the nightly backups: pulls the VPS's dumps and files, keeps dated copies. |
 
 ## Server
 

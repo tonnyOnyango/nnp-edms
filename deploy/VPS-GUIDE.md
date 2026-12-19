@@ -150,7 +150,7 @@ change). Steps 1-6 are **[done]**; 7-9 are **[to do]**.
 | Code copy | `/opt/nnp-edms` (a plain copy of the git branch, no `.git`; version in `.adams-version`) | used for migrations, functions and the scripts below |
 | Stored papers and signatures | `/opt/supabase/volumes/storage` | stays on the server (papers are sensitive) |
 | Database files | `/opt/supabase/volumes/db/data` | |
-| Backups | `/var/backups/adams` (root only) | nightly, 14 days |
+| Backups | `/var/backups/nightly` (one night, root only); history on the campus server | section 5 |
 
 ### Steps
 
@@ -221,9 +221,9 @@ change). Steps 1-6 are **[done]**; 7-9 are **[to do]**.
      | Verifier reminders | 08:00-17:00 hourly, weekdays (skipped in exam mode) |
      | Morning summary email | 06:30 weekdays |
      | Google Drive offload | 01:30 (skipped in exam mode) |
-     | Backup: database and stored papers | 02:15, kept 14 days |
+     | Backups | see section 5 (dumps 01:00, pulled to campus 02:00) |
      | Memory sample | every 5 minutes, `/var/log/adams/memory.log` |
-     | Memory report | 05:55: the day's peak in the system log; above 75 % also in `/var/log/adams/warnings.log` (time to consider KVM 4) |
+     | Memory report | in the 06:00 morning summary of `server-watch` (section 5) |
 
      Times are the server's clock (UTC): add 3 hours for Nairobi time.
 7. **Moving the data from campus** **[done 19 Dec 2026, 11:19 UTC]**
@@ -279,8 +279,7 @@ change). Steps 1-6 are **[done]**; 7-9 are **[to do]**.
    The approval list warns when a new account has the same PF number or
    name as an existing one. Activation and password emails are limited to
    200 an hour (`GOTRUE_RATE_LIMIT_EMAIL_SENT` in `docker-compose.vps.yml`).
-8. **Backup off the VPS** **[to do]**: the nightly backup encrypted and
-   pulled to the campus server.
+8. **Backup off the VPS** **[done]**: pulled to the campus server every night (section 5).
 9. **Afterwards** **[to do]**: tell staff the new address. (Google sign-in
    is off; if it is ever turned on, its redirect is
    `https://adams-api.<domain>/auth/v1/callback` in Google Cloud.)
@@ -321,7 +320,97 @@ Moodle shares the server (section 3), then 1-6 above with
 `install-apache.sh <portal> <api> [other names]` and
 `VPS=... API_URL=... SITE_URL=... deploy/vps/publish-vps.sh`.
 
-## 5. Access
+## 5. Backups, monitoring and capacity
+
+### Backups (set up 19 Dec 2026)
+
+Three layers; the VPS disk holds only one night of dumps.
+
+| Layer | What | Where | Kept |
+|---|---|---|---|
+| Hostinger | Whole server (Moodle and ADAMS together), weekly on Thursdays about 03:36, about 9 GB | Hostinger, outside the server (hPanel -> VPS -> Backups & Monitoring -> Snapshots & Backups) | last 2; restore replaces the whole server (about 33 min) |
+| Nightly dumps | Moodle database, ADAMS data and table definitions, settings of both (contains secrets) | VPS `/var/backups/nightly` | one night |
+| Campus copy | The dumps plus Moodle's uploaded files (`moodledata`, without caches) and ADAMS's stored papers | campus server `~/server-backups/vps/snapshots/<date>` | 14 days, Sundays for 8 weeks, 1st of the month for 12 months |
+
+- **01:00 Nairobi, VPS**: `server-dumps` (`deploy/vps/server-dumps.sh`,
+  `/etc/cron.d/server-backups`), lowest priority, about 2 seconds.
+  `adams-jobs backup` (also run by `deploy/release.sh`) runs the same.
+- **02:00 Nairobi, campus**: `deploy/backup-pull.sh` (crontab of the server
+  user). Only new or changed files travel; unchanged files are stored once
+  (hard links), so each further night adds about 20 MB. First copy 159 MB.
+  `deploy/backup-pull.sh --status` lists the copies.
+- **Access**: the campus key `~/.ssh/server_backup_pull` may only *read*
+  `/srv/backup-export` on the VPS (`rrsync -ro` in root's `authorized_keys`;
+  read-only bind mounts of the three folders in `/etc/fstab`). It cannot run
+  commands, write, or read anything else (all three tested). The VPS never
+  connects to campus.
+- **Restore tested 19 Dec 2026**: Moodle's dump into an empty MariaDB 11.4
+  (510 tables, 30 users, 7 courses); ADAMS's data dump with
+  `deploy/vps/restore-adams-data.sql` (91 tables, identical row counts to
+  the live VPS; tested on the campus test copy inside a rolled-back
+  transaction).
+
+Restoring:
+- Moodle: `gunzip -c moodle.sql.gz | mariadb moodle`; files: copy the
+  snapshot's `moodledata/` back to `/srv/nnp-moodle/moodledata` (owner
+  `www-data`).
+- ADAMS: on an install with its tables (section 4, steps 1-3), unzip
+  `adams-data.sql.gz`, `docker cp` it to `/tmp/adams-restore/` in the db
+  container, run `restore-adams-data.sql` as `supabase_admin`; copy the
+  snapshot's `adams-storage/` to `/opt/supabase/volumes/storage`; settings
+  from `server-settings.tar.gz`.
+
+Automatic security updates now run at **02:00 Nairobi** (they used to run at
+about 09:30 and restarted the web server during classes):
+`/etc/systemd/system/apt-daily-upgrade.timer.d/60-night.conf`.
+
+### Monitoring and alerts
+
+`server-watch` (`deploy/vps/server-watch.sh`, `/etc/cron.d/server-watch`)
+checks every 5 minutes (0.6 s) and emails the addresses in
+`/etc/adams/alert-to` when a problem starts and when it is resolved, plus
+a summary every morning at 06:00 Nairobi. Mail goes out through the ADAMS
+mailbox. `server-watch status` shows the current state; `server-watch test`
+sends a test email.
+
+| Check | Alert when |
+|---|---|
+| Memory | 85% for 10 minutes, or 93% |
+| Swap | over 512 MB for 10 minutes |
+| Disk | 70% (warning), 85% |
+| Load | 3.0 on the 2 cores for 10 minutes |
+| ADAMS memory | near its 2 GB cap for 10 minutes |
+| Moodle | login page not answering, or slower than 5 s, twice in a row |
+| ADAMS | portal or data service not answering, twice in a row |
+| Services | Apache, PHP-FPM, MariaDB or Docker stopped; an ADAMS part unhealthy |
+| Moodle workers | all 32 PHP workers busy (visitors queued) |
+| Out of memory | the kernel stopped a process |
+| Certificates | under 14 days left (renewal failing) |
+| Backups | dumps older than 26 h; campus has not collected for 30 h |
+
+Hostinger's own graphs: hPanel -> VPS -> Backups & Monitoring -> Server Usage.
+
+### Capacity (measured 19 Dec 2026)
+
+Load test on the live server: 100 simultaneous users each repeating ADAMS
+requests with no pause (a signed-in trainer reading 50 documents, then 30
+notifications), 12,000 requests:
+
+- 270-365 requests a second, **no failures**; half answered within 0.25 s.
+- **Moodle during the test**: login page median 0.067 s, slowest 0.107 s
+  (0.04-0.10 s before): the Moodle-first limits hold.
+- ADAMS memory peaked at 820 MB of its 2 GB cap; 6.1 GB of memory stayed
+  free.
+
+100 trainers actually using ADAMS make roughly 30-100 requests a second at
+the busiest (a click every 10-30 s, a few requests per page), so the server
+has about 3-10 times that headroom. Uploads are limited by the users'
+internet connection rather than by the server. Trainers do not need to
+upload at night; during Moodle exam windows use `adams-mode exam`. Watch the
+morning summaries: if memory peaks pass 75% or "all workers busy" appears
+often once Moodle is in full use, move to KVM 4 (hPanel upgrade, same server).
+
+## 6. Access
 
 - From the campus server: `ssh -i ~/.ssh/adams_vps root@191.215.44.237` (key "ADAMS deploy from jitume-server", added in hPanel -> VPS -> Settings -> SSH keys). Remove it there to cut off access.
 - The older key "NNP Moodle VPS" has a passphrase and needs someone at the desktop to unlock it.

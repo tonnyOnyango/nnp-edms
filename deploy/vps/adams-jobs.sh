@@ -11,9 +11,6 @@
 # so staff do not get emails twice and files are not uploaded twice.
 set -eu
 SB=/opt/supabase
-APP=/opt/nnp-edms
-BACKUPS=/var/backups/adams
-KEEP_DAYS=14
 API=http://127.0.0.1:8000/functions/v1
 FLAG=/etc/adams/exam-mode
 TESTING=/etc/adams/testing
@@ -38,13 +35,9 @@ case "${1:-}" in
   digest)    shared digest; call send-daily-digest cron ;;
   offload)   shared offload; deferrable offload; call run-offload-schedules service ;;
   backup)
-    mkdir -p $BACKUPS; chmod 700 $BACKUPS
-    stamp=$(date +%Y%m%d-%H%M)
-    nice -n 15 ionice -c3 $APP/deploy/backup-db.sh $SB $BACKUPS $KEEP_DAYS >/dev/null
-    # Stored papers and signatures (the storage service's files).
-    nice -n 15 ionice -c3 tar -czf $BACKUPS/adams-files-$stamp.tar.gz -C $SB/volumes storage
-    find $BACKUPS -name 'adams-files-*.tar.gz' -mtime +$KEEP_DAYS -delete
-    logger -t adams-jobs "backup done: $BACKUPS ($(du -sh $BACKUPS | cut -f1))" ;;
+    # Fresh dumps of both databases (also run before each release);
+    # history is kept on the campus server, not here.
+    /usr/local/sbin/server-dumps ;;
   memsample)
     mkdir -p "$(dirname $MEMLOG)"
     # time, % of memory in use (all programs), MB used by ADAMS, swap MB used

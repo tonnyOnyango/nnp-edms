@@ -1,0 +1,4 @@
+# Server watch (deploy/vps/cron.d-server-watch -> /etc/cron.d/server-watch).
+# Checks every 5 minutes; morning summary at 03:00 UTC = 06:00 Nairobi.
+*/5 * * * *  root /usr/local/sbin/server-watch >/dev/null 2>&1
+0 3 * * *    root /usr/local/sbin/server-watch summary >/dev/null 2>&1
