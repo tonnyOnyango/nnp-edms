@@ -222,6 +222,28 @@ export function useSaveAssessmentTool() {
   });
 }
 
+/**
+ * Submits every draft that is ready, one by one: a draft missing a paper, a
+ * page count or its unit documents stays a draft and comes back with the reason.
+ */
+export function useSubmitDrafts() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: async (drafts: Pick<AssessmentTool, 'id' | 'code' | 'number' | 'unit_code' | 'class_code'>[]) => {
+      const done: string[] = [];
+      const kept: { label: string; reason: string }[] = [];
+      for (const t of drafts) {
+        const label = `${toolLabel(t)} · ${t.unit_code} · ${t.class_code}`;
+        const { error } = await db.rpc('submit_assessment_tool', { p_tool_id: t.id });
+        if (error) kept.push({ label, reason: String(error.message) });
+        else done.push(label);
+      }
+      return { done, kept };
+    },
+    onSettled: () => { void qc.invalidateQueries({ queryKey: ['assessment-tools'] }); void qc.invalidateQueries({ queryKey: ['formative-attention'] }); },
+  });
+}
+
 /** Deletes a draft and its papers. Submitted tools cannot be withdrawn. */
 export function useDeleteDraftTool() {
   const qc = useQueryClient();

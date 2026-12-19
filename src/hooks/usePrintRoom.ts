@@ -1,7 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { supabase } from '@/integrations/supabase/client';
 import type { TimetableMode } from '@/hooks/useAssessment';
-import type { Timetable } from '@/hooks/useEndorsement';
+import type { RoundTimetableRef } from '@/hooks/useEndorsement';
 import type { AssessmentCategory, PaperKind } from '@/lib/assessment';
 import { sendAssessmentMail } from '@/hooks/useSittings';
 
@@ -30,6 +30,8 @@ export interface PrintPaper {
   approved_at: string | null;
   last_review_id: string | null;
   correction_round?: number;
+  /** Formative round: the paper's number, 0 for End of Training Session. */
+  round?: number;
   print_status: PrintStatus | null;
   issue_code: string | null;
   print_count: number;
@@ -44,8 +46,11 @@ export interface PrintPaper {
   received_at: string | null;
   files: PrintFile[] | null;
 }
-export interface PrintDepartment { department: string; timetable: Timetable | null; papers: PrintPaper[] }
+export interface PrintDepartment { department: string; timetables: RoundTimetableRef[]; papers: PrintPaper[] }
+/** A round of the formative schedule: its submitted papers, and how many are approved. */
+export interface PrintRound { round_no: number; title: string; starts_on: string; ends_on: string; papers: number; approved: number }
 export interface PrintRoom {
+  rounds: PrintRound[];
   period: { id: string; timetable_mode: TimetableMode; status: string } | null;
   departments: PrintDepartment[];
 }

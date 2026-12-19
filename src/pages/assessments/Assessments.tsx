@@ -21,6 +21,7 @@ import {
 import { CATEGORY, categoriesFor, type UnitType } from '@/lib/assessment';
 import { TemplateCard, WordingCard } from '@/components/assessment/AssessmentTextSettings';
 import { UNIT_DOC_CHOICES } from '@/hooks/useUnitDocuments';
+import { ScheduleEditor, type SchedulePeriod } from '@/components/assessment/ScheduleEditor';
 
 const LEVEL_CHOICES = [3, 4, 5, 6, 7];
 const day = (iso: string | null) => (iso ? new Date(iso).toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' }) : '');
@@ -97,7 +98,7 @@ function PeriodsCard() {
       <CardHeader className="pb-3 flex-row items-start justify-between gap-3 space-y-0">
         <div>
           <CardTitle className="text-base flex items-center gap-2"><CalendarRange className="w-4 h-4 text-primary" />Formative assessment periods</CardTitle>
-          <p className="text-sm text-muted-foreground mt-1">One period per term. Within it trainers submit as many oral (FO), written (FT) and practical (FP) assessments as they need.</p>
+          <p className="text-sm text-muted-foreground mt-1">One period per training session, with its formative schedule. Trainers submit as many oral (FO), written (FT) and practical (FP) assessments as they need.</p>
         </div>
         {!open && <Button size="sm" onClick={() => setOpen(true)}><Plus className="w-4 h-4 mr-1" />Open a period</Button>}
       </CardHeader>
@@ -133,7 +134,8 @@ function PeriodsCard() {
         ) : (
           <ul className="divide-y rounded-lg border">
             {periods.map((p) => (
-              <li key={p.id} className="p-3 flex flex-col xl:flex-row xl:items-center gap-3">
+              <li key={p.id} className="p-3 space-y-3">
+                <div className="flex flex-col xl:flex-row xl:items-center gap-3">
                 <div className="flex-1 min-w-0">
                   <p className="font-medium flex items-center gap-2 flex-wrap">
                     {p.title}
@@ -154,6 +156,8 @@ function PeriodsCard() {
                     ? <Button size="sm" variant="outline" onClick={() => setStatus(p, 'CLOSED')} disabled={save.isPending}>Close</Button>
                     : <Button size="sm" variant="outline" onClick={() => setStatus(p, 'OPEN')} disabled={save.isPending}>Reopen</Button>}
                 </div>
+                </div>
+                {p.status === 'OPEN' && <ScheduleEditor p={p as SchedulePeriod} />}
               </li>
             ))}
           </ul>
@@ -267,7 +271,7 @@ function SettingsCard({ canEdit }: { canEdit: boolean }) {
 const TIMETABLE_MODES = [
   { key: 'OFF', label: 'Not collected' },
   { key: 'OPTIONAL', label: 'Optional' },
-  { key: 'MANDATORY', label: 'Mandatory' },
+  { key: 'MANDATORY', label: 'Expected' },
 ] as const;
 
 /** Per term: the department timetable and End of Training Session papers. */
@@ -280,9 +284,9 @@ function TermOptions({ p }: { p: AssessmentPeriod }) {
   return (
     <div className="flex flex-col gap-2 text-sm xl:w-[26rem]">
       <label className="flex items-center justify-between gap-2">
-        <span className="text-muted-foreground">Department timetable</span>
+        <span className="text-muted-foreground">Department timetables (one per round)</span>
         <Select value={p.timetable_mode} onValueChange={(v) => set({ timetable_mode: v as TimetableMode },
-          v === 'MANDATORY' ? 'Timetable now mandatory: HODs upload it before passing papers on' : v === 'OFF' ? 'Timetables not collected this term' : 'Timetable optional this term')}>
+          v === 'MANDATORY' ? 'Department timetables expected: HODs are reminded before each round, and missing ones are flagged' : v === 'OFF' ? 'Department timetables not collected' : 'Department timetables optional: no reminders')}>
           <SelectTrigger className="h-9 w-[150px]" aria-label="Department timetable"><SelectValue /></SelectTrigger>
           <SelectContent>{TIMETABLE_MODES.map((m) => <SelectItem key={m.key} value={m.key}>{m.label}</SelectItem>)}</SelectContent>
         </Select>

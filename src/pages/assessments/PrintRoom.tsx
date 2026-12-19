@@ -21,7 +21,7 @@ import { cn } from '@/lib/utils';
 import { useAuth } from '@/contexts/AuthContext';
 import { useCurrentSession } from '@/hooks/useAcademicSession';
 import { useWording } from '@/hooks/useAssessment';
-import { openTimetable } from '@/hooks/useEndorsement';
+import { downloadStored, roundDates, roundTitle } from '@/hooks/useFormativeSchedule';
 import { CorrectionBadge } from '@/components/assessment/CorrectionBadge';
 import { ValidationReportButton } from '@/components/assessment/ValidationReportButton';
 import { PaperFiles } from '@/components/assessment/PaperFiles';
@@ -38,6 +38,10 @@ const FILTERS: { key: Filter; label: string }[] = [
 ];
 const inFilter = (p: PrintPaper, f: Filter) =>
   f === 'all' || (f === 'print' ? !p.print_status : f === 'stored' ? p.print_status === 'STORED' : p.print_status === 'ISSUED');
+
+/** All rounds, or one round's papers. */
+type RoundPick = 'all' | number;
+const roundOf = (p: PrintPaper) => (p.end_of_session ? 0 : p.round ?? 0);
 
 const errText = (e: unknown) => (e instanceof Error ? e.message : String(e));
 const today = () => new Date().toLocaleDateString('en-CA');
@@ -68,6 +72,7 @@ export default function PrintRoom() {
   const [params, setParams] = useSearchParams();
   const code = params.get('code');
   const [filter, setFilter] = useState<Filter>(code ? 'all' : 'print');
+  const [round, setRound] = useState<RoundPick>('all');
   const [search, setSearch] = useState(code ?? '');
   const [selected, setSelected] = useState<Set<string>>(new Set());
   const [busy, setBusy] = useState<'' | 'list' | 'cards'>('');
@@ -80,9 +85,11 @@ export default function PrintRoom() {
   const all = useMemo(() => departments.flatMap((d) => d.papers), [departments]);
   const counts = useMemo(() => Object.fromEntries(FILTERS.map((f) => [f.key, all.filter((p) => inFilter(p, f.key)).length])) as Record<Filter, number>, [all]);
   const q = search.trim().toLowerCase();
-  const shown = (p: PrintPaper) => inFilter(p, filter) && (!q || [p.issue_code, p.label, p.unit_code, p.unit_name, p.class_code, p.trainer]
+  const rounds = data?.rounds ?? [];
+  const picked = round === 'all' ? null : rounds.find((r) => r.round_no === round) ?? null;
+  const shown = (p: PrintPaper) => inFilter(p, filter) && (round === 'all' || roundOf(p) === round) && (!q || [p.issue_code, p.label, p.unit_code, p.unit_name, p.class_code, p.trainer]
     .some((x) => x?.toLowerCase().includes(q)));
-  const toPrint = all.filter((p) => !p.print_status);
+  const toPrint = all.filter((p) => !p.print_status && (round === 'all' || roundOf(p) === round));
   const sheetsToPrint = toPrint.reduce((n, p) => n + (sheetsOf(p) ?? 0), 0);
 
   // A scanned issue card opens its paper, ready to issue.
@@ -121,7 +128,7 @@ export default function PrintRoom() {
             <span className="flex items-start gap-2">
               <Printer className="mt-0.5 h-4 w-4 shrink-0" />
               {toPrint.length
-                ? <span><span className="font-medium">{plural(toPrint.length, 'paper')} to print</span> · about {sheetsToPrint} sheets. Read the dates off each department's timetable, print ahead, then seal each paper with its issue card.</span>
+                ? <span><span className="font-medium">{plural(toPrint.length, 'paper')} to print</span> · about {sheetsToPrint} sheets. Print a round ahead, then seal each paper with its issue card and store it until its day on the department's timetable.</span>
                 : <span>Nothing waiting to be printed.</span>}
             </span>
             <div className="relative lg:w-72">
@@ -131,6 +138,25 @@ export default function PrintRoom() {
               {search && <button type="button" aria-label="Clear" className="absolute right-2 top-2.5" onClick={() => { setSearch(''); setParams({}, { replace: true }); }}><X className="h-4 w-4" /></button>}
             </div>
           </div>
+
+          {rounds.length > 0 && (
+            <div className="space-y-2">
+              <div className="flex flex-wrap gap-1.5" role="group" aria-label="Round">
+                {[{ key: 'all' as RoundPick, label: 'All rounds' }, ...rounds.map((r) => ({ key: r.round_no as RoundPick, label: `${r.title} · ${r.approved} of ${r.papers} approved` }))].map((r) => (
+                  <button key={String(r.key)} type="button" aria-pressed={round === r.key} onClick={() => setRound(r.key)}
+                    className={cn('rounded-full border px-3 py-1 text-sm', round === r.key ? 'border-primary bg-primary text-primary-foreground' : 'hover:bg-muted')}>
+                    {r.label}
+                  </button>
+                ))}
+              </div>
+              {picked && (
+                <p className="text-sm text-muted-foreground">
+                  {picked.title} runs {roundDates(picked)}: {plural(picked.papers, 'paper')} submitted, {picked.approved} approved
+                  {picked.papers > picked.approved ? `, ${picked.papers - picked.approved} still in validation or approval` : ''}.
+                </p>
+              )}
+            </div>
+          )}
 
           <div className="flex flex-wrap gap-1.5" role="group" aria-label="Show">
             {FILTERS.map((f) => (
@@ -143,7 +169,7 @@ export default function PrintRoom() {
 
           {!departments.length && <Card><CardContent className="p-6 text-sm text-muted-foreground">No approved papers yet this term.</CardContent></Card>}
           {departments.map((d) => (
-            <DepartmentCard key={d.department} d={d} papers={d.papers.filter(shown)} selected={selected} onToggle={toggle}
+            <DepartmentCard key={d.department} d={d} papers={d.papers.filter(shown)} round={round} selected={selected} onToggle={toggle}
               onAction={(kind, paper) => (kind === 'store' ? setDialog({ kind, ids: [paper.id] }) : setDialog({ kind, paper }))}
               onCard={(p) => void pdf('cards', [p.id])} />
           ))}
@@ -181,8 +207,8 @@ export default function PrintRoom() {
 
 type Action = 'store' | 'reprint' | 'issue' | 'undo' | 'log';
 
-function DepartmentCard({ d, papers, selected, onToggle, onAction, onCard }: {
-  d: PrintDepartment; papers: PrintPaper[]; selected: Set<string>; onToggle: (id: string, on: boolean) => void;
+function DepartmentCard({ d, papers, round, selected, onToggle, onAction, onCard }: {
+  d: PrintDepartment; papers: PrintPaper[]; round: RoundPick; selected: Set<string>; onToggle: (id: string, on: boolean) => void;
   onAction: (k: Action, p: PrintPaper) => void; onCard: (p: PrintPaper) => void;
 }) {
   // Papers by assessment date; those without one last.
@@ -192,6 +218,7 @@ function DepartmentCard({ d, papers, selected, onToggle, onAction, onCard }: {
     return [...m.entries()].sort(([a], [b]) => (a === '' ? 1 : b === '' ? -1 : a.localeCompare(b)));
   }, [papers]);
   const allOn = papers.length > 0 && papers.every((p) => selected.has(p.id));
+  const timetables = d.timetables.filter((t) => round === 'all' || t.round_no === round);
 
   return (
     <Card>
@@ -204,18 +231,15 @@ function DepartmentCard({ d, papers, selected, onToggle, onAction, onCard }: {
             </label>
           )}
         </div>
-        <div className="flex flex-col gap-2 rounded-md border p-3 text-sm sm:flex-row sm:items-center sm:justify-between">
-          <span className="flex items-start gap-2">
-            <CalendarRange className="mt-0.5 h-4 w-4 shrink-0" />
-            {d.timetable
-              ? <span><span className="font-medium">Formative assessment timetable</span><span className="block text-muted-foreground">{d.timetable.file_name} · {day(d.timetable.uploaded_at)}{d.timetable.uploaded_by ? ` · ${d.timetable.uploaded_by}` : ''}</span></span>
-              : <span className="text-muted-foreground">No timetable from the HOD yet.</span>}
-          </span>
-          {d.timetable && (
-            <Button size="sm" variant="outline" onClick={() => openTimetable(d.timetable!).catch((e) => toast({ title: 'Could not open it', description: errText(e), variant: 'destructive' }))}>
-              <FileDown className="mr-1 h-4 w-4" />Open timetable
+        {/* The department's timetable for the round: the day for each paper. */}
+        <div className="flex flex-wrap items-center gap-2 rounded-md border p-3 text-sm">
+          <CalendarRange className="h-4 w-4 shrink-0" />
+          {timetables.length ? timetables.map((t) => (
+            <Button key={t.round_no} size="sm" variant="outline"
+              onClick={() => downloadStored(t.storage_path, t.file_name).catch((e) => toast({ title: 'Could not open it', description: errText(e), variant: 'destructive' }))}>
+              <FileDown className="mr-1 h-4 w-4" />{roundTitle(t.round_no)} timetable
             </Button>
-          )}
+          )) : <span className="text-muted-foreground">{round === 'all' ? 'No timetables from the department yet.' : `No ${roundTitle(round)} timetable from the department yet.`}</span>}
         </div>
         {!papers.length ? <p className="text-sm text-muted-foreground">Nothing here in this view.</p> : groups.map(([date, list]) => (
           <div key={date || 'none'} className="space-y-1.5">

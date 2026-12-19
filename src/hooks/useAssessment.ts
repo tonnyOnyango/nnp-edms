@@ -47,7 +47,7 @@ export interface AssessmentPeriod {
   status: 'OPEN' | 'CLOSED';
   notes: string | null;
   created_at: string;
-  /** Department formative timetable this term: not collected, optional, or needed before the HOD passes papers on. */
+  /** Department timetables, one per round: not collected, optional (no reminders), or expected (HODs reminded, missing ones flagged). */
   timetable_mode: TimetableMode;
   /** End of Training Session papers allowed this term, with an optional window. */
   eots_enabled: boolean;

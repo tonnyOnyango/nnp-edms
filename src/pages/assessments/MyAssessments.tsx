@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { AlertTriangle, CalendarRange, CheckCircle2, Eye, FileText, Loader2, Lock, PackageCheck, Plus, Trash2, Upload, UserCog } from 'lucide-react';
+import { AlertTriangle, CalendarRange, CheckCircle2, Eye, FileDown, FileText, Loader2, Lock, PackageCheck, Plus, Send, Trash2, Upload, UserCog } from 'lucide-react';
 import { PageHeader } from '@/components/common/PageHeader';
 import { PdfViewerDialog } from '@/components/common/PdfViewer';
 import { UnitTypeLevelChip } from '@/components/assessment/UnitTypeLevelFields';
@@ -27,6 +27,7 @@ import { useMyUnitConfigs, type UnitSessionConfigRow } from '@/hooks/useUnitSess
 import { useAssessmentPeriods, useAssessmentSettings, useUnitDetails, useWording, type AssessmentPeriod } from '@/hooks/useAssessment';
 import {
   isPaperFile, isWordFile, paperPageCount, toolLabel, useDeleteDraftTool, vaultDownloadUrl, useMyAssessmentTools, useSaveAssessmentTool, vaultRef,
+  useSubmitDrafts,
   type AssessmentTool, type PaperInput,
 } from '@/hooks/useAssessmentTools';
 import { useProfileGaps } from '@/components/common/ProfileGapBanner';
@@ -39,6 +40,7 @@ import { printStateLabel } from '@/lib/wording';
 import { useMyIssuedPapers } from '@/hooks/usePrintRoom';
 import { unitDocUploadLink, useMissingUnitDocs } from '@/hooks/useUnitDocuments';
 import { CorrectionBadge } from '@/components/assessment/CorrectionBadge';
+import { downloadStored, paperRound, roundDates, roundTitle, shortDay, useTimetablesOverview } from '@/hooks/useFormativeSchedule';
 
 const day = (iso: string | null | undefined) =>
   iso ? new Date(iso.length === 10 ? `${iso}T00:00:00` : iso).toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' }) : '';
@@ -79,7 +81,9 @@ export default function MyAssessments() {
       />
 
       <PeriodNotice period={period} open={open} />
+      <ScheduleNotice year={year} term={term} />
       <CollectedNotice />
+      <SubmitAllBar tools={tools} />
       {eotsOpen && period && (
         <div className="flex items-start gap-2 rounded-lg border border-violet-300 bg-violet-50 p-3 text-sm text-violet-950 dark:bg-violet-950 dark:text-violet-100">
           <CalendarRange className="mt-0.5 h-4 w-4 shrink-0" aria-hidden />
@@ -150,6 +154,85 @@ function CollectedNotice() {
       <span className="flex items-start gap-2"><PackageCheck className="mt-0.5 h-4 w-4 shrink-0" />
         {waiting.map((p) => `${p.label} ${p.unit_code}`).join(', ')}: issued to you. Confirm you received {waiting.length === 1 ? 'it' : 'them'}.</span>
       <Button asChild size="sm"><Link to="/assessments/received">Confirm</Link></Button>
+    </div>
+  );
+}
+
+/** The formative schedule: rounds and dates, when papers are due, the memo. */
+function ScheduleNotice({ year, term }: { year?: number; term?: string }) {
+  const { data } = useTimetablesOverview(year, term);
+  const p = data?.period;
+  if (!p || !p.published_at || !data.rounds.length) return null;
+  const late = p.papers_due_on && p.papers_due_on < today();
+  return (
+    <Card>
+      <CardContent className="space-y-2 p-3 text-sm sm:p-4">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <p className="flex items-center gap-2 font-semibold"><CalendarRange className="h-4 w-4 text-primary" />Formative schedule</p>
+          <div className="flex flex-wrap gap-2">
+            {p.schedule_path && (
+              <Button size="sm" variant="outline" onClick={() => downloadStored(p.schedule_path!, p.schedule_file_name || 'schedule.pdf').catch((e) => toast({ title: 'Could not open it', description: e instanceof Error ? e.message : String(e), variant: 'destructive' }))}>
+                <FileDown className="mr-1 h-4 w-4" />Schedule memo
+              </Button>
+            )}
+            <Button size="sm" variant="ghost" asChild><Link to="/assessments/timetables">Department timetables</Link></Button>
+          </div>
+        </div>
+        {p.papers_due_on && (
+          <p className={cn(late ? 'font-medium text-amber-800 dark:text-amber-300' : 'text-muted-foreground')}>
+            {late ? `Papers were due on ${shortDay(p.papers_due_on, true)}: submit any still missing as soon as you can.` : `Prepare and submit all your papers by ${shortDay(p.papers_due_on, true)}, so they are validated, approved and stored before their round.`}
+          </p>
+        )}
+        <ul className="flex flex-wrap gap-1.5">
+          {data.rounds.map((r) => (
+            <li key={r.round_no} className={cn('rounded-full border px-2.5 py-0.5', r.ends_on < today() && 'opacity-60')}>
+              <span className="font-medium">{r.title}</span> · {roundDates(r)}
+            </li>
+          ))}
+        </ul>
+        <p className="text-xs text-muted-foreground">A paper's round is its number: FT1, FO1 and FP1 are Formative 1. The End of Training Session paper covers the whole training session.</p>
+      </CardContent>
+    </Card>
+  );
+}
+
+/** Submits every ready draft at once: for trainers who prepare all their papers together. */
+function SubmitAllBar({ tools }: { tools: AssessmentTool[] }) {
+  const submit = useSubmitDrafts();
+  const [confirm, setConfirm] = useState(false);
+  const drafts = tools.filter((t) => t.status === 'DRAFT');
+  if (drafts.length < 2) return null;
+  const go = async () => {
+    setConfirm(false);
+    try {
+      const r = await submit.mutateAsync(drafts);
+      toast({
+        title: r.done.length ? `${r.done.length} paper${r.done.length === 1 ? '' : 's'} submitted for validation` : 'Nothing submitted',
+        description: r.kept.length ? `Still drafts: ${r.kept.map((k) => `${k.label} (${k.reason})`).join('; ')}` : 'They go to your validation committee.',
+        variant: r.kept.length && !r.done.length ? 'destructive' : undefined,
+      });
+    } catch (e) { toast({ title: 'Not submitted', description: e instanceof Error ? e.message : String(e), variant: 'destructive' }); }
+  };
+  return (
+    <div className="flex flex-col gap-2 rounded-lg border bg-muted/40 p-3 text-sm sm:flex-row sm:items-center sm:justify-between">
+      <span>You have {drafts.length} drafts. Submit all the ready ones together; any still missing a paper stays a draft.</span>
+      <Button size="sm" disabled={submit.isPending} onClick={() => setConfirm(true)}>
+        {submit.isPending ? <Loader2 className="mr-1 h-4 w-4 animate-spin" /> : <Send className="mr-1 h-4 w-4" />}Submit all ready papers
+      </Button>
+      <AlertDialog open={confirm} onOpenChange={setConfirm}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Submit all ready papers?</AlertDialogTitle>
+            <AlertDialogDescription>
+              {drafts.map((t) => `${toolLabel(t)} ${t.unit_code}`).join(', ')}. After submitting you can view them but not change them. Check the papers first.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>Check again</AlertDialogCancel>
+            <AlertDialogAction onClick={() => void go()}>Submit</AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </div>
   );
 }
@@ -253,7 +336,7 @@ function UnitCard({ unit, details, tools, minimum, docsMissing, canAdd, canAddEo
                     className="flex w-full flex-col gap-1 px-3 py-2 text-left text-sm hover:bg-muted/50 sm:flex-row sm:items-center sm:gap-3">
                     <span className="font-semibold sm:w-12">{toolLabel(t)}</span>
                     <span className="min-w-0 text-muted-foreground sm:flex-1 sm:truncate">
-                      {t.administer_on ? `${day(t.administer_on)} · ` : ''}{t.end_of_session ? 'End of Training Session · ' : ''}{t.candidates} candidates{t.special_printing ? ' · special printing' : ''}{t.covers ? ` · ${t.covers}` : ''}
+                      {roundTitle(paperRound(t))} · {t.administer_on ? `${day(t.administer_on)} · ` : ''}{t.candidates} candidates{t.special_printing ? ' · special printing' : ''}{t.covers ? ` · ${t.covers}` : ''}
                     </span>
                     <Badge variant="outline" className={cn('w-fit',
                       st.tone === 'info' && 'border-sky-300 text-sky-800 dark:text-sky-200',

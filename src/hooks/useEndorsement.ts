@@ -28,11 +28,14 @@ export interface EndorsePaper {
   my_stage: EndorseStage | null;
   last_review_id: string | null;
   correction_round?: number;
+  /** Formative round: the paper's number, 0 for End of Training Session. */
+  round?: number;
   validated_at: string | null;
   files: { kind: PaperKind; storage_path: string; file_name: string; pages: number | null; copies: number }[] | null;
 }
 export interface Timetable { storage_path: string; file_name: string; uploaded_at: string; uploaded_by: string | null }
-export interface EndorseDepartment { department: string; i_head: boolean; timetable: Timetable | null; papers: EndorsePaper[] }
+export interface RoundTimetableRef extends Timetable { round_no: number; round: string }
+export interface EndorseDepartment { department: string; i_head: boolean; timetables: RoundTimetableRef[]; papers: EndorsePaper[] }
 export interface EndorsementOverview {
   period: { id: string; timetable_mode: TimetableMode; eots_enabled: boolean; eots_from: string | null; eots_to: string | null; status: string } | null;
   dp_stage: boolean;
@@ -73,39 +76,4 @@ export function useSendBack() {
     },
     onSuccess: () => qc.invalidateQueries({ queryKey: ['endorsement'] }),
   });
-}
-
-const TYPES: Record<string, string> = {
-  pdf: 'application/pdf',
-  docx: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
-  xlsx: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
-};
-export const timetableExt = (name: string) => (name.match(/\.(pdf|docx|xlsx)$/i)?.[1] || '').toLowerCase();
-
-/** The HOD uploads (or replaces) the department's formative timetable for a term. */
-export function useUploadTimetable() {
-  const qc = useQueryClient();
-  const { user } = useAuth();
-  return useMutation({
-    mutationFn: async (a: { department: string; year: number; term: string; file: File }) => {
-      const ext = timetableExt(a.file.name);
-      if (!ext) throw new Error('Attach the timetable as a PDF, Word (.docx) or Excel (.xlsx) file.');
-      if (a.file.size > 25 * 1024 * 1024) throw new Error('The file can be up to 25 MB.');
-      const path = `${user!.id}/${a.year}-${a.term}-${Date.now()}.${ext}`;
-      const up = await supabase.storage.from(TIMETABLES).upload(path, a.file, { contentType: TYPES[ext], upsert: false });
-      if (up.error) throw new Error(up.error.message);
-      const { error } = await db.rpc('set_assessment_timetable', {
-        p_department: a.department, p_year: a.year, p_term: a.term, p_path: path, p_file_name: a.file.name,
-      });
-      if (error) throw new Error(error.message);
-    },
-    onSuccess: () => qc.invalidateQueries({ queryKey: ['endorsement'] }),
-  });
-}
-
-/** Opens the timetable: a short-lived download link. */
-export async function openTimetable(t: Timetable) {
-  const { data, error } = await supabase.storage.from(TIMETABLES).createSignedUrl(t.storage_path, 300, { download: t.file_name });
-  if (error || !data?.signedUrl) throw new Error(error?.message || 'Could not get the timetable.');
-  window.location.assign(data.signedUrl);
 }

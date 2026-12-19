@@ -32,6 +32,7 @@ import Sitting from "./pages/committee/Sitting";
 import Endorse from "./pages/assessments/Endorse";
 import PrintRoom from "./pages/assessments/PrintRoom";
 import Received from "./pages/assessments/Received";
+import Timetables from "./pages/assessments/Timetables";
 import SystemBackups from "./pages/admin/SystemBackups";
 import ApprovalPolicies from "./pages/admin/ApprovalPolicies";
 import AuditLog from "./pages/admin/AuditLog";
@@ -142,6 +143,7 @@ function ProtectedRoutes() {
         <Route path="/assessments/endorse" element={<Endorse />} />
         <Route path="/assessments/print-room" element={<PrintRoom />} />
         <Route path="/assessments/received" element={<Received />} />
+        <Route path="/assessments/timetables" element={<Timetables />} />
         <Route path="/reports" element={<Reports />} />
         <Route path="/profile" element={<ProfileSettings />} />
         <Route path="/notifications" element={<Notifications />} />

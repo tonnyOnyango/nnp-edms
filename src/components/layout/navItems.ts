@@ -2,7 +2,7 @@ import type { UserRole } from '@/contexts/AuthContext';
 import {
   Home, BookOpen, FileText, Users, Shield, ClipboardList, BarChart3, Settings, FileArchive, Upload,
   LayoutDashboard, ScrollText, ShieldCheck, UserCheck, Activity, CalendarDays, FileStack,
-  DatabaseBackup, ClipboardCheck, ListChecks, HeartPulse, CloudUpload, HardDrive, Stamp, Gauge, UsersRound, Building2, Printer,
+  DatabaseBackup, ClipboardCheck, ListChecks, HeartPulse, CloudUpload, HardDrive, Stamp, Gauge, UsersRound, Building2, Printer, CalendarRange,
   type LucideIcon,
 } from 'lucide-react';
 
@@ -56,6 +56,7 @@ const examOfficerItems: NavItem[] = [
   { to: '/', icon: Home, label: 'Home' },
   { to: '/assessments/print-room', icon: Printer, label: 'Print room' },
   { to: '/assessments', icon: ClipboardCheck, label: 'Assessments' },
+  { to: '/assessments/timetables', icon: CalendarRange, label: 'Timetables' },
 ];
 
 /** Primary destinations per role: bottom bar on phones/tablets, sidebar on desktops. */
@@ -74,10 +75,12 @@ export const navMap: Record<UserRole, NavItem[]> = {
  */
 export const moreNavMap: Partial<Record<UserRole, NavItem[]>> = {
   TRAINER: [
+    { to: '/assessments/timetables', icon: CalendarRange, label: 'Formative timetables' },
     { to: '/committee', icon: UsersRound, label: 'Validation committee', committeeOnly: true },
   ],
   HOD: [
     { to: '/assessments/endorse', icon: Stamp, label: 'Assessment papers' },
+    { to: '/assessments/timetables', icon: CalendarRange, label: 'Formative timetables' },
     { to: '/hod/committees', icon: UsersRound, label: 'Validation committees' },
     { to: '/committee', icon: UsersRound, label: 'My committee', committeeOnly: true },
     { to: '/assessments/mine', icon: ClipboardCheck, label: 'My assessments' },
@@ -85,6 +88,7 @@ export const moreNavMap: Partial<Record<UserRole, NavItem[]>> = {
   ],
   IQA: [
     { to: '/assessments/endorse', icon: Stamp, label: 'Assessment papers' },
+    { to: '/assessments/timetables', icon: CalendarRange, label: 'Formative timetables' },
     { to: '/committee', icon: UsersRound, label: 'Validation committee', committeeOnly: true },
     { to: '/archive', icon: FileArchive, label: 'Approved documents' },
     { to: '/iqa/pack-capacity', icon: Gauge, label: 'Pack capacity' },
@@ -92,6 +96,7 @@ export const moreNavMap: Partial<Record<UserRole, NavItem[]>> = {
   ],
   DP_ACADEMICS: [
     { to: '/assessments/endorse', icon: Stamp, label: 'Assessment papers' },
+    { to: '/assessments/timetables', icon: CalendarRange, label: 'Formative timetables' },
     { to: '/committee', icon: UsersRound, label: 'Validation committee', committeeOnly: true },
   ],
   EXAM_OFFICER: [
@@ -102,6 +107,7 @@ export const moreNavMap: Partial<Record<UserRole, NavItem[]>> = {
     { to: '/assessments', icon: ClipboardCheck, label: 'Assessments' },
     { to: '/assessments/endorse', icon: FileStack, label: 'Formative papers' },
     { to: '/assessments/print-room', icon: Printer, label: 'Print room' },
+    { to: '/assessments/timetables', icon: CalendarRange, label: 'Formative timetables' },
     { to: '/hod/committees', icon: UsersRound, label: 'Validation committees' },
     { to: '/archive', icon: FileArchive, label: 'Approved documents' },
     { to: '/admin/assignments', icon: ListChecks, label: 'Assignments' },

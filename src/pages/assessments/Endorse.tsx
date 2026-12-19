@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react';
 import {
-  AlertTriangle, CalendarRange, CheckCircle2, FileDown, Loader2, Printer, Stamp, Undo2, Upload, UserRound,
+  CalendarRange, CheckCircle2, FileDown, Loader2, Printer, Stamp, Undo2, UserRound,
 } from 'lucide-react';
 import { PageHeader } from '@/components/common/PageHeader';
 import { Card, CardContent } from '@/components/ui/card';
@@ -18,7 +18,7 @@ import { useCurrentSession } from '@/hooks/useAcademicSession';
 import { ValidationReportButton } from '@/components/assessment/ValidationReportButton';
 import { PaperFiles } from '@/components/assessment/PaperFiles';
 import {
-  openTimetable, timetableExt, useEndorse, useEndorsementOverview, useSendBack, useUploadTimetable,
+  useEndorse, useEndorsementOverview, useSendBack,
   type EndorseDepartment, type EndorsePaper, type EndorseStage,
 } from '@/hooks/useEndorsement';
 import { CATEGORY, END_OF_SESSION_LABEL, PAPERS } from '@/lib/assessment';
@@ -26,6 +26,8 @@ import { useWording } from '@/hooks/useAssessment';
 import { lastVerb } from '@/lib/wording';
 import { sessionLabel, type SessionTerm } from '@/lib/sessions';
 import { CorrectionBadge } from '@/components/assessment/CorrectionBadge';
+import { Link } from 'react-router-dom';
+import { downloadStored, roundTitle } from '@/hooks/useFormativeSchedule';
 
 const day = (iso: string | null | undefined) =>
   iso ? new Date(iso.length === 10 ? `${iso}T00:00:00` : iso).toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' }) : '';
@@ -82,7 +84,7 @@ export default function Endorse() {
     <div className="space-y-4 pb-20">
       <PageHeader
         title={endorser ? `${verb} assessments` : 'Formative papers'}
-        subtitle={year && term ? `${sessionLabel(year, term)} · each department's timetable first, then its papers by trainer` : undefined}
+        subtitle={year && term ? `${sessionLabel(year, term)} · each department's papers by trainer` : undefined}
       />
       {error && <p className="text-sm text-destructive">{errText(error)}</p>}
       {data && !data.period && <p className="text-sm text-muted-foreground">Formative assessments are not open for this term.</p>}
@@ -114,8 +116,8 @@ export default function Endorse() {
       )}
 
       {data?.period && departments.map((d) => (
-        <DepartmentCard key={d.department} d={d} papers={shown(d)} year={year!} term={term!} mode={data.period!.timetable_mode}
-          selected={selected} onToggle={toggle} onSendBack={setSendBack} endorser={endorser} hodVerb={wording.HOD.verb.toLowerCase()} />
+        <DepartmentCard key={d.department} d={d} papers={shown(d)} mode={data.period!.timetable_mode}
+          selected={selected} onToggle={toggle} onSendBack={setSendBack} endorser={endorser} />
       ))}
 
       {selected.size > 0 && (
@@ -144,12 +146,10 @@ function corrections(list: EndorsePaper[]) {
   return `${papers} · ${corrected.length} needed corrections (${rounds} round${rounds === 1 ? '' : 's'})`;
 }
 
-function DepartmentCard({ d, papers, year, term, mode, selected, onToggle, onSendBack, endorser, hodVerb }: {
-  d: EndorseDepartment; papers: EndorsePaper[]; year: number; term: string; mode: 'OFF' | 'OPTIONAL' | 'MANDATORY';
-  selected: Set<string>; onToggle: (id: string, on: boolean) => void; onSendBack: (p: EndorsePaper) => void; endorser: boolean; hodVerb: string;
+function DepartmentCard({ d, papers, mode, selected, onToggle, onSendBack, endorser }: {
+  d: EndorseDepartment; papers: EndorsePaper[]; mode: 'OFF' | 'OPTIONAL' | 'MANDATORY';
+  selected: Set<string>; onToggle: (id: string, on: boolean) => void; onSendBack: (p: EndorsePaper) => void; endorser: boolean;
 }) {
-  const upload = useUploadTimetable();
-  const missing = mode === 'MANDATORY' && !d.timetable;
   const byTrainer = useMemo(() => {
     const m = new Map<string, EndorsePaper[]>();
     for (const p of papers) { const k = p.trainer || 'Trainer not found'; m.set(k, [...(m.get(k) || []), p]); }
@@ -158,12 +158,6 @@ function DepartmentCard({ d, papers, year, term, mode, selected, onToggle, onSen
   const mine = papers.filter((p) => p.my_stage);
   const allOn = mine.length > 0 && mine.every((p) => selected.has(p.id));
 
-  const pick = async (file: File | undefined) => {
-    if (!file) return;
-    if (!timetableExt(file.name)) { toast({ title: 'PDF, Word or Excel only', variant: 'destructive' }); return; }
-    try { await upload.mutateAsync({ department: d.department, year, term, file }); toast({ title: 'Timetable uploaded' }); }
-    catch (e) { toast({ title: 'Not uploaded', description: errText(e), variant: 'destructive' }); }
-  };
 
   return (
     <Card>
@@ -181,42 +175,16 @@ function DepartmentCard({ d, papers, year, term, mode, selected, onToggle, onSen
           )}
         </div>
 
-        {/* The timetable comes first: the Assessment Officer plans printing from it. */}
+        {/* Timetables never hold papers up: they come as each round nears. */}
         {mode !== 'OFF' && (
-          <div className={cn('flex flex-col gap-2 rounded-md border p-3 text-sm sm:flex-row sm:items-center sm:justify-between',
-            missing && 'border-amber-400 bg-amber-50 dark:bg-amber-950/30')}>
-            <span className="flex items-start gap-2">
-              <CalendarRange className="mt-0.5 h-4 w-4 shrink-0" />
-              {d.timetable ? (
-                <span>
-                  <span className="font-medium">Formative assessment timetable</span>
-                  <span className="block text-muted-foreground">{d.timetable.file_name} · uploaded {day(d.timetable.uploaded_at)}{d.timetable.uploaded_by ? ` by ${d.timetable.uploaded_by}` : ''}</span>
-                </span>
-              ) : (
-                <span>
-                  <span className="font-medium">No formative assessment timetable yet</span>
-                  <span className="block text-muted-foreground">
-                    {mode === 'MANDATORY' ? (d.i_head ? `Required: upload it before you ${hodVerb} this term's papers.` : `Required from the HOD before the papers go on.`) : 'Optional this term.'}
-                  </span>
-                </span>
-              )}
-            </span>
-            <div className="flex flex-wrap gap-2">
-              {d.timetable && (
-                <Button size="sm" variant="outline" onClick={() => openTimetable(d.timetable!).catch((e) => toast({ title: 'Could not open it', description: errText(e), variant: 'destructive' }))}>
-                  <FileDown className="mr-1 h-4 w-4" />Open
-                </Button>
-              )}
-              {d.i_head && (
-                <label className={cn('inline-flex cursor-pointer items-center gap-1 rounded-md border bg-background px-3 py-1.5 font-medium hover:bg-muted', upload.isPending && 'opacity-60')}>
-                  {upload.isPending ? <Loader2 className="h-4 w-4 animate-spin" /> : <Upload className="h-4 w-4" />}
-                  {d.timetable ? 'Replace' : 'Upload timetable'}
-                  <input type="file" className="sr-only" disabled={upload.isPending}
-                    accept=".pdf,.docx,.xlsx,application/pdf,application/vnd.openxmlformats-officedocument.wordprocessingml.document,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
-                    onChange={(e) => { void pick(e.target.files?.[0]); e.target.value = ''; }} />
-                </label>
-              )}
-            </div>
+          <div className="flex flex-wrap items-center gap-2 text-sm">
+            <CalendarRange className="h-4 w-4 shrink-0 text-muted-foreground" />
+            {d.timetables.length ? d.timetables.map((t) => (
+              <Button key={t.round_no} size="sm" variant="outline" onClick={() => downloadStored(t.storage_path, t.file_name).catch((e) => toast({ title: 'Could not open it', description: errText(e), variant: 'destructive' }))}>
+                <FileDown className="mr-1 h-4 w-4" />{roundTitle(t.round_no)} timetable
+              </Button>
+            )) : <span className="text-muted-foreground">No round timetables yet.</span>}
+            <Link to="/assessments/timetables" className="text-sm underline">All timetables</Link>
           </div>
         )}
 
@@ -226,7 +194,7 @@ function DepartmentCard({ d, papers, year, term, mode, selected, onToggle, onSen
           <div key={trainer} className="space-y-1.5">
             <p className="flex items-center gap-1.5 text-sm font-medium"><UserRound className="h-4 w-4" />{trainer}</p>
             <ul className="divide-y rounded-md border">
-              {list.map((p) => <PaperRow key={p.id} p={p} checked={selected.has(p.id)} onToggle={onToggle} onSendBack={onSendBack} blocked={missing && p.my_stage === 'HOD'} hodVerb={hodVerb} />)}
+              {list.map((p) => <PaperRow key={p.id} p={p} checked={selected.has(p.id)} onToggle={onToggle} onSendBack={onSendBack} />)}
             </ul>
           </div>
         ))}
@@ -235,19 +203,20 @@ function DepartmentCard({ d, papers, year, term, mode, selected, onToggle, onSen
   );
 }
 
-function PaperRow({ p, checked, onToggle, onSendBack, blocked, hodVerb }: {
-  p: EndorsePaper; checked: boolean; onToggle: (id: string, on: boolean) => void; onSendBack: (p: EndorsePaper) => void; blocked: boolean; hodVerb: string;
+function PaperRow({ p, checked, onToggle, onSendBack }: {
+  p: EndorsePaper; checked: boolean; onToggle: (id: string, on: boolean) => void; onSendBack: (p: EndorsePaper) => void;
 }) {
   const { wording, statusLabel } = useWording();
   const printing = (p.files || []).map((f) => `${PAPERS[f.kind]?.label ?? f.kind}: ${f.copies} × ${f.pages ?? '?'} p`).join(' · ');
   return (
     <li className="flex gap-3 p-3 text-sm">
       {p.my_stage ? (
-        <Checkbox className="mt-0.5" checked={checked} disabled={blocked} onCheckedChange={(v) => onToggle(p.id, !!v)} aria-label={`Select ${p.label} ${p.unit_code}`} />
+        <Checkbox className="mt-0.5" checked={checked} onCheckedChange={(v) => onToggle(p.id, !!v)} aria-label={`Select ${p.label} ${p.unit_code}`} />
       ) : <span className="w-4 shrink-0" />}
       <div className="min-w-0 flex-1 space-y-1.5">
         <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
           <span className="font-semibold">{p.label}</span>
+          <span className="text-muted-foreground">{roundTitle(p.end_of_session ? 0 : p.round ?? 0)}</span>
           <span>{p.unit_code}{p.unit_name ? ` · ${p.unit_name}` : ''} · Class {p.class_code}</span>
           {p.end_of_session && <Badge variant="outline" className="border-violet-400 text-violet-800 dark:text-violet-200">{END_OF_SESSION_LABEL}</Badge>}
           <CorrectionBadge round={p.correction_round} active={false} />
@@ -266,7 +235,6 @@ function PaperRow({ p, checked, onToggle, onSendBack, blocked, hodVerb }: {
             <Button size="sm" variant="ghost" className="text-destructive" onClick={() => onSendBack(p)}><Undo2 className="mr-1 h-4 w-4" />Send back</Button>
           )}
         </div>
-        {blocked && <p className="flex items-center gap-1 text-amber-800 dark:text-amber-300"><AlertTriangle className="h-3.5 w-3.5" />Upload the department timetable to {hodVerb} papers.</p>}
       </div>
     </li>
   );

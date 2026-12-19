@@ -87,7 +87,8 @@ async function loadPeople(db: SupabaseClient): Promise<Map<string, Person>> {
 interface Section { title: string; lines: string[]; late: number; paper?: boolean }
 
 type Attention = { key: string; tone: string; title: string; detail: string; rows: { label: string; sub: string }[] };
-const QUIET = new Set(["drafts", "collect", "progress"]);
+// Left out: drafts, collection and round notices (they have their own emails), and late papers (home page only).
+const QUIET = new Set(["drafts", "collect", "progress", "due", "late"]);
 
 /** Formative work for one person, over every role they hold (TRAINER is everyone's). */
 async function formativeSections(db: SupabaseClient, person: Person): Promise<Section[]> {
@@ -96,7 +97,7 @@ async function formativeSections(db: SupabaseClient, person: Person): Promise<Se
   for (const role of new Set(["TRAINER", ...person.roles])) {
     const { data } = await db.rpc("formative_attention_for", { p_user: person.id, p_role: role });
     for (const it of (Array.isArray(data) ? data : []) as Attention[]) {
-      if (it.tone !== "action" || QUIET.has(it.key) || seen.has(it.key)) continue;
+      if (it.tone !== "action" || QUIET.has(it.key) || it.key.startsWith("round-") || seen.has(it.key)) continue;
       seen.add(it.key);
       out.push({ title: it.title, lines: [it.detail, ...it.rows.map((r) => [r.label, r.sub].filter(Boolean).join(" · "))].filter(Boolean), late: 0, paper: true });
     }

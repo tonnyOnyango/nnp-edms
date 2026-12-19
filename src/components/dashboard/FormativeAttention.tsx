@@ -3,7 +3,10 @@
 // committee sittings; papers ready for collection), each with a link.
 
 import { Link } from 'react-router-dom';
-import { AlertTriangle, CheckCircle2, ClipboardCheck, Info, Loader2, PackageCheck } from 'lucide-react';
+import { AlertTriangle, CheckCircle2, ClipboardCheck, FileDown, Info, Loader2, PackageCheck } from 'lucide-react';
+import { Button } from '@/components/ui/button';
+import { toast } from '@/hooks/use-toast';
+import { downloadStored } from '@/hooks/useFormativeSchedule';
 import { Card, CardContent } from '@/components/ui/card';
 import { useFormativeAttention, type FormativeAttentionItem } from '@/hooks/useFormativeAttention';
 
@@ -25,8 +28,18 @@ function Item({ it }: { it: FormativeAttentionItem }) {
             <p className="text-sm font-semibold">{it.title}</p>
             {it.detail && <p className="text-xs text-muted-foreground">{it.detail}</p>}
           </div>
-          <Link to={it.to} className="text-xs font-medium underline shrink-0">{t.link}</Link>
+          {it.to && <Link to={it.to} className="text-xs font-medium underline shrink-0">{t.link}</Link>}
         </div>
+        {!!it.files?.length && (
+          <div className="flex flex-wrap gap-2 pl-6">
+            {it.files.map((f) => (
+              <Button key={f.path} size="sm" variant="outline"
+                onClick={() => downloadStored(f.path, f.name).catch((e) => toast({ title: 'Could not open it', description: e instanceof Error ? e.message : String(e), variant: 'destructive' }))}>
+                <FileDown className="mr-1 h-4 w-4" />{f.label}
+              </Button>
+            ))}
+          </div>
+        )}
         {it.rows.length > 0 && (
           <ul className={`divide-y ${t.line} pl-6`}>
             {it.rows.slice(0, 5).map((r, i) => (
@@ -37,7 +50,7 @@ function Item({ it }: { it: FormativeAttentionItem }) {
             ))}
           </ul>
         )}
-        {it.rows.length > 0 && extra > 0 && it.rows.length >= 5 && (
+        {it.to && it.rows.length > 0 && extra > 0 && it.rows.length >= 5 && (
           <Link to={it.to} className="block pl-6 text-xs underline">and {extra} more</Link>
         )}
       </CardContent>

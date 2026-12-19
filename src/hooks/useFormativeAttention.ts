@@ -15,9 +15,12 @@ export interface FormativeAttentionItem {
   tone: AttentionTone;
   title: string;
   detail: string;
-  to: string;
+  /** The page to open; null when there is none. */
+  to: string | null;
   count: number;
   rows: { label: string; sub: string }[];
+  /** Files to download straight from the card (a round's department timetables). */
+  files?: { label: string; path: string; name: string }[];
 }
 
 export function useFormativeAttention() {
@@ -38,6 +41,7 @@ export function useFormativeAttention() {
 
 /** The menu item an attention link belongs under, for the count badges. */
 function menuPath(to: string) {
+  if (to === '/assessments/timetables') return to;
   if (to.startsWith('/committee')) return '/committee';
   if (to === '/assessments/received') return '/assessments/mine';
   return to;
@@ -47,7 +51,7 @@ function menuPath(to: string) {
 export function formativeBadges(items: FormativeAttentionItem[] | undefined) {
   const out: Record<string, number> = {};
   for (const it of items || []) {
-    if (it.tone !== 'action') continue;
+    if (it.tone !== 'action' || !it.to) continue;
     const p = menuPath(it.to);
     out[p] = (out[p] || 0) + it.count;
   }
