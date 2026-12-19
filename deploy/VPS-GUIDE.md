@@ -133,22 +133,142 @@ For another server, run (as root): `/root/adams-prep-backup-20261218-1421/switch
 - Worker use: `curl -s http://127.0.0.1:8081/fpm-status` ("max children reached" should stay 0; if it grows during busy times, raise `pm.max_children` a little, memory allowing).
 - Errors: `/var/log/apache2/nnp-moodle-error.log`, `/var/log/php8.3-fpm.log`.
 
-## 4. ADAMS on the VPS (Moodle first) **[to do]**
+## 4. ADAMS on the VPS (Moodle first)
 
-Plan, in order; each line is filled in as it is done.
+Installed 19 Dec 2026 with the code at commit `6e2d40e`. Files for this
+setup are in `deploy/vps/` (reusable for another institution: only the names
+change). Steps 1-6 are **[done]**; 7-9 are **[to do]**.
 
-1. Docker Engine and the Compose plugin from Docker's own repository.
-2. ADAMS backend in `/opt/supabase`, only the services ADAMS needs (database, auth, REST, storage, realtime, functions, API gateway); not Studio, the metadata service, image resizing or the pooler.
-   - Every port bound to `127.0.0.1` only (Docker would otherwise open ports past the ufw firewall).
-   - All ADAMS containers in a systemd slice `adams.slice`: `CPUWeight=25` (Moodle 200), `MemoryHigh=1.5G`, `MemoryMax=2G`, `IOWeight=25`; containers marked to be stopped first if memory runs out.
-   - New secret keys, generated on the VPS.
-3. Apache sites: `adams.<domain>` (the built portal in `/var/www/adams`, single-page-app fallback) and `adams-api.<domain>` (reverse proxy to `127.0.0.1:8000`, with websockets for live updates); Let's Encrypt certificates with certbot once the DNS records exist. At Nyamira `<domain>` is `nyamirapoly.cloud` for now; the bare domain and `www` redirect to the portal.
-4. Night-time jobs only: backups, Google Drive offload, daily summaries.
-5. Exam mode: one command for Moodle exam windows that pauses ADAMS's background jobs and lowers its memory cap to 1 GB; ADAMS stays usable.
-6. Daily check: warn the administrator when memory use at peak passes about 75% (time to move to KVM 4).
-7. Moving the data from campus (planned separately, at a quiet time): database (accounts with their passwords, documents, assessments, settings), stored papers, and the functions' settings file (mail, Google Drive, AI keys), copied server to server.
-8. Nightly encrypted backup of the ADAMS database and papers, pulled to the campus server.
-9. Afterwards: Google sign-in redirect `https://adams-api.<domain>/auth/v1/callback` in Google Cloud (if used); tell staff the new address; publishing updates from the campus server with one command.
+### What runs where
+
+| Part | Where | Notes |
+|---|---|---|
+| Portal (React build) | `/var/www/adams`, Apache site `zz-adams-https.conf` | `https://adams.nyamirapoly.cloud` |
+| Data service (Supabase gateway) | Docker, `127.0.0.1:8000` only, Apache proxies `https://adams-api.nyamirapoly.cloud` | only `/auth /rest /storage /functions /realtime` `/v1/` are published; Studio is not |
+| Backend services | `/opt/supabase` (Docker Compose): db, auth, rest, realtime, storage, functions, api-gw | same versions as campus (`self-hosted/v0.8.6`) |
+| Secrets | `/opt/supabase/.env` and `/opt/supabase/.env.functions` (root only, mode 600) | generated on the VPS; never in git |
+| Code copy | `/opt/nnp-edms` (a plain copy of the git branch, no `.git`; version in `.adams-version`) | used for migrations, functions and the scripts below |
+| Stored papers and signatures | `/opt/supabase/volumes/storage` | stays on the server (papers are sensitive) |
+| Database files | `/opt/supabase/volumes/db/data` | |
+| Backups | `/var/backups/adams` (root only) | nightly, 14 days |
+
+### Steps
+
+1. **Docker** from Docker's own repository (`docker-ce`, Compose plugin;
+   Docker 29.10, Compose 5.8). `/etc/docker/daemon.json`: container logs
+   capped at 3 x 10 MB, `live-restore` (containers keep running while Docker
+   itself restarts). **[done]**
+2. **The ADAMS slice** `/etc/systemd/system/adams.slice`: `CPUWeight=25`
+   (Moodle's services 200), `IOWeight=25`, `MemoryHigh=1536M` (slowed down
+   above), `MemoryMax=2G` (never more), `MemorySwapMax=512M`. **[done]**
+3. **Backend** in `/opt/supabase`. **[done]**
+   - The Supabase Docker files were copied from the campus server without
+     `.env`, `.env.functions`, database files, stored files or functions.
+   - `.env` from `.env.example` with new keys
+     (`sh utils/generate-keys.sh --update-env`), then:
+     `SUPABASE_PUBLIC_URL=https://adams-api.<domain>`,
+     `API_EXTERNAL_URL=https://adams-api.<domain>/auth/v1`,
+     `SITE_URL=https://adams.<domain>`,
+     `ADDITIONAL_REDIRECT_URLS=https://adams.<domain>/**`,
+     `DISABLE_SIGNUP=true`, phone and anonymous sign-up off,
+     `FUNCTIONS_MEMORY_LIMIT=768m`,
+     `COMPOSE_FILE=docker-compose.yml:docker-compose.nnp.yml:docker-compose.vps.yml`.
+   - `deploy/vps/docker-compose.vps.yml` (copied next to `docker-compose.yml`):
+     leaves out Studio, its metadata service, image resizing and the pooler;
+     puts every container in `adams.slice`; marks them to be stopped before
+     Moodle if memory runs out (database last); publishes only the gateway,
+     on `127.0.0.1:8000`; database sized for about 1 GB in total
+     (`shared_buffers=256MB`, 60 connections).
+   - Functions: the router (`volumes/functions/main`) copied from campus,
+     then `deploy/sync-functions.sh /opt/supabase`. `.env.functions` has
+     `PUBLIC_SITE_URL` and a new `CRON_SECRET`; mail, Google Drive and AI
+     settings come with the data copy (step 7).
+   - `docker compose up -d`: all 7 services healthy, about 600 MB in use.
+   - Tables from the migrations (`deploy/apply-migrations.sh /opt/supabase`):
+     52 tables and 6 storage buckets, the same as campus. This empty
+     database is replaced in step 7.
+4. **Apache sites and certificates**:
+   `sh deploy/vps/install-apache.sh adams.nyamirapoly.cloud adams-api.nyamirapoly.cloud nyamirapoly.cloud www.nyamirapoly.cloud`
+   **[done]**
+   - Enables `proxy proxy_http proxy_wstunnel headers rewrite ssl`.
+   - `zz-adams-http.conf` (port 80): certificate checks from
+     `/var/www/letsencrypt`, everything else to HTTPS.
+   - One Let's Encrypt certificate for the four names (`certbot certonly
+     --webroot`, renews by itself; Apache reloads after renewal). Expires
+     2027-03-19 and renews about 30 days before.
+   - `zz-adams-https.conf`: portal, data service, and the bare domain and
+     `www` redirecting to the portal.
+   - The names start with `zz-` so Moodle stays Apache's default site.
+   - Apache is reloaded gracefully: Moodle keeps serving.
+   - Checked: portal 200, data service 200, live updates (websocket) 101,
+     `/` on the data service 404, redirects 301, Moodle 200.
+5. **Portal**: built on the campus server with `deploy/vps/publish-vps.sh`
+   (reads the VPS's public key over SSH, builds into `dist-vps/`, copies to
+   `/var/www/adams`). The campus build is untouched. Login page checked at
+   phone and laptop widths, no errors. **[done]**
+6. **Moodle-first tools** **[done]**
+   - `adams-mode exam | normal | status` (`/usr/local/sbin`, from
+     `deploy/vps/adams-mode.sh`). Exam mode: ADAMS limited to 1 GB and a
+     tenth of Moodle's CPU share; reminders and Drive offload skipped.
+     ADAMS stays usable. Turn it on before a Moodle exam window, off after.
+   - `adams-jobs` (`deploy/vps/adams-jobs.sh`) and `/etc/cron.d/adams`
+     (`deploy/vps/cron.d-adams`); keys are read at run time, the cron file
+     holds none:
+
+     | Job | When |
+     |---|---|
+     | Queued ADAMS emails | every 5 minutes |
+     | Verifier reminders | 08:00-17:00 hourly, weekdays (skipped in exam mode) |
+     | Morning summary email | 06:30 weekdays |
+     | Google Drive offload | 01:30 (skipped in exam mode) |
+     | Backup: database and stored papers | 02:15, kept 14 days |
+     | Memory sample | every 5 minutes, `/var/log/adams/memory.log` |
+     | Memory report | 05:55: the day's peak in the system log; above 75 % also in `/var/log/adams/warnings.log` (time to consider KVM 4) |
+
+     Times are the server's clock (UTC): add 3 hours for Nairobi time.
+7. **Moving the data from campus** **[to do, needs a quiet time]**
+   - Stop ADAMS on campus for the copy (staff told in advance).
+   - Database: dump on campus (accounts with passwords, documents,
+     assessments, settings), restore on the VPS into a fresh database.
+   - Stored papers and signatures: campus `volumes/storage` to the VPS.
+   - Functions' settings (mail, Google Drive, AI keys) and the mail settings
+     in `.env`: copied server to server, never displayed.
+   - Then on campus: stop the scheduled jobs, so emails are not sent twice.
+8. **Backup off the VPS** **[to do]**: the nightly backup encrypted and
+   pulled to the campus server.
+9. **Afterwards** **[to do]**: Google sign-in redirect
+   `https://adams-api.<domain>/auth/v1/callback` in Google Cloud (if used);
+   tell staff the new address.
+
+### Publishing a new version
+
+From the campus server, after the usual checks and `git push`:
+
+1. Portal only: `deploy/vps/publish-vps.sh`.
+2. With database changes or functions: copy the code
+   (`git archive HEAD | ssh root@<vps> 'tar -x -C /opt/nnp-edms'`), then on
+   the VPS `deploy/apply-migrations.sh /opt/supabase`,
+   `deploy/sync-functions.sh /opt/supabase` and
+   `cd /opt/supabase && docker compose up -d --force-recreate functions`,
+   then step 1.
+
+### Useful commands (VPS, as root)
+
+- State: `cd /opt/supabase && docker compose ps`; memory per part:
+  `systemctl status adams.slice`, `docker stats --no-stream`.
+- Logs: `docker compose logs --tail 50 <service>`; Apache
+  `/var/log/apache2/adams_error.log`, `adams_api_error.log`.
+- Stop ADAMS completely (Moodle unaffected): `cd /opt/supabase && docker compose stop`;
+  start: `docker compose up -d`.
+- Database or Studio from a computer: SSH tunnel
+  (`ssh -L 8000:127.0.0.1:8000 root@<vps>`), nothing is published.
+
+### Another institution
+
+Same steps with its names. In short: DNS (section 1), Moodle tuning if
+Moodle shares the server (section 3), then 1-6 above with
+`install-apache.sh <portal> <api> [other names]` and
+`VPS=... API_URL=... SITE_URL=... deploy/vps/publish-vps.sh`.
 
 ## 5. Access
 

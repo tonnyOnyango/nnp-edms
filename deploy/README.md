@@ -26,6 +26,7 @@ Users ──HTTPS──> Cloudflare Tunnel / reverse proxy ──> website serve
 | `cloudflared-config.yml` | Cloudflare Tunnel for both hostnames, no inbound ports. |
 | `crontab.example` | Host cron: verifier reminders, Drive offload schedules, nightly DB backup. |
 | `backup-db.sh` | Nightly `pg_dumpall` with retention. |
+| `vps/` | ADAMS on a VPS shared with Moodle: compose override, Apache sites, exam mode, jobs, publishing. Steps in `VPS-GUIDE.md`. |
 
 ## Server
 

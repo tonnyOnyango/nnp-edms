@@ -1,0 +1,64 @@
+# ADAMS on a server shared with another busy service (e.g. Moodle).
+# Added to COMPOSE_FILE in Supabase's .env after docker-compose.nnp.yml:
+#   COMPOSE_FILE=docker-compose.yml:docker-compose.nnp.yml:docker-compose.vps.yml
+#
+# - Leaves out what ADAMS does not need: Studio (admin dashboard), its
+#   metadata service, image resizing and the connection pooler.
+# - Every container runs in the systemd slice adams.slice, which caps memory
+#   (2 GB) and gives ADAMS a smaller share of CPU and disk than Moodle.
+# - Containers are the first to go if the server ever runs out of memory.
+# - Only the API gateway is published, and only on 127.0.0.1: Apache in
+#   front of it handles HTTPS. (Docker would otherwise open ports past ufw.)
+# - Reach the database or Studio through an SSH tunnel when needed.
+
+x-adams: &adams
+  cgroup_parent: adams.slice
+  oom_score_adj: 500
+
+services:
+  studio:
+    profiles: [off]
+  meta:
+    profiles: [off]
+  imgproxy:
+    profiles: [off]
+  supavisor:
+    profiles: [off]
+
+  api-gw:
+    <<: *adams
+    ports: !override
+      - 127.0.0.1:8000:8000/tcp
+  auth:
+    <<: *adams
+  rest:
+    <<: *adams
+  realtime:
+    <<: *adams
+  storage:
+    <<: *adams
+    depends_on: !override
+      db:
+        condition: service_healthy
+    environment:
+      ENABLE_IMAGE_TRANSFORMATION: "false"
+  functions:
+    <<: *adams
+    mem_limit: 768m
+  db:
+    <<: *adams
+    # The database is the last ADAMS container to be stopped.
+    oom_score_adj: 300
+    # Sized for about 1 GB of ADAMS memory in total.
+    command:
+      - postgres
+      - -c
+      - config_file=/etc/postgresql/postgresql.conf
+      - -c
+      - log_min_messages=fatal
+      - -c
+      - shared_buffers=256MB
+      - -c
+      - effective_cache_size=768MB
+      - -c
+      - max_connections=60
