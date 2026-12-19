@@ -258,7 +258,8 @@ change). Steps 1-6 are **[done]**; 7-9 are **[to do]**.
      offload (campus still runs them), so nobody gets emails twice and files
      are not uploaded twice.
 
-   **Switch-over (when the VPS becomes the live ADAMS)**:
+   **Switch-over: done 19 Dec 2026** (campus jobs moved to `/root/nnp-edms.cron.off`,
+   no recopy needed, `/etc/adams/testing` removed). Steps, for reference:
    1. On campus: `sudo mv /etc/cron.d/nnp-edms /root/nnp-edms.cron.off`
       (stops campus reminders, summaries, offload and backups).
    2. If campus was used after 19 Dec 11:19 UTC and that work must be kept:
