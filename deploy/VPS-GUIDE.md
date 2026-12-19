@@ -371,7 +371,9 @@ checks every 5 minutes (0.6 s) and emails the addresses in
 `/etc/adams/alert-to` when a problem starts and when it is resolved, plus
 a summary every morning at 06:00 Nairobi. Mail goes out through the ADAMS
 mailbox. `server-watch status` shows the current state; `server-watch test`
-sends a test email.
+sends a test email. Recipients at Nyamira: `sysadmin@nyamirapoly.ac.ke`
+(the role's mailbox) and the Hostinger account holder's address as a backup
+channel on another mail system.
 
 | Check | Alert when |
 |---|---|
