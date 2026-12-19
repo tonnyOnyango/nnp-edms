@@ -226,18 +226,46 @@ change). Steps 1-6 are **[done]**; 7-9 are **[to do]**.
      | Memory report | 05:55: the day's peak in the system log; above 75 % also in `/var/log/adams/warnings.log` (time to consider KVM 4) |
 
      Times are the server's clock (UTC): add 3 hours for Nairobi time.
-7. **Moving the data from campus** **[to do, needs a quiet time]**
-   - Stop ADAMS on campus for the copy (staff told in advance).
-   - Database: dump on campus (accounts with passwords, documents,
-     assessments, settings), restore on the VPS into a fresh database.
-   - Stored papers and signatures: campus `volumes/storage` to the VPS.
-   - Functions' settings (mail, Google Drive, AI keys) and the mail settings
-     in `.env`: copied server to server, never displayed.
-   - Then on campus: stop the scheduled jobs, so emails are not sent twice.
-   - Then turn on self sign-up (needs the mail settings, for the activation
-     email): `DISABLE_SIGNUP=false` in `/opt/supabase/.env`, then
-     `docker compose up -d auth`. Test with one new account: activation
-     email arrives, the person shows as waiting for approval.
+7. **Moving the data from campus** **[done 19 Dec 2026, 11:19 UTC]**
+   - Campus paused for 30 seconds by stopping only its API gateway
+     (`docker stop supabase-envoy`, then `docker start`).
+   - Database: data only, from schemas `public`, `auth` (accounts with their
+     passwords) and `storage`; the two migration-tracking tables left out
+     (identical versions on both servers):
+     `pg_dump -U supabase_admin --data-only --schema=public --schema=auth --schema=storage --exclude-table=auth.schema_migrations --exclude-table=storage.migrations`,
+     piped over SSH. Loaded on the VPS as `supabase_admin` in one
+     transaction: `SET session_replication_role = replica`, `TRUNCATE` every
+     table in the three schemas (except the two tracking tables), load,
+     commit. A dry run with `ROLLBACK` came first.
+   - Checked: all 91 tables have the same row count on both (1,975 rows).
+   - Stored papers and signatures: campus `volumes/storage` copied with tar
+     (18 files); all 17 stored objects open through the VPS storage service.
+   - Settings: Google Drive, AI and mail values taken from the running campus
+     containers and written into the VPS's `.env.functions` and `.env`
+     through a pipe, never displayed; then `docker compose up -d
+     --force-recreate auth functions`. Compared afterwards by hash: identical.
+     Previous VPS files kept as `/root/env.before-copy` and
+     `/root/env.functions.before-copy`.
+   - Mail checked from the VPS: TLS connection to the mail server on port 587
+     accepted. Google Drive: press **Check Drive** in System settings as a
+     real administrator (demo accounts may not).
+   - Self sign-up turned on: `DISABLE_SIGNUP=false` in `.env`, auth recreated.
+   - Demo accounts sign in with their campus passwords.
+   - **From now on campus and VPS are two separate copies**: what is done on
+     one does not appear on the other.
+   - **The VPS is a test copy until the switch-over**: `/etc/adams/testing`
+     makes `adams-jobs` skip reminders, the morning summary and Drive
+     offload (campus still runs them), so nobody gets emails twice and files
+     are not uploaded twice.
+
+   **Switch-over (when the VPS becomes the live ADAMS)**:
+   1. On campus: `sudo mv /etc/cron.d/nnp-edms /root/nnp-edms.cron.off`
+      (stops campus reminders, summaries, offload and backups).
+   2. If campus was used after 19 Dec 11:19 UTC and that work must be kept:
+      repeat the copy above (campus paused, about 1 minute).
+   3. On the VPS: `rm /etc/adams/testing`.
+   4. Tell staff the address; campus stays as a test copy (or is stopped:
+      `cd /opt/supabase && sudo docker compose stop`).
 
    **How staff get accounts (decided 19 Dec 2026): email sign-up with
    approval.** The sign-up form asks for name, email, PF number, department

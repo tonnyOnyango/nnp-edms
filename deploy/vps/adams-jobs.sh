@@ -6,6 +6,9 @@
 #
 # In exam mode (adams-mode exam) the jobs that can wait (reminders, Drive
 # offload) are skipped; mail and backups always run.
+# While /etc/adams/testing exists (this server is a test copy next to another
+# live ADAMS), reminders, the morning summary and Drive offload are skipped,
+# so staff do not get emails twice and files are not uploaded twice.
 set -eu
 SB=/opt/supabase
 APP=/opt/nnp-edms
@@ -13,10 +16,12 @@ BACKUPS=/var/backups/adams
 KEEP_DAYS=14
 API=http://127.0.0.1:8000/functions/v1
 FLAG=/etc/adams/exam-mode
+TESTING=/etc/adams/testing
 MEMLOG=/var/log/adams/memory.log
 
 env_get() { grep -E "^$2=" "$1" | tail -1 | cut -d= -f2-; }
 deferrable() { [ -e "$FLAG" ] && { logger -t adams-jobs "exam mode: skipped $1"; exit 0; } || true; }
+shared() { [ -e "$TESTING" ] && { logger -t adams-jobs "test copy: skipped $1"; exit 0; } || true; }
 call() { # function, auth style (the router checks a JWT, so cron calls carry the public key)
   anon=$(env_get $SB/.env ANON_KEY); cron=$(env_get $SB/.env.functions CRON_SECRET)
   if [ "$2" = service ]; then
@@ -29,9 +34,9 @@ call() { # function, auth style (the router checks a JWT, so cron calls carry th
 
 case "${1:-}" in
   mail)      call assessment-mail cron ;;
-  reminders) deferrable reminders; call send-verifier-reminders cron ;;
-  digest)    call send-daily-digest cron ;;
-  offload)   deferrable offload; call run-offload-schedules service ;;
+  reminders) shared reminders; deferrable reminders; call send-verifier-reminders cron ;;
+  digest)    shared digest; call send-daily-digest cron ;;
+  offload)   shared offload; deferrable offload; call run-offload-schedules service ;;
   backup)
     mkdir -p $BACKUPS; chmod 700 $BACKUPS
     stamp=$(date +%Y%m%d-%H%M)
