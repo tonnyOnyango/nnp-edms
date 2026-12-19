@@ -9,7 +9,7 @@ import { toast } from '@/hooks/use-toast';
 import { cn } from '@/lib/utils';
 import { isWordFile, vaultDownloadUrl } from '@/hooks/useAssessmentTools';
 import {
-  fetchPaperFile, logPaperDownload, printLabels, useRecordPrinting, type PrintFile, type PrintPaper,
+  fetchPaperFile, fetchPrintPdf, logPaperDownload, printLabels, saveBlob, useRecordPrinting, type PrintFile, type PrintPaper,
 } from '@/hooks/usePrintRoom';
 import { getTwoSided, printPdf, setTwoSided, withCopies } from '@/lib/printPdf';
 
@@ -38,27 +38,39 @@ export function PrintPack({ papers, onClose }: { papers: PrintPaper[]; onClose: 
   const filesDone = files.every((f) => done.has(key(f)));
   const mark = (k: string) => setDone((s) => new Set(s).add(k));
 
-  const printFile = async (f: PrintFile) => {
-    setBusy(key(f));
+  // Print opens the browser's print window; Download saves the same PDF (all
+  // copies in it) to print from the computer's PDF reader if printing fails.
+  const printFile = async (f: PrintFile, download = false) => {
+    setBusy(key(f) + (download ? ':dl' : ''));
     try {
       if (isWordFile(f.file_name)) {
         window.location.assign(await vaultDownloadUrl(f.storage_path, f.file_name));
         void logPaperDownload(p.id, f.file_name).catch(() => undefined);
       } else {
         const bytes = await withCopies(await fetchPaperFile(f.storage_path), f.copies, twoSided);
-        void logPaperDownload(p.id, `${f.file_name} · printed ${f.copies} ${f.copies === 1 ? 'copy' : 'copies'}`).catch(() => undefined);
-        await printPdf(bytes);
+        const copies = `${f.copies} ${f.copies === 1 ? 'copy' : 'copies'}`;
+        void logPaperDownload(p.id, `${f.file_name} · ${download ? 'downloaded' : 'printed'} ${copies}`).catch(() => undefined);
+        if (download) saveBlob(new Blob([bytes], { type: 'application/pdf' }), `${p.label} ${p.unit_code} ${p.class_code} ${KIND[f.kind] ?? f.kind} (${copies}).pdf`.replace(/[\\/:*?"<>|]/g, '-'));
+        else await printPdf(bytes);
       }
       mark(key(f));
-    } catch (e) { toast({ title: 'Could not print it', description: errText(e), variant: 'destructive' }); }
+    } catch (e) { toast({ title: download ? 'Could not download it' : 'Could not print it', description: errText(e), variant: 'destructive' }); }
     finally { setBusy(''); }
   };
-  const printLabel = async () => {
-    setBusy(labelKey);
-    try { await printLabels([p.id], 1); mark(labelKey); }
-    catch (e) { toast({ title: 'Could not make the label', description: errText(e), variant: 'destructive' }); }
+  const printLabel = async (download = false) => {
+    setBusy(labelKey + (download ? ':dl' : ''));
+    try {
+      if (download) saveBlob(await fetchPrintPdf('labels', [p.id], 1), `${p.label} ${p.unit_code} ${p.class_code} envelope label.pdf`.replace(/[\\/:*?"<>|]/g, '-'));
+      else await printLabels([p.id], 1);
+      mark(labelKey);
+    } catch (e) { toast({ title: 'Could not make the label', description: errText(e), variant: 'destructive' }); }
     finally { setBusy(''); }
   };
+  const DownloadButton = ({ k, onClick }: { k: string; onClick: () => void }) => (
+    <Button size="sm" variant="outline" disabled={!!busy} onClick={onClick} aria-label="Download instead" title="Download, to print from your PDF reader">
+      {busy === `${k}:dl` ? <Loader2 className="h-4 w-4 animate-spin" /> : <Download className="h-4 w-4" />}
+    </Button>
+  );
   const next = () => { if (i + 1 < papers.length) setI(i + 1); else onClose(); };
   const store = async () => {
     try {
@@ -76,7 +88,7 @@ export function PrintPack({ papers, onClose }: { papers: PrintPaper[]; onClose: 
         {done.has(k) ? <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-emerald-600" /> : <span className="mt-0.5 h-4 w-4 shrink-0 rounded-full border-2" />}
         <span className="min-w-0"><span className="font-medium">{title}</span>{sub && <span className="block text-muted-foreground">{sub}</span>}</span>
       </span>
-      <div className="shrink-0">{action}</div>
+      <div className="flex shrink-0 gap-1.5">{action}</div>
     </li>
   );
 
@@ -109,21 +121,28 @@ export function PrintPack({ papers, onClose }: { papers: PrintPaper[]; onClose: 
                 sub={word ? `Word file: open it in Word and print ${f.copies} ${f.copies === 1 ? 'copy' : 'copies'}.`
                   : `${f.pages ?? '?'} ${f.pages === 1 ? 'page' : 'pages'} each · all copies come in one print`}
                 action={
-                  <Button size="sm" variant={done.has(key(f)) ? 'outline' : 'default'} disabled={!!busy} onClick={() => void printFile(f)}>
-                    {busy === key(f) ? <Loader2 className="mr-1 h-4 w-4 animate-spin" /> : word ? <Download className="mr-1 h-4 w-4" /> : <Printer className="mr-1 h-4 w-4" />}
-                    {done.has(key(f)) ? 'Again' : word ? 'Download' : 'Print'}
-                  </Button>
+                  <>
+                    <Button size="sm" variant={done.has(key(f)) ? 'outline' : 'default'} disabled={!!busy} onClick={() => void printFile(f)}>
+                      {busy === key(f) ? <Loader2 className="mr-1 h-4 w-4 animate-spin" /> : word ? <Download className="mr-1 h-4 w-4" /> : <Printer className="mr-1 h-4 w-4" />}
+                      {done.has(key(f)) ? 'Again' : word ? 'Download' : 'Print'}
+                    </Button>
+                    {!word && <DownloadButton k={key(f)} onClick={() => void printFile(f, true)} />}
+                  </>
                 } />
             );
           })}
           <Step k={labelKey} title="Envelope label" highlight={filesDone && !done.has(labelKey)}
             sub={filesDone ? 'Now print its label and put the paper in its envelope.' : 'Printed after the paper, to pack with it.'}
             action={
-              <Button size="sm" variant={filesDone && !done.has(labelKey) ? 'default' : 'outline'} disabled={!!busy} onClick={() => void printLabel()}>
-                {busy === labelKey ? <Loader2 className="mr-1 h-4 w-4 animate-spin" /> : <Tag className="mr-1 h-4 w-4" />}{done.has(labelKey) ? 'Again' : 'Print label'}
-              </Button>
+              <>
+                <Button size="sm" variant={filesDone && !done.has(labelKey) ? 'default' : 'outline'} disabled={!!busy} onClick={() => void printLabel()}>
+                  {busy === labelKey ? <Loader2 className="mr-1 h-4 w-4 animate-spin" /> : <Tag className="mr-1 h-4 w-4" />}{done.has(labelKey) ? 'Again' : 'Print label'}
+                </Button>
+                <DownloadButton k={labelKey} onClick={() => void printLabel(true)} />
+              </>
             } />
         </ol>
+        <p className="text-xs text-muted-foreground">If the print window doesn't open, use <Download className="inline h-3.5 w-3.5" /> to save the PDF and print it from your PDF reader.</p>
 
         <div className="space-y-2 rounded-md border p-3">
           <Label htmlFor="pack-store">Sealed and stored at (optional)</Label>

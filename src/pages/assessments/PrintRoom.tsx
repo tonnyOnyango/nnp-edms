@@ -26,7 +26,7 @@ import { CorrectionBadge } from '@/components/assessment/CorrectionBadge';
 import { ValidationReportButton } from '@/components/assessment/ValidationReportButton';
 import { PaperFiles } from '@/components/assessment/PaperFiles';
 import {
-  fetchPrintPdf, logPaperDownload, printLabels, sheetsOf, useIssuePaper, usePlanDays, usePrintLog, usePrintRoom, useRecordPrinting,
+  fetchPrintPdf, logPaperDownload, printLabels, saveBlob, sheetsOf, useIssuePaper, usePlanDays, usePrintLog, usePrintRoom, useRecordPrinting,
   useStandIns, useUndoIssue, type LabelsPerPage, type PrintDepartment, type PrintPaper,
 } from '@/hooks/usePrintRoom';
 import { PrintPack } from '@/components/assessment/PrintPack';
@@ -108,10 +108,12 @@ export default function PrintRoom() {
 
   const toggle = (id: string, on: boolean) => setSelected((s) => { const n = new Set(s); if (on) n.add(id); else n.delete(id); return n; });
   // The print list and envelope labels open in the browser's print window.
-  const pdf = async (kind: 'list' | 'labels', ids: string[], n: LabelsPerPage = perPage) => {
+  // Download is the backup when the browser's print window does not open.
+  const pdf = async (kind: 'list' | 'labels', ids: string[], n: LabelsPerPage = perPage, download = false) => {
     setBusy(kind);
     try {
-      if (kind === 'labels') await printLabels(ids, n);
+      if (download) saveBlob(await fetchPrintPdf(kind, ids, n), kind === 'labels' ? 'envelope-labels.pdf' : 'print-list.pdf');
+      else if (kind === 'labels') await printLabels(ids, n);
       else await printPdf(await fetchPrintPdf('list', ids));
     } catch (e) { toast({ title: 'Not made', description: errText(e), variant: 'destructive' }); }
     finally { setBusy(''); }
@@ -197,6 +199,8 @@ export default function PrintRoom() {
             <Button size="sm" variant="outline" disabled={!!busy} onClick={() => void pdf('list', [...selected])}>
               {busy === 'list' ? <Loader2 className="mr-1 h-4 w-4 animate-spin" /> : <FileText className="mr-1 h-4 w-4" />}Print list
             </Button>
+            <Button size="sm" variant="outline" disabled={!!busy} onClick={() => void pdf('list', [...selected], perPage, true)}
+              aria-label="Download the print list" title="Download the print list"><FileDown className="h-4 w-4" /></Button>
             <span className="inline-flex items-center overflow-hidden rounded-md border">
               <Button size="sm" variant="ghost" className="rounded-none" disabled={!!busy} onClick={() => void pdf('labels', [...selected])}>
                 {busy === 'labels' ? <Loader2 className="mr-1 h-4 w-4 animate-spin" /> : <Tag className="mr-1 h-4 w-4" />}Labels
@@ -205,6 +209,8 @@ export default function PrintRoom() {
                 onChange={(e) => { const n = Number(e.target.value) as LabelsPerPage; setPerPage(n); setLabelsPerPage(n); }}>
                 <option value={1}>1 a page</option><option value={2}>2 a page</option><option value={4}>4 a page</option>
               </select>
+              <Button size="sm" variant="ghost" className="rounded-none border-l" disabled={!!busy} onClick={() => void pdf('labels', [...selected], perPage, true)}
+                aria-label="Download the labels" title="Download the labels"><FileDown className="h-4 w-4" /></Button>
             </span>
             <Button size="sm" variant="outline" onClick={() => setDialog({ kind: 'date', ids: [...selected] })}><CalendarDays className="mr-1 h-4 w-4" />Set day</Button>
             <Button size="sm" variant="ghost" onClick={() => setDialog({ kind: 'store', ids: [...selected].filter((id) => !all.find((p) => p.id === id)?.print_status) })}>
