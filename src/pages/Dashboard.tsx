@@ -1,5 +1,6 @@
 import { useTrainerDue } from '@/hooks/useTrainerDue';
 import { AttentionList } from '@/components/dashboard/AttentionList';
+import { FormativeAttention } from '@/components/dashboard/FormativeAttention';
 import { useMyUnitConfigs } from '@/hooks/useUnitSessionConfig';
 import { useCurrentSession } from '@/hooks/useAcademicSession';
 import { unitCoverage, sessionLevelCoverage, type ReportDoc } from '@/lib/reportMetrics';
@@ -10,12 +11,22 @@ import { useMyAssignments } from '@/hooks/useAssignments';
 import { Card, CardContent } from '@/components/ui/card';
 import { PageHeader } from '@/components/common/PageHeader';
 import { DocumentCard } from '@/components/common/DocumentCard';
-import { FileText, Clock, CheckCircle2, XCircle, Archive, Users, BookOpen, Loader2, Shield, Upload, AlertTriangle, ClipboardCheck, CalendarClock } from 'lucide-react';
+import { FileText, Clock, CheckCircle2, XCircle, Archive, Users, BookOpen, Loader2, Shield, Upload, AlertTriangle, ClipboardCheck, CalendarClock, Printer, FileStack } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import { HodBlock, DpBlock, IqaBlock, SuperAdminBlock } from '@/components/dashboard/RoleDashboardBlocks';
 import { GettingStarted, ShowGuidesButton } from '@/components/common/GettingStarted';
 import { PendingAccountsPanel } from '@/components/common/PendingAccountsPanel';
 
+
+// Shown when no formative work is waiting, per role.
+const formativeEmpty: Record<UserRole, string> = {
+  TRAINER: 'No formative papers need your attention.',
+  HOD: 'No formative papers are waiting for you.',
+  IQA: 'No formative papers are waiting for you.',
+  DP_ACADEMICS: 'No formative papers are waiting for you.',
+  SUPER_ADMIN: 'No formative papers this term yet.',
+  EXAM_OFFICER: 'Nothing to print or issue right now.',
+};
 
 const roleInfo: Record<UserRole, { label: string; desc: string; icon: React.ReactNode }> = {
   TRAINER: { label: 'Trainer', desc: 'Submit & track documents', icon: <FileText className="w-6 h-6 text-primary" /> },
@@ -109,6 +120,18 @@ export default function Dashboard() {
           </div>
         </CardContent>
       </Card>
+
+      {/* Formative work first: it has dates attached (sittings, assessment days). */}
+      <div className="mb-6 space-y-3">
+        <FormativeAttention emptyNote={formativeEmpty[activeRole]} />
+        {activeRole === 'EXAM_OFFICER' && (
+          <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
+            <QuickLink to="/assessments/print-room" icon={<Printer className="w-5 h-5" />} label="Print room" value="Print, store, issue" />
+            <QuickLink to="/assessments" icon={<ClipboardCheck className="w-5 h-5" />} label="Assessments" value="Periods and timetables" />
+            <QuickLink to="/assessments/endorse" icon={<FileStack className="w-5 h-5" />} label="Formative papers" value="All papers and their stage" />
+          </div>
+        )}
+      </div>
 
       {isLoading ? (
         <div className="flex justify-center py-8"><Loader2 className="w-6 h-6 animate-spin text-primary" /></div>

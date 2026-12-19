@@ -10,6 +10,10 @@
 //     IQAO review and archiving -> DP).
 //   - Trainers: only when a document of theirs was rejected since the last
 //     summary, listing everything they still need to correct.
+//   - Formative assessments (formative_attention_for, per role held): papers
+//     to correct or confirm, to recommend/verify/approve, to print or issue,
+//     missing timetables, and validation sittings. Things to do only: drafts
+//     and papers ready for collection (emailed when printed) are left out.
 // Target times come from sla_targets (Efficiency page), else 48 hours.
 // Demo accounts are never mailed and demo documents never reach real people.
 //
@@ -80,7 +84,25 @@ async function loadPeople(db: SupabaseClient): Promise<Map<string, Person>> {
   return people;
 }
 
-interface Section { title: string; lines: string[]; late: number }
+interface Section { title: string; lines: string[]; late: number; paper?: boolean }
+
+type Attention = { key: string; tone: string; title: string; detail: string; rows: { label: string; sub: string }[] };
+const QUIET = new Set(["drafts", "collect", "progress"]);
+
+/** Formative work for one person, over every role they hold (TRAINER is everyone's). */
+async function formativeSections(db: SupabaseClient, person: Person): Promise<Section[]> {
+  const seen = new Set<string>();
+  const out: Section[] = [];
+  for (const role of new Set(["TRAINER", ...person.roles])) {
+    const { data } = await db.rpc("formative_attention_for", { p_user: person.id, p_role: role });
+    for (const it of (Array.isArray(data) ? data : []) as Attention[]) {
+      if (it.tone !== "action" || QUIET.has(it.key) || seen.has(it.key)) continue;
+      seen.add(it.key);
+      out.push({ title: it.title, lines: [it.detail, ...it.rows.map((r) => [r.label, r.sub].filter(Boolean).join(" · "))].filter(Boolean), late: 0, paper: true });
+    }
+  }
+  return out;
+}
 
 function buildDigests(docs: Doc[], people: Map<string, Person>, targets: Map<string, number>, since: string) {
   const target = (stage: string, type: string) => targets.get(`${stage}|${type}`) ?? targets.get(`${stage}|`) ?? DEFAULT_TARGET_H;
@@ -137,7 +159,7 @@ function buildDigests(docs: Doc[], people: Map<string, Person>, targets: Map<str
         late: 0,
       });
     }
-    if (sections.length) digests.push({ person, sections });
+    digests.push({ person, sections });
   }
   return digests;
 }
@@ -156,8 +178,12 @@ ${link ? `<p style="margin:18px 0 0"><a href="${esc(link)}" style="background:#0
 <p style="margin:16px 0 0;font-size:12px;color:#64748b">You get this summary on weekday mornings only when something is waiting for you.</p>`);
   const text = [`Good morning ${first},`, "", ...sections.flatMap((s) => [s.title, ...s.lines.map((l) => `  - ${l}`), ""]),
     link ? `Open the portal: ${link}` : "", "", "You get this summary on weekday mornings only when something is waiting for you."].join("\n");
-  const total = sections.reduce((n, s) => n + (Number(s.title.match(/^\d+/)?.[0]) || 0), 0);
-  return { subject: total ? `${total} document${total === 1 ? "" : "s"} need your attention` : "Documents past their target time", html, text };
+  const docs = sections.filter((s) => !s.paper);
+  const total = docs.reduce((n, s) => n + (Number(s.title.match(/^\d+/)?.[0]) || 0), 0);
+  const subject = docs.length === sections.length
+    ? (total ? `${total} document${total === 1 ? "" : "s"} need your attention` : "Documents past their target time")
+    : docs.length ? "What needs your attention today" : "Formative assessments: what needs your attention";
+  return { subject, html, text };
 }
 
 Deno.serve(async (req) => {
@@ -208,12 +234,14 @@ Deno.serve(async (req) => {
     const targets = new Map<string, number>((sla || []).map((s: { stage: string; document_type: string | null; target_hours: number }) => [`${s.stage}|${s.document_type ?? ""}`, Number(s.target_hours)]));
     const people = await loadPeople(db);
     const digests = buildDigests(docs, people, targets, since);
+    for (const d of digests) d.sections.push(...await formativeSections(db, d.person));
+    const waiting = digests.filter((d) => d.sections.length);
 
     if (body.preview) {
       return json({
         configured: mailConfigured(),
         // The demo admin sees demo people only.
-        recipients: digests.filter(({ person }) => !caller?.demo || isDemoDept(person.department)).map(({ person, sections }) => ({
+        recipients: waiting.filter(({ person }) => !caller?.demo || isDemoDept(person.department)).map(({ person, sections }) => ({
           name: person.name, email: person.email, demo: isDemoDept(person.department),
           subject: render(person, sections).subject, sections,
         })),
@@ -221,7 +249,7 @@ Deno.serve(async (req) => {
     }
 
     const results: { email: string; ok: boolean; skipped?: string; error?: string }[] = [];
-    for (const { person, sections } of digests) {
+    for (const { person, sections } of waiting) {
       if (isDemoDept(person.department)) { results.push({ email: person.email, ok: false, skipped: "demo account" }); continue; }
       const m = render(person, sections);
       results.push({ email: person.email, ...(await sendMail({ to: person.email, ...m })) });

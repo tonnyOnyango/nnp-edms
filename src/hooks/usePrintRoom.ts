@@ -3,6 +3,7 @@ import { supabase } from '@/integrations/supabase/client';
 import type { TimetableMode } from '@/hooks/useAssessment';
 import type { Timetable } from '@/hooks/useEndorsement';
 import type { AssessmentCategory, PaperKind } from '@/lib/assessment';
+import { sendAssessmentMail } from '@/hooks/useSittings';
 
 // The print-room functions are newer than the generated types, hence the cast.
 const db = supabase as unknown as { from: (t: string) => any; rpc: (f: string, a?: object) => any }; // eslint-disable-line @typescript-eslint/no-explicit-any
@@ -95,6 +96,8 @@ export const useSetPaperDates = () => usePrintAction(async ({ ids, date }: { ids
 export const useRecordPrinting = () => usePrintAction(async ({ ids, location, reprintReason }: { ids: string[]; location?: string; reprintReason?: string }) => {
   const { data, error } = await db.rpc('record_paper_printing', { p_tool_ids: ids, p_location: location || null, p_reprint_reason: reprintReason || null });
   err(error);
+  // First printings queue a "ready for collection" email to each trainer.
+  if (!reprintReason) sendAssessmentMail();
   return data as { done: number; skipped: { tool: string; reason: string }[] };
 });
 

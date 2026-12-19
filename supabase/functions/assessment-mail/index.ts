@@ -1,6 +1,7 @@
 // Sends the validation emails queued in assessment_mail_outbox:
 //   RETURNED: one email per returned paper (decision, comments, action plan, due date)
 //   PASSED:   one summary of the papers that passed and went to the HOD
+//   PRINTED:  the paper is printed, sealed and stored: when and where to collect it
 // Called by the app after a sitting is finalised or minor corrections are
 // checked (any signed-in user may ask: it only sends what is queued). An email
 // that failed is tried again on later calls, up to five times.
@@ -16,7 +17,7 @@ const json = (p: unknown, s = 200) => new Response(JSON.stringify(p), { status: 
 const MAX_ATTEMPTS = 5;
 
 type Paper = { tool: string; unit_code: string; unit_name: string | null; class_code: string };
-type Row = { id: string; to_user: string; kind: "RETURNED" | "PASSED"; payload: Record<string, any>; attempts: number }; // deno-lint-ignore-line no-explicit-any
+type Row = { id: string; to_user: string; kind: "RETURNED" | "PASSED" | "PRINTED"; payload: Record<string, any>; attempts: number }; // deno-lint-ignore-line no-explicit-any
 
 const day = (iso: string | null | undefined) =>
   iso ? new Date(`${String(iso).slice(0, 10)}T00:00:00Z`).toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric", timeZone: "UTC" }) : "";
@@ -50,6 +51,22 @@ ${actions.length ? `<p style="margin-bottom:0"><b>Action plan</b></p>${list(acti
       ...(comments.length ? ["", p.again ? "Still to correct:" : "Comments:", ...comments.map((c) => `- ${c}`)] : []),
       ...(actions.length ? ["", "Action plan:", ...actions.map((a, i) => `${i + 1}. ${a}`)] : []),
       "", next, link].join("\n");
+    return { subject: `${title}: ${p.unit_code}`, html, text };
+  }
+  if (row.kind === "PRINTED") {
+    const paper = paperLine(p as Paper);
+    const office = String(p.office || "Assessment Officer");
+    const when = p.administer_on
+      ? new Date(`${String(p.administer_on).slice(0, 10)}T00:00:00Z`).toLocaleDateString("en-GB", { weekday: "long", day: "numeric", month: "long", year: "numeric", timeZone: "UTC" })
+      : "";
+    const title = `${p.tool} printed and ready for collection`;
+    const collect = `Collect it from the ${office}${p.location ? ` (stored: ${p.location})` : ""} on the day of the assessment${when ? `, ${when}` : ""}.`;
+    const html = layout(title, `${hello}
+<p><b>${esc(paper)}</b> has been printed, sealed and stored by the ${esc(office)}.</p>
+<p>${esc(collect)}</p>
+<p>When it is handed to you, confirm in the portal that you received it.</p>${button}`);
+    const text = [`Dear ${name || "colleague"},`, "", `${paper} has been printed, sealed and stored by the ${office}.`, "", collect,
+      "When it is handed to you, confirm that you received it.", link].join("\n");
     return { subject: `${title}: ${p.unit_code}`, html, text };
   }
   const papers: Paper[] = Array.isArray(p.papers) ? p.papers : [];

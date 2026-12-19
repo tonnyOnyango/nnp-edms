@@ -135,6 +135,15 @@ export default function Endorse() {
   );
 }
 
+/** "6 papers · 2 needed corrections (3 rounds)": how often papers went back before passing. */
+function corrections(list: EndorsePaper[]) {
+  const corrected = list.filter((p) => (p.correction_round || 0) > 0);
+  const rounds = corrected.reduce((n, p) => n + (p.correction_round || 0), 0);
+  const papers = `${list.length} paper${list.length === 1 ? '' : 's'} past validation`;
+  if (!corrected.length) return `${papers} · none needed corrections`;
+  return `${papers} · ${corrected.length} needed corrections (${rounds} round${rounds === 1 ? '' : 's'})`;
+}
+
 function DepartmentCard({ d, papers, year, term, mode, selected, onToggle, onSendBack, endorser, hodVerb }: {
   d: EndorseDepartment; papers: EndorsePaper[]; year: number; term: string; mode: 'OFF' | 'OPTIONAL' | 'MANDATORY';
   selected: Set<string>; onToggle: (id: string, on: boolean) => void; onSendBack: (p: EndorsePaper) => void; endorser: boolean; hodVerb: string;
@@ -160,7 +169,10 @@ function DepartmentCard({ d, papers, year, term, mode, selected, onToggle, onSen
     <Card>
       <CardContent className="space-y-3 p-4">
         <div className="flex flex-wrap items-center justify-between gap-2">
-          <p className="font-semibold">{d.department}</p>
+          <div>
+            <p className="font-semibold">{d.department}</p>
+            <p className="text-xs text-muted-foreground">{corrections(d.papers)}</p>
+          </div>
           {mine.length > 0 && (
             <label className="flex items-center gap-2 text-sm">
               <Checkbox checked={allOn} onCheckedChange={(v) => mine.forEach((p) => onToggle(p.id, !!v))} aria-label={`Select all waiting in ${d.department}`} />
