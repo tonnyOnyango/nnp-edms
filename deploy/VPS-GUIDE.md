@@ -284,17 +284,23 @@ change). Steps 1-6 are **[done]**; 7-9 are **[to do]**.
    is off; if it is ever turned on, its redirect is
    `https://adams-api.<domain>/auth/v1/callback` in Google Cloud.)
 
-### Publishing a new version
+### Publishing a new version (both copies)
 
-From the campus server, after the usual checks and `git push`:
+From 19 Dec 2026 the online VPS is the live ADAMS (real data) and the
+campus server is the development and test copy. There is one code branch
+(`campus`); both copies always run the same code, each with its own data.
 
-1. Portal only: `deploy/vps/publish-vps.sh`.
-2. With database changes or functions: copy the code
-   (`git archive HEAD | ssh root@<vps> 'tar -x -C /opt/nnp-edms'`), then on
-   the VPS `deploy/apply-migrations.sh /opt/supabase`,
-   `deploy/sync-functions.sh /opt/supabase` and
-   `cd /opt/supabase && docker compose up -d --force-recreate functions`,
-   then step 1.
+1. Make and check the change on campus (the test copy), commit, `git push`.
+2. `deploy/release.sh` (on campus, in `/opt/nnp-edms`):
+   - online: backs up the database, copies the code, applies new
+     migrations, updates the functions if they changed, publishes the portal;
+   - campus: publishes the portal and prints the three `sudo` commands to
+     run when the release has database or function changes.
+   `--vps` or `--campus` releases to one copy only.
+3. The version running online is in `/opt/nnp-edms/.adams-version` on the VPS.
+
+Data never moves by itself between the copies. To refresh the campus test
+copy with live data, repeat the copy in step 7 the other way round.
 
 ### Useful commands (VPS, as root)
 
