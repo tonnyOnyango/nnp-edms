@@ -58,6 +58,7 @@ import PackReviews from "./pages/iqa/PackReviews";
 import PackCapacity from "./pages/iqa/PackCapacity";
 import BulkAssign from "./pages/iqa/BulkAssign";
 import NotFound from "./pages/NotFound";
+import ScanPaper from "./pages/assessments/ScanPaper";
 import { Loader2 } from "lucide-react";
 
 /** The audit log's old address, with its filters (e.g. ?denied=1). */
@@ -70,6 +71,7 @@ const queryClient = new QueryClient();
 
 function ProtectedRoutes() {
   const { user, currentUser, loading } = useAuth();
+  const location = useLocation();
 
   if (loading) {
     return (
@@ -80,6 +82,8 @@ function ProtectedRoutes() {
   }
 
   if (!user) {
+    // A scanned label comes back to its paper after signing in.
+    if (location.pathname.startsWith('/p/')) sessionStorage.setItem('adams.after-login', location.pathname);
     return <Navigate to="/auth" replace />;
   }
 
@@ -144,6 +148,7 @@ function ProtectedRoutes() {
         <Route path="/assessments/print-room" element={<PrintRoom />} />
         <Route path="/assessments/received" element={<Received />} />
         <Route path="/assessments/timetables" element={<Timetables />} />
+        <Route path="/p/:code" element={<ScanPaper />} />
         <Route path="/reports" element={<Reports />} />
         <Route path="/profile" element={<ProfileSettings />} />
         <Route path="/notifications" element={<Notifications />} />

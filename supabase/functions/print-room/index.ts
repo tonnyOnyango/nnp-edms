@@ -1,10 +1,9 @@
 // The Assessment Officer's printing papers (PDF), for papers chosen in the print room:
 //   kind "list":  what to print, paper by paper, with copies, pages and sheets,
 //                 so the printing can be planned against the paper in stock;
-//   kind "cards": one issue card per paper (two to an A4 page, to cut and staple
-//                 to the sealed envelope), with the paper's code and a QR code
-//                 that opens it in the print room, and lines for the signatures
-//                 when it is printed and sealed, and when it is collected.
+//   kind "labels": one envelope label per paper on plain A4 (1, 2 or 4 to a
+//                 page), with the paper's code and a QR code scanned in the app,
+//                 "open only in front of the candidates", and sealed by / date.
 // Who may have them is decided by print_room_papers() (the Assessment Officer
 // or the administrator), called as the signed-in user.
 
@@ -13,6 +12,7 @@ import { createClient } from "npm:@supabase/supabase-js@2.95.0";
 import { PDFDocument, StandardFonts, rgb, type PDFFont, type PDFPage } from "npm:pdf-lib@1.17.1";
 import qrcode from "npm:qrcode-generator@1.4.4";
 import { SYSTEM_SHORT } from "../_shared/systemName.ts";
+import { institutionLogoJpeg } from "../_shared/brandLogo.ts";
 
 const INSTITUTION_NAME = Deno.env.get("INSTITUTION_NAME") || "The Nyamira National Polytechnic";
 const json = (p: unknown, s = 200) => new Response(JSON.stringify(p), { status: s, headers: { ...corsHeaders, "Content-Type": "application/json" } });
@@ -28,7 +28,7 @@ interface Paper {
   id: string; label: string; category: string; end_of_session: boolean; unit_code: string; unit_name: string | null;
   class_code: string; level: number | null; department: string; session_year: number; session_term: string;
   candidates: number; special_printing: boolean; printing_notes: string | null; trainer: string | null;
-  administer_on: string | null; issue_code: string | null; stored_at: string | null; stored_by_name: string | null;
+  administer_on: string | null; slot: string | null; section: string | null; round: number | null; issue_code: string | null; stored_at: string | null; stored_by_name: string | null;
   store_location: string | null; files: File[] | null;
 }
 
@@ -75,85 +75,103 @@ function drawQr(page: PDFPage, text: string, x: number, y: number, size: number)
   }
 }
 
-async function cards(papers: Paper[], origin: string, officer: string) {
+const ROUND = (p: Paper) => (p.end_of_session ? "End of Training Session" : p.round ? `Formative ${p.round}` : "");
+const PER_PAGE = [1, 2, 4] as const;
+type PerPage = typeof PER_PAGE[number];
+
+/**
+ * Envelope labels on plain A4: one to a page (landscape, nothing to cut), two
+ * (portrait, one cut) or four (landscape, two cuts). Each says what is in the
+ * envelope, when it is given, that it is opened only in front of the
+ * candidates, and has the paper's code and QR code (scanned in the app).
+ */
+async function labels(papers: Paper[], origin: string, perPage: PerPage) {
   const pdf = await PDFDocument.create();
   const reg = await pdf.embedFont(StandardFonts.Helvetica), bold = await pdf.embedFont(StandardFonts.HelveticaBold);
-  const oblique = await pdf.embedFont(StandardFonts.HelveticaOblique);
+  const landscape = perPage !== 2;
+  const PW = landscape ? H : W, PH = landscape ? W : H, G = 18;
+  const cols = perPage === 4 ? 2 : 1, rows = perPage === 1 ? 1 : 2;
+  const bw = (PW - 2 * M - (cols - 1) * G) / cols, bh = (PH - 2 * M - (rows - 1) * G) / rows;
+  const s = Math.min(bw / 523, bh / 370);
+  let logo: Awaited<ReturnType<typeof pdf.embedJpg>> | null = null;
+  try { logo = await pdf.embedJpg(institutionLogoJpeg()); } catch { /* no logo */ }
   let page!: PDFPage;
   papers.forEach((p, i) => {
-    if (i % 2 === 0) page = pdf.addPage([W, H]);
-    const top = i % 2 === 0 ? H - M : H / 2 - M / 2;
-    if (i % 2 === 1) {
-      // Cut line between the two cards.
-      for (let x = M; x < W - M; x += 8) page.drawLine({ start: { x, y: H / 2 + 6 }, end: { x: x + 4, y: H / 2 + 6 }, thickness: 0.5, color: LINE });
+    const k = i % perPage;
+    if (k === 0) {
+      page = pdf.addPage([PW, PH]);
+      // Cut lines between labels.
+      const dash = (x1: number, y1: number, x2: number, y2: number) => {
+        const len = Math.hypot(x2 - x1, y2 - y1), n = Math.floor(len / 8);
+        for (let j = 0; j < n; j++) {
+          const a = j / n, b = (j + 0.5) / n;
+          page.drawLine({ start: { x: x1 + (x2 - x1) * a, y: y1 + (y2 - y1) * a }, end: { x: x1 + (x2 - x1) * b, y: y1 + (y2 - y1) * b }, thickness: 0.5, color: LINE });
+        }
+      };
+      if (rows === 2) dash(M, PH / 2, PW - M, PH / 2);
+      if (cols === 2) dash(PW / 2, M, PW / 2, PH - M);
     }
-    const bottom = top - (H / 2 - M * 1.25);
-    page.drawRectangle({ x: M, y: bottom, width: W - 2 * M, height: top - bottom, borderColor: INK, borderWidth: 1 });
-    const L = M + 14, R = W - M - 14;
-    let y = top - 22;
-    const text = (t: string, x: number, size: number, font = reg, color = INK) => page.drawText(clean(t), { x, y, size, font, color });
+    const bx = M + (k % cols) * (bw + G), by = PH - M - (Math.floor(k / cols) + 1) * bh - Math.floor(k / cols) * G;
+    page.drawRectangle({ x: bx, y: by, width: bw, height: bh, borderColor: INK, borderWidth: 1.2 });
+    const pad = 14 * s, L = bx + pad, R = bx + bw - pad, top = by + bh;
+    const qr = 112 * s;
+    const leftW = R - L - qr - 14 * s;
+    let y = top - pad;
+    let indent = 0;
+    const line = (t: string, size: number, font = reg, color = INK, width = leftW, gap = 1.35) => {
+      y -= size * s;
+      page.drawText(fit(t, font, size * s, width - indent), { x: L + indent, y, size: size * s, font, color });
+      y -= size * s * (gap - 1);
+    };
 
-    // Heading and code, QR on the right.
-    const qrSize = 92;
-    text(INSTITUTION_NAME.toUpperCase(), L, 10.5, bold);
-    y -= 14; text("FORMATIVE ASSESSMENT ISSUE CARD", L, 10, bold, HEAD);
-    y -= 13; text(`${TERM[p.session_term] || p.session_term} ${p.session_year} · ${p.department}`, L, 8.5, reg, MUTED);
+    // The institution's logo, with its name and the heading beside it.
+    if (logo) {
+      const lh = 46 * s, lw = (logo.width / logo.height) * lh;
+      page.drawImage(logo, { x: L, y: top - pad - lh, width: lw, height: lh });
+      indent = lw + 10 * s;
+    }
+    line(INSTITUTION_NAME.toUpperCase(), 10.5, bold);
+    line("FORMATIVE ASSESSMENT · SEALED PAPER", 12.5, bold, HEAD);
+    line(`${TERM[p.session_term] || p.session_term} ${p.session_year} · ${p.department}`, 8.5, reg, MUTED, leftW, 1.9);
+    indent = 0;
+    if (logo) y = Math.min(y, top - pad - 46 * s - 8 * s);
     if (p.issue_code) {
-      drawQr(page, `${origin}/assessments/print-room?code=${encodeURIComponent(p.issue_code)}`, R - qrSize, top - 14 - qrSize, qrSize);
-      const cw = bold.widthOfTextAtSize(p.issue_code, 12);
-      page.drawText(p.issue_code, { x: R - qrSize / 2 - cw / 2, y: top - 30 - qrSize, size: 12, font: bold, color: INK });
+      drawQr(page, `${origin}/p/${encodeURIComponent(p.issue_code)}`, R - qr, top - pad - qr, qr);
+      const cs = 13 * s, cw = bold.widthOfTextAtSize(p.issue_code, cs);
+      page.drawText(p.issue_code, { x: R - qr / 2 - cw / 2, y: top - pad - qr - cs - 2 * s, size: cs, font: bold, color: INK });
+      const hint = "Scan in the app", hs = 7 * s;
+      page.drawText(hint, { x: R - qr / 2 - reg.widthOfTextAtSize(hint, hs) / 2, y: top - pad - qr - cs - hs - 6 * s, size: hs, font: reg, color: MUTED });
     }
+    line([p.label, ROUND(p)].filter(Boolean).join(" · "), 17, bold, INK, leftW, 1.3);
+    line(p.unit_code, 12.5, bold);
+    if (p.unit_name) for (const t of wrap(p.unit_name, reg, 10 * s, leftW).slice(0, 2)) line(t, 10, reg, INK, leftW, 1.25);
+    y -= 3 * s;
+    line(`Class ${p.class_code}${p.section ? ` · Section ${p.section}` : ""} · ${p.candidates} candidates`, 10.5);
+    line(`Trainer: ${p.trainer || ""}`, 10.5, reg, INK, leftW, 1.6);
+    line(p.administer_on ? `${day(p.administer_on, true)}${p.slot ? ` · ${p.slot}` : ""}` : "Day: see the department timetable",
+      12, p.administer_on ? bold : reg, p.administer_on ? INK : MUTED, R - L, 1.7);
 
-    // What the paper is.
-    y -= 22;
-    const width = R - qrSize - 12 - L;
-    const row = (label: string, value: string, strong = false) => {
-      page.drawText(clean(label), { x: L, y, size: 8.5, font: reg, color: MUTED });
-      page.drawText(fit(value, strong ? bold : reg, 9.5, width - 92), { x: L + 92, y, size: 9.5, font: strong ? bold : reg, color: INK });
-      y -= 13.5;
-    };
-    row("Paper", `${p.label} · ${CATEGORY[p.category] || p.category}${p.end_of_session ? " · End of Training Session" : ""}`, true);
-    row("Unit", `${p.unit_code}${p.unit_name ? ` - ${p.unit_name}` : ""}`);
-    row("Class", `${p.class_code}${p.level ? ` · Level ${p.level}` : ""} · ${p.candidates} candidates`);
-    row("Trainer (assessor)", p.trainer || "");
-    row("Assessment date", p.administer_on ? day(p.administer_on, true) : "See the department timetable");
-
-    // What is in the envelope.
-    y -= 4;
-    page.drawText("IN THE ENVELOPE", { x: L, y, size: 8, font: bold, color: HEAD });
-    y -= 12;
+    line("IN THE ENVELOPE", 8, bold, HEAD, R - L, 1.5);
     for (const f of p.files || []) {
-      page.drawText(clean(`${PAPER[f.kind] || f.kind}: ${f.copies} ${f.copies === 1 ? "copy" : "copies"}${f.pages ? ` x ${f.pages} ${f.pages === 1 ? "page" : "pages"}` : ""}`),
-        { x: L + 6, y, size: 9, font: reg, color: INK });
-      y -= 12;
+      line(`${PAPER[f.kind] || f.kind}: ${f.copies} ${f.copies === 1 ? "copy" : "copies"}${f.pages ? ` x ${f.pages} ${f.pages === 1 ? "page" : "pages"}` : ""}`, 9.5, reg, INK, R - L, 1.3);
     }
-    if (p.special_printing) {
-      for (const line of wrap(`Special printing: ${p.printing_notes || ""}`, bold, 8.5, R - L).slice(0, 2)) {
-        page.drawText(line, { x: L + 6, y, size: 8.5, font: bold, color: WARN }); y -= 11;
-      }
-    }
+    if (p.special_printing) for (const t of wrap(`Special printing: ${p.printing_notes || ""}`, bold, 8.5 * s, R - L).slice(0, 2)) line(t, 8.5, bold, WARN, R - L, 1.25);
 
-    // Signatures.
-    y -= 6;
-    const sign = (title: string, cols: [string, string | null, number][]) => {
-      page.drawText(clean(title), { x: L, y, size: 8, font: bold, color: HEAD });
-      y -= 22;
-      let x = L;
-      for (const [label, value, w] of cols) {
-        const width = (R - L) * w - 8;
-        if (value) page.drawText(fit(value, reg, 9, width), { x, y: y + 3, size: 9, font: reg, color: INK });
-        page.drawLine({ start: { x, y }, end: { x: x + width, y }, thickness: 0.6, color: LINE });
-        page.drawText(clean(label), { x, y: y - 9, size: 7, font: reg, color: MUTED });
-        x += (R - L) * w;
-      }
-      y -= 26;
+    // Bottom: the instruction, then sealed by and date.
+    const sy = by + pad + 4 * s;
+    const sign = (label: string, x: number, w: number, value?: string | null) => {
+      if (value) page.drawText(fit(value, reg, 9 * s, w - 6 * s), { x, y: sy + 11 * s, size: 9 * s, font: reg, color: INK });
+      page.drawLine({ start: { x, y: sy + 8 * s }, end: { x: x + w - 6 * s, y: sy + 8 * s }, thickness: 0.6, color: LINE });
+      page.drawText(label, { x, y: sy, size: 7 * s, font: reg, color: MUTED });
     };
-    sign("PRINTED, SEALED AND STORED", [["Name", p.stored_by_name, 0.4], ["Date", p.stored_at ? day(p.stored_at) : null, 0.25], ["Signature", null, 0.35]]);
-    sign(`ISSUED ON THE DAY BY THE ${officer.toUpperCase()}`, [["Collected by (name)", null, 0.4], ["Date and time", null, 0.25], ["Signature", null, 0.35]]);
-    sign("", [["Issued by (name)", null, 0.4], ["Store", p.store_location, 0.25], ["Signature", null, 0.35]]);
-
-    page.drawText(clean("Keep sealed. Open in front of the candidates, immediately before the assessment."),
-      { x: L, y: bottom + 9, size: 8, font: oblique, color: MUTED });
+    sign("Sealed by (name)", L, (R - L) * 0.45, p.stored_by_name);
+    sign("Date", L + (R - L) * 0.45, (R - L) * 0.25, p.stored_at ? day(p.stored_at) : null);
+    sign("Signature", L + (R - L) * 0.7, (R - L) * 0.3);
+    const wy = sy + 30 * s, wh = 34 * s;
+    page.drawRectangle({ x: L, y: wy, width: R - L, height: wh, color: rgb(1, 0.95, 0.85), borderColor: WARN, borderWidth: 0.8 });
+    const w1 = "OPEN ONLY IN FRONT OF THE CANDIDATES", w2 = "immediately before the assessment begins";
+    page.drawText(w1, { x: L + (R - L) / 2 - bold.widthOfTextAtSize(w1, 12 * s) / 2, y: wy + wh - 15 * s, size: 12 * s, font: bold, color: WARN });
+    page.drawText(w2, { x: L + (R - L) / 2 - reg.widthOfTextAtSize(w2, 8.5 * s) / 2, y: wy + 7 * s, size: 8.5 * s, font: reg, color: WARN });
   });
   return pdf;
 }
@@ -201,7 +219,7 @@ async function list(papers: Paper[]) {
     need(h);
     page.drawRectangle({ x: X(0) + 4, y: y - 13, width: 8, height: 8, borderColor: INK, borderWidth: 0.7 });
     wrapped[0].forEach((l, j) => page.drawText(l, { x: X(1) + 3, y: y - 11 - j * 10.5, size: 8, font: j === 0 ? bold : reg, color: INK }));
-    page.drawText(clean(p.administer_on ? day(p.administer_on) : "Timetable"), { x: X(2) + 3, y: y - 11, size: 8, font: reg, color: p.administer_on ? INK : MUTED });
+    page.drawText(fit(p.administer_on ? `${day(p.administer_on)}${p.slot ? ` ${p.slot.replace(/ \(.*\)$/, "")}` : ""}` : "Timetable", reg, 8, cols[2].w * (W - 2 * M) - 6), { x: X(2) + 3, y: y - 11, size: 8, font: reg, color: p.administer_on ? INK : MUTED });
     wrapped[1].forEach((l, j) => page.drawText(l, { x: X(3) + 3, y: y - 11 - j * 10.5, size: 8, font: l.startsWith("Special") ? bold : reg, color: l.startsWith("Special") ? WARN : INK }));
     const s = sheetsOf(p);
     page.drawText(s === null ? "?" : String(s), { x: X(4) + 3, y: y - 11, size: 8, font: bold, color: INK });
@@ -223,9 +241,11 @@ Deno.serve(async (req) => {
     const auth = req.headers.get("Authorization");
     if (!auth) return json({ error: "Sign in first." }, 401);
     const body = await req.json().catch(() => ({}));
-    const kind = body?.kind;
+    // "cards" (the old issue cards) now means labels, two to a page.
+    const kind = body?.kind === "cards" ? "labels" : body?.kind;
+    const perPage: PerPage = PER_PAGE.includes(Number(body?.per_page) as PerPage) ? Number(body?.per_page) as PerPage : body?.kind === "cards" ? 2 : 1;
     const ids = Array.isArray(body?.ids) ? body.ids.filter((x: unknown) => typeof x === "string").slice(0, 300) : [];
-    if ((kind !== "cards" && kind !== "list") || !ids.length) return json({ error: "Choose the papers first." }, 400);
+    if ((kind !== "labels" && kind !== "list") || !ids.length) return json({ error: "Choose the papers first." }, 400);
     let origin = "";
     try { const u = new URL(String(body?.origin || "")); if (u.protocol === "http:" || u.protocol === "https:") origin = u.origin; } catch { /* none */ }
 
@@ -236,15 +256,12 @@ Deno.serve(async (req) => {
     const ORDER = ["CANDIDATE_TOOL", "ASSESSOR_GUIDE", "CHECKLIST"];
     const papers = ((data || []) as Paper[]).map((p) => ({ ...p, files: (p.files || []).sort((a, b) => ORDER.indexOf(a.kind) - ORDER.indexOf(b.kind)) }));
     if (!papers.length) return json({ error: "None of those papers is in the print room." }, 404);
-    const { data: settings } = await user.from("assessment_settings").select("wording").eq("id", 1).maybeSingle();
-    const officer = String(settings?.wording?.AO?.office || "").trim() || "Assessment Officer";
-
-    const pdf = kind === "cards" ? await cards(papers, origin, officer) : await list(papers);
-    pdf.setTitle(kind === "cards" ? "Issue cards" : "Print list");
+    const pdf = kind === "labels" ? await labels(papers, origin, perPage) : await list(papers);
+    pdf.setTitle(kind === "labels" ? "Envelope labels" : "Print list");
     pdf.setProducer(SYSTEM_SHORT);
     const bytes = await pdf.save();
     return new Response(bytes, { headers: { ...corsHeaders, "Content-Type": "application/pdf",
-      "Content-Disposition": `attachment; filename="${kind === "cards" ? "issue-cards" : "print-list"}.pdf"` } });
+      "Content-Disposition": `attachment; filename="${kind === "labels" ? "envelope-labels" : "print-list"}.pdf"` } });
   } catch (e) {
     return json({ error: e instanceof Error ? e.message : String(e) }, 500);
   }

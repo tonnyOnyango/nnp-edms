@@ -6,7 +6,7 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { supabase } from '@/integrations/supabase/client';
 import { useAuth } from '@/contexts/AuthContext';
-import type { TimetableMode } from '@/hooks/useAssessment';
+import type { DaySlot, TimetableMode } from '@/hooks/useAssessment';
 import { TIMETABLES } from '@/hooks/useEndorsement';
 import { sendAssessmentMail } from '@/hooks/useSittings';
 
@@ -159,4 +159,74 @@ export async function downloadStored(path: string, name: string) {
   const { data, error } = await supabase.storage.from(TIMETABLES).createSignedUrl(path, 300, { download: name });
   if (error || !data?.signedUrl) throw new Error(error?.message || 'Could not get the file.');
   window.location.assign(data.signedUrl);
+}
+
+/** The day's slots (Assessment Officer or system admin). */
+export function useSetSlots() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: async (slots: DaySlot[]) => {
+      const { error } = await db.rpc('set_assessment_slots', { p_slots: slots });
+      if (error) throw new Error(error.message);
+    },
+    onSuccess: () => { void qc.invalidateQueries({ queryKey: ['assessment-settings'] }); invalidate(qc); },
+  });
+}
+
+export interface PlanPaper {
+  id: string; label: string; category: string; end_of_session: boolean; unit_code: string; unit_name: string | null;
+  class_code: string; section: string | null; candidates: number; trainer_id: string; trainer: string | null;
+  status: string; print_status: 'STORED' | 'ISSUED' | null;
+  administer_on: string | null; administer_slot: number | null; planned_at: string | null;
+}
+export interface RoundPlan {
+  department: string;
+  round: Round & { title: string };
+  slots: DaySlot[];
+  is_officer: boolean;
+  timetable: { storage_path: string; file_name: string; uploaded_at: string; uploaded_by: string | null; generated: boolean } | null;
+  papers: PlanPaper[];
+}
+
+/** One department's papers for one round, to give each a day and slot. */
+export function useRoundPlan(a: { department: string; year: number; term: string; round: number } | null) {
+  return useQuery({
+    queryKey: ['round-plan', a?.department, a?.year, a?.term, a?.round],
+    enabled: !!a,
+    queryFn: async (): Promise<RoundPlan> => {
+      const { data, error } = await db.rpc('department_round_plan', { p_department: a!.department, p_year: a!.year, p_term: a!.term, p_round: a!.round });
+      if (error) throw new Error(error.message);
+      return data as RoundPlan;
+    },
+  });
+}
+
+/** The department timetable made from the plan: shown (save false) or stored as the round's timetable. */
+export async function makeTimetable(a: { department: string; year: number; term: string; round: number; save: boolean }) {
+  const { data: s } = await supabase.auth.getSession();
+  const res = await fetch(`${import.meta.env.VITE_SUPABASE_URL}/functions/v1/formative-timetable`, {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+      apikey: import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY,
+      Authorization: `Bearer ${s.session?.access_token ?? ''}`,
+    },
+    body: JSON.stringify(a),
+  });
+  if (!res.ok) {
+    const body = await res.json().catch(() => ({}));
+    throw new Error(body.error || `Could not make the timetable (${res.status}).`);
+  }
+  if (!a.save) return { pdf: await res.blob() };
+  if (a.save) sendAssessmentMail();
+  return (await res.json()) as { ok: true; file_name: string; papers: number; without_day: number };
+}
+
+export function useMakeTimetable() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (a: { department: string; year: number; term: string; round: number }) =>
+      makeTimetable({ ...a, save: true }) as Promise<{ ok: true; file_name: string; papers: number; without_day: number }>,
+    onSuccess: () => { invalidate(qc); void qc.invalidateQueries({ queryKey: ['round-plan'] }); },
+  });
 }

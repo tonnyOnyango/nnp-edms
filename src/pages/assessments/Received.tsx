@@ -25,7 +25,7 @@ export default function Received() {
         <>
           {waiting.length > 0 && (
             <p className="rounded-md border border-amber-400 bg-amber-50 p-3 text-sm dark:bg-amber-950/30">
-              Confirm each paper you received, as well as signing its issue card. Keep it sealed until you are in front of the candidates.
+              Confirm each paper you received, as well as signing the department's issue register. Keep it sealed until you are in front of the candidates.
             </p>
           )}
           <Card>

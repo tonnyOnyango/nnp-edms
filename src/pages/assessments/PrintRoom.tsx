@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import {
   AlertTriangle, Archive, CalendarDays, CalendarRange, CheckCircle2, Clock, FileDown, FileText, History, Loader2, PackageCheck,
-  Printer, RotateCcw, Search, Send, Ticket, UserRound, X,
+  Printer, RotateCcw, Search, Send, Tag, UserRound, X,
 } from 'lucide-react';
 import { PageHeader } from '@/components/common/PageHeader';
 import { Card, CardContent } from '@/components/ui/card';
@@ -20,15 +20,17 @@ import { toast } from '@/hooks/use-toast';
 import { cn } from '@/lib/utils';
 import { useAuth } from '@/contexts/AuthContext';
 import { useCurrentSession } from '@/hooks/useAcademicSession';
-import { useWording } from '@/hooks/useAssessment';
+import { slotLabel, useAssessmentSettings, useWording, DEFAULT_SLOTS } from '@/hooks/useAssessment';
 import { downloadStored, roundDates, roundTitle } from '@/hooks/useFormativeSchedule';
 import { CorrectionBadge } from '@/components/assessment/CorrectionBadge';
 import { ValidationReportButton } from '@/components/assessment/ValidationReportButton';
 import { PaperFiles } from '@/components/assessment/PaperFiles';
 import {
-  downloadPrintPdf, logPaperDownload, sheetsOf, useIssuePaper, usePrintLog, usePrintRoom, useRecordPrinting, useSetPaperDates,
-  useStandIns, useUndoIssue, type PrintDepartment, type PrintPaper,
+  fetchPrintPdf, logPaperDownload, printLabels, sheetsOf, useIssuePaper, usePlanDays, usePrintLog, usePrintRoom, useRecordPrinting,
+  useStandIns, useUndoIssue, type LabelsPerPage, type PrintDepartment, type PrintPaper,
 } from '@/hooks/usePrintRoom';
+import { PrintPack } from '@/components/assessment/PrintPack';
+import { getLabelsPerPage, printPdf, setLabelsPerPage } from '@/lib/printPdf';
 import { CATEGORY, END_OF_SESSION_LABEL } from '@/lib/assessment';
 import { sessionLabel, type SessionTerm } from '@/lib/sessions';
 
@@ -75,10 +77,12 @@ export default function PrintRoom() {
   const [round, setRound] = useState<RoundPick>('all');
   const [search, setSearch] = useState(code ?? '');
   const [selected, setSelected] = useState<Set<string>>(new Set());
-  const [busy, setBusy] = useState<'' | 'list' | 'cards'>('');
+  const [busy, setBusy] = useState<'' | 'list' | 'labels'>('');
+  const [perPage, setPerPage] = useState<LabelsPerPage>(getLabelsPerPage());
   const [dialog, setDialog] = useState<
     | { kind: 'store' | 'date'; ids: string[] }
     | { kind: 'reprint' | 'issue' | 'undo' | 'log'; paper: PrintPaper }
+    | { kind: 'pack'; papers: PrintPaper[] }
     | null>(null);
 
   const departments = useMemo(() => data?.departments ?? [], [data]);
@@ -103,11 +107,19 @@ export default function PrintRoom() {
   }, [code, all]);
 
   const toggle = (id: string, on: boolean) => setSelected((s) => { const n = new Set(s); if (on) n.add(id); else n.delete(id); return n; });
-  const pdf = async (kind: 'list' | 'cards', ids: string[]) => {
+  // The print list and envelope labels open in the browser's print window.
+  const pdf = async (kind: 'list' | 'labels', ids: string[], n: LabelsPerPage = perPage) => {
     setBusy(kind);
-    try { await downloadPrintPdf(kind, ids); }
-    catch (e) { toast({ title: 'Not made', description: errText(e), variant: 'destructive' }); }
+    try {
+      if (kind === 'labels') await printLabels(ids, n);
+      else await printPdf(await fetchPrintPdf('list', ids));
+    } catch (e) { toast({ title: 'Not made', description: errText(e), variant: 'destructive' }); }
     finally { setBusy(''); }
+  };
+  const pack = (ids: string[]) => {
+    const papers = all.filter((p) => ids.includes(p.id) && !p.print_status);
+    if (!papers.length) { toast({ title: 'Already printed', description: 'Use Reprint on a paper to print it again, with a reason.' }); return; }
+    setDialog({ kind: 'pack', papers });
   };
 
   if (!allowed) {
@@ -128,7 +140,7 @@ export default function PrintRoom() {
             <span className="flex items-start gap-2">
               <Printer className="mt-0.5 h-4 w-4 shrink-0" />
               {toPrint.length
-                ? <span><span className="font-medium">{plural(toPrint.length, 'paper')} to print</span> · about {sheetsToPrint} sheets. Print a round ahead, then seal each paper with its issue card and store it until its day on the department's timetable.</span>
+                ? <span><span className="font-medium">{plural(toPrint.length, 'paper')} to print</span> · about {sheetsToPrint} sheets. Print a round ahead: each paper, then its envelope label. Seal and store it until its day.</span>
                 : <span>Nothing waiting to be printed.</span>}
             </span>
             <div className="relative lg:w-72">
@@ -170,8 +182,8 @@ export default function PrintRoom() {
           {!departments.length && <Card><CardContent className="p-6 text-sm text-muted-foreground">No approved papers yet this term.</CardContent></Card>}
           {departments.map((d) => (
             <DepartmentCard key={d.department} d={d} papers={d.papers.filter(shown)} round={round} selected={selected} onToggle={toggle}
-              onAction={(kind, paper) => (kind === 'store' ? setDialog({ kind, ids: [paper.id] }) : setDialog({ kind, paper }))}
-              onCard={(p) => void pdf('cards', [p.id])} />
+              onAction={(kind, paper) => (kind === 'store' ? setDialog({ kind, ids: [paper.id] }) : kind === 'print' ? pack([paper.id]) : setDialog({ kind, paper }))}
+              onCard={(p) => void pdf('labels', [p.id], 1)} />
           ))}
         </>
       )}
@@ -181,14 +193,21 @@ export default function PrintRoom() {
           <div className="flex max-w-full flex-wrap items-center justify-center gap-2 rounded-2xl border bg-background px-3 py-2 shadow-lg">
             <span className="text-sm">{selected.size} selected</span>
             <Button size="sm" variant="ghost" onClick={() => setSelected(new Set())}>Clear</Button>
+            <Button size="sm" onClick={() => pack([...selected])}><Printer className="mr-1 h-4 w-4" />Print papers</Button>
             <Button size="sm" variant="outline" disabled={!!busy} onClick={() => void pdf('list', [...selected])}>
               {busy === 'list' ? <Loader2 className="mr-1 h-4 w-4 animate-spin" /> : <FileText className="mr-1 h-4 w-4" />}Print list
             </Button>
-            <Button size="sm" variant="outline" disabled={!!busy} onClick={() => void pdf('cards', [...selected])}>
-              {busy === 'cards' ? <Loader2 className="mr-1 h-4 w-4 animate-spin" /> : <Ticket className="mr-1 h-4 w-4" />}Issue cards
-            </Button>
-            <Button size="sm" variant="outline" onClick={() => setDialog({ kind: 'date', ids: [...selected] })}><CalendarDays className="mr-1 h-4 w-4" />Set date</Button>
-            <Button size="sm" onClick={() => setDialog({ kind: 'store', ids: [...selected].filter((id) => !all.find((p) => p.id === id)?.print_status) })}>
+            <span className="inline-flex items-center overflow-hidden rounded-md border">
+              <Button size="sm" variant="ghost" className="rounded-none" disabled={!!busy} onClick={() => void pdf('labels', [...selected])}>
+                {busy === 'labels' ? <Loader2 className="mr-1 h-4 w-4 animate-spin" /> : <Tag className="mr-1 h-4 w-4" />}Labels
+              </Button>
+              <select className="h-9 border-l bg-background px-1.5 text-sm" value={perPage} aria-label="Labels on each A4 page"
+                onChange={(e) => { const n = Number(e.target.value) as LabelsPerPage; setPerPage(n); setLabelsPerPage(n); }}>
+                <option value={1}>1 a page</option><option value={2}>2 a page</option><option value={4}>4 a page</option>
+              </select>
+            </span>
+            <Button size="sm" variant="outline" onClick={() => setDialog({ kind: 'date', ids: [...selected] })}><CalendarDays className="mr-1 h-4 w-4" />Set day</Button>
+            <Button size="sm" variant="ghost" onClick={() => setDialog({ kind: 'store', ids: [...selected].filter((id) => !all.find((p) => p.id === id)?.print_status) })}>
               <PackageCheck className="mr-1 h-4 w-4" />Printed and stored
             </Button>
           </div>
@@ -201,20 +220,22 @@ export default function PrintRoom() {
       {dialog?.kind === 'issue' && <IssueDialog paper={dialog.paper} onClose={() => setDialog(null)} />}
       {dialog?.kind === 'undo' && <UndoDialog paper={dialog.paper} onClose={() => setDialog(null)} />}
       {dialog?.kind === 'log' && <LogDialog paper={dialog.paper} onClose={() => setDialog(null)} />}
+      {dialog?.kind === 'pack' && <PrintPack papers={dialog.papers} onClose={() => { setDialog(null); setSelected(new Set()); }} />}
     </div>
   );
 }
 
-type Action = 'store' | 'reprint' | 'issue' | 'undo' | 'log';
+type Action = 'store' | 'print' | 'reprint' | 'issue' | 'undo' | 'log';
 
 function DepartmentCard({ d, papers, round, selected, onToggle, onAction, onCard }: {
   d: PrintDepartment; papers: PrintPaper[]; round: RoundPick; selected: Set<string>; onToggle: (id: string, on: boolean) => void;
   onAction: (k: Action, p: PrintPaper) => void; onCard: (p: PrintPaper) => void;
 }) {
-  // Papers by assessment date; those without one last.
+  // Papers by assessment day (then slot); those without one last.
   const groups = useMemo(() => {
     const m = new Map<string, PrintPaper[]>();
     for (const p of papers) { const k = p.administer_on ?? ''; m.set(k, [...(m.get(k) ?? []), p]); }
+    for (const list of m.values()) list.sort((a, b) => (a.administer_slot ?? 99) - (b.administer_slot ?? 99));
     return [...m.entries()].sort(([a], [b]) => (a === '' ? 1 : b === '' ? -1 : a.localeCompare(b)));
   }, [papers]);
   const allOn = papers.length > 0 && papers.every((p) => selected.has(p.id));
@@ -244,7 +265,7 @@ function DepartmentCard({ d, papers, round, selected, onToggle, onAction, onCard
         {!papers.length ? <p className="text-sm text-muted-foreground">Nothing here in this view.</p> : groups.map(([date, list]) => (
           <div key={date || 'none'} className="space-y-1.5">
             <p className={cn('flex items-center gap-1.5 text-sm font-medium', date === today() && 'text-primary')}>
-              <CalendarDays className="h-4 w-4" />{date ? `${day(date, true)}${date === today() ? ' · today' : ''}` : 'No date yet: see the timetable'}
+              <CalendarDays className="h-4 w-4" />{date ? `${day(date, true)}${date === today() ? ' · today' : ''}` : 'No day yet: the HOD plans it on the timetables page'}
             </p>
             <ul className="divide-y rounded-md border">
               {list.map((p) => <PaperRow key={p.id} p={p} checked={selected.has(p.id)} onToggle={onToggle} onAction={onAction} onCard={onCard} />)}
@@ -259,11 +280,15 @@ function DepartmentCard({ d, papers, round, selected, onToggle, onAction, onCard
 function PaperRow({ p, checked, onToggle, onAction, onCard }: {
   p: PrintPaper; checked: boolean; onToggle: (id: string, on: boolean) => void; onAction: (k: Action, p: PrintPaper) => void; onCard: (p: PrintPaper) => void;
 }) {
-  const setDates = useSetPaperDates();
+  const plan = usePlanDays();
+  const { data: settings } = useAssessmentSettings();
+  const slots = settings?.slots?.length ? settings.slots : DEFAULT_SLOTS;
   const sheets = sheetsOf(p);
-  const setDate = async (v: string) => {
-    try { await setDates.mutateAsync({ ids: [p.id], date: v || null }); toast({ title: v ? `${p.label} set for ${day(v, true)}` : `${p.label}: date cleared`, description: v ? 'The trainer is told.' : undefined }); }
-    catch (e) { toast({ title: 'Date not set', description: errText(e), variant: 'destructive' }); }
+  const setDay = async (date: string | null, slot: number | null) => {
+    try {
+      await plan.mutateAsync([{ id: p.id, date, slot: date ? slot : null }]);
+      toast({ title: date ? `${p.label} set for ${day(date, true)}${slot ? `, ${slotLabel(slots, slot)}` : ''}` : `${p.label}: day cleared` });
+    } catch (e) { toast({ title: 'Day not set', description: errText(e), variant: 'destructive' }); }
   };
   return (
     <li className="flex gap-3 p-3 text-sm">
@@ -298,22 +323,28 @@ function PaperRow({ p, checked, onToggle, onAction, onCard }: {
         <div className="flex flex-wrap items-center gap-2">
           <StatusLine p={p} />
           {p.print_status !== 'ISSUED' && (
-            <label className="ml-auto flex items-center gap-1.5 text-muted-foreground">
-              <CalendarDays className="h-4 w-4" /><span className="sr-only sm:not-sr-only">Date</span>
-              <Input type="date" className="h-8 w-40" value={p.administer_on ?? ''} min={today()} disabled={setDates.isPending}
-                onChange={(e) => void setDate(e.target.value)} aria-label={`Assessment date of ${p.label} ${p.unit_code}`} />
-            </label>
+            <span className="ml-auto flex flex-wrap items-center gap-1.5 text-muted-foreground">
+              <CalendarDays className="h-4 w-4" /><span className="sr-only sm:not-sr-only">Day</span>
+              <Input type="date" className="h-8 w-40" value={p.administer_on ?? ''} min={today()} disabled={plan.isPending}
+                onChange={(e) => void setDay(e.target.value || null, p.administer_slot)} aria-label={`Assessment day of ${p.label} ${p.unit_code}`} />
+              <select className="h-8 rounded-md border bg-background px-1.5 text-sm text-foreground disabled:opacity-60" value={p.administer_slot ?? ''}
+                disabled={plan.isPending || !p.administer_on} aria-label={`Slot of ${p.label} ${p.unit_code}`}
+                onChange={(e) => void setDay(p.administer_on, e.target.value ? Number(e.target.value) : null)}>
+                <option value="">Slot…</option>
+                {slots.map((_, i) => <option key={i} value={i + 1}>{slotLabel(slots, i + 1)}</option>)}
+              </select>
+            </span>
           )}
         </div>
         {p.print_status === 'STORED' && p.administer_on && p.administer_on !== today() && (
-          <p className="flex items-center gap-1 text-muted-foreground"><Clock className="h-3.5 w-3.5" />Issue on {day(p.administer_on, true)}.</p>
+          <p className="flex items-center gap-1 text-muted-foreground"><Clock className="h-3.5 w-3.5" />Issue on {day(p.administer_on, true)}{p.slot ? `, ${p.slot}` : ''}.</p>
         )}
 
         <div className="flex flex-wrap gap-2">
-          {!p.print_status && <Button size="sm" onClick={() => onAction('store', p)}><PackageCheck className="mr-1 h-4 w-4" />Printed and stored</Button>}
+          {!p.print_status && <Button size="sm" onClick={() => onAction('print', p)}><Printer className="mr-1 h-4 w-4" />Print</Button>}
           {p.print_status === 'STORED' && <Button size="sm" onClick={() => onAction('issue', p)}><Send className="mr-1 h-4 w-4" />Issue</Button>}
           {p.print_status === 'ISSUED' && !p.received_at && <Button size="sm" variant="outline" onClick={() => onAction('undo', p)}><RotateCcw className="mr-1 h-4 w-4" />Undo issue</Button>}
-          <Button size="sm" variant="outline" onClick={() => onCard(p)}><Ticket className="mr-1 h-4 w-4" />Issue card</Button>
+          <Button size="sm" variant="outline" onClick={() => onCard(p)}><Tag className="mr-1 h-4 w-4" />Envelope label</Button>
           {p.print_status && <Button size="sm" variant="ghost" onClick={() => onAction('reprint', p)}><Printer className="mr-1 h-4 w-4" />Reprint</Button>}
           <Button size="sm" variant="ghost" onClick={() => onAction('log', p)}><History className="mr-1 h-4 w-4" />History</Button>
         </div>
@@ -361,7 +392,7 @@ function StoreDialog({ ids, papers, onClose, onDone }: { ids: string[]; papers: 
         <DialogHeader>
           <DialogTitle>{chosen.length ? `${plural(chosen.length, 'paper')} printed, sealed and stored?` : 'Nothing to record'}</DialogTitle>
           <DialogDescription>
-            {chosen.length ? 'Each paper is sealed in its envelope with its issue card. The trainers are told the papers are ready to collect on the day.'
+            {chosen.length ? 'Each paper is sealed in its envelope with its label. The trainers are told the papers are ready to collect on the day.'
               : 'The papers chosen are already printed. Use Reprint on a paper to print it again, with a reason.'}
           </DialogDescription>
         </DialogHeader>
@@ -392,22 +423,31 @@ function StoreDialog({ ids, papers, onClose, onDone }: { ids: string[]; papers: 
 }
 
 function DateDialog({ ids, onClose }: { ids: string[]; onClose: () => void }) {
-  const set = useSetPaperDates();
+  const plan = usePlanDays();
+  const { data: settings } = useAssessmentSettings();
+  const slots = settings?.slots?.length ? settings.slots : DEFAULT_SLOTS;
   const [date, setDate] = useState('');
+  const [slot, setSlot] = useState('');
   return (
     <Dialog open onOpenChange={(o) => !o && onClose()}>
       <DialogContent className="max-w-sm">
         <DialogHeader>
-          <DialogTitle>Assessment date for {plural(ids.length, 'paper')}</DialogTitle>
-          <DialogDescription>Read it from the department timetable. Each trainer is told the date to collect the papers.</DialogDescription>
+          <DialogTitle>Day for {plural(ids.length, 'paper')}</DialogTitle>
+          <DialogDescription>Normally the HOD plans the days. Set them here only to correct one.</DialogDescription>
         </DialogHeader>
-        <Input type="date" value={date} min={today()} onChange={(e) => setDate(e.target.value)} aria-label="Assessment date" />
+        <Input type="date" value={date} min={today()} onChange={(e) => setDate(e.target.value)} aria-label="Assessment day" />
+        <select className="h-10 rounded-md border bg-background px-2 text-sm" value={slot} onChange={(e) => setSlot(e.target.value)} aria-label="Slot">
+          <option value="">No slot</option>
+          {slots.map((_, i) => <option key={i} value={i + 1}>{slotLabel(slots, i + 1)}</option>)}
+        </select>
         <DialogFooter>
           <Button variant="outline" onClick={onClose}>Cancel</Button>
-          <Button disabled={!date || set.isPending} onClick={async () => {
-            try { const n = await set.mutateAsync({ ids, date }); toast({ title: `${plural(n, 'paper')} set for ${day(date, true)}`, description: 'The trainers are told.' }); onClose(); }
-            catch (e) { toast({ title: 'Date not set', description: errText(e), variant: 'destructive' }); }
-          }}>{set.isPending && <Loader2 className="mr-1 h-4 w-4 animate-spin" />}Set date</Button>
+          <Button disabled={!date || plan.isPending} onClick={async () => {
+            try {
+              const n = await plan.mutateAsync(ids.map((id) => ({ id, date, slot: slot ? Number(slot) : null })));
+              toast({ title: `${plural(n, 'paper')} set for ${day(date, true)}` }); onClose();
+            } catch (e) { toast({ title: 'Day not set', description: errText(e), variant: 'destructive' }); }
+          }}>{plan.isPending && <Loader2 className="mr-1 h-4 w-4 animate-spin" />}Set day</Button>
         </DialogFooter>
       </DialogContent>
     </Dialog>
@@ -450,11 +490,11 @@ function IssueDialog({ paper, onClose }: { paper: PrintPaper; onClose: () => voi
       <DialogContent className="max-w-lg">
         <DialogHeader>
           <DialogTitle>Issue {paper.label} · {paper.unit_code}</DialogTitle>
-          <DialogDescription>Class {paper.class_code} · {paper.candidates} candidates{paper.issue_code ? ` · code ${paper.issue_code}` : ''}. The collector signs the issue card and confirms receipt in the system.</DialogDescription>
+          <DialogDescription>Class {paper.class_code} · {paper.candidates} candidates{paper.issue_code ? ` · code ${paper.issue_code}` : ''}. The collector signs the department's issue register and confirms receipt in the system.</DialogDescription>
         </DialogHeader>
         {notToday && (
           <p className="flex items-start gap-2 rounded-md border border-amber-400 bg-amber-50 p-2 text-sm dark:bg-amber-950/30">
-            <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" />This paper is set for {day(paper.administer_on, true)}. Papers are normally collected on the day of the assessment.
+            <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" />This paper is set for {day(paper.administer_on, true)}{paper.slot ? `, ${paper.slot}` : ''}. Papers are normally collected on the day of the assessment.
           </p>
         )}
         <div className="inline-flex w-fit overflow-hidden rounded-md border" role="group" aria-label="Collected by">
@@ -516,14 +556,14 @@ function UndoDialog({ paper, onClose }: { paper: PrintPaper; onClose: () => void
 }
 
 const LOG_LABEL: Record<string, string> = {
-  DATE_SET: 'Date set', DOWNLOADED: 'File opened', PRINTED: 'Printed, sealed and stored', REPRINTED: 'Reprinted',
+  DATE_SET: 'Day set', DOWNLOADED: 'File opened', PRINTED: 'Printed, sealed and stored', REPRINTED: 'Reprinted',
   ISSUED: 'Issued', ISSUE_UNDONE: 'Issue undone', RECEIVED: 'Receipt confirmed',
 };
 function LogDialog({ paper, onClose }: { paper: PrintPaper; onClose: () => void }) {
   const { data = [], isLoading } = usePrintLog(paper.id);
   const detail = (e: { action: string; detail: Record<string, unknown> }) => {
     const d = e.detail || {};
-    if (e.action === 'DATE_SET') return d.date ? day(String(d.date), true) : 'cleared';
+    if (e.action === 'DATE_SET') return d.date ? `${day(String(d.date), true)}${d.slot ? `, ${String(d.slot)}` : ''}` : 'cleared';
     if (e.action === 'DOWNLOADED') return String(d.file ?? '');
     if (e.action === 'ISSUED') return `to ${String(d.to ?? '')}`;
     if (e.action === 'PRINTED' && d.location) return String(d.location);

@@ -14,6 +14,8 @@ export const vaultRef = (path: string) => `https://vault.local/storage/v1/object
 export const DOCX_TYPE = 'application/vnd.openxmlformats-officedocument.wordprocessingml.document';
 export const isWordFile = (name: string) => /\.docx$/i.test(name);
 export const isPaperFile = (name: string) => /\.(pdf|docx)$/i.test(name);
+/** New and replaced formative papers are PDFs (they print from the browser). */
+export const isPdfFile = (name: string) => /\.pdf$/i.test(name);
 
 /** A short-lived link to download a paper from the vault (Word files can't be shown in the app). */
 export async function vaultDownloadUrl(path: string, fileName: string): Promise<string> {
@@ -52,6 +54,8 @@ export interface AssessmentTool {
   printing_notes: string | null;
   end_of_session: boolean;
   administer_on: string | null;
+  /** The day's slot the HOD gave it (1 = the first). */
+  administer_slot?: number | null;
   candidates: number;
   status: ToolStatus;
   review_mode: 'FULL' | 'MINOR_CHECK';

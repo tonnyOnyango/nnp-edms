@@ -57,7 +57,9 @@ export default function Auth() {
     if (error) {
       toast({ title: 'Login failed', description: error.message, variant: 'destructive' });
     } else {
-      navigate('/');
+      const back = sessionStorage.getItem('adams.after-login');
+      sessionStorage.removeItem('adams.after-login');
+      navigate(back && back.startsWith('/p/') ? back : '/');
     }
   };
 

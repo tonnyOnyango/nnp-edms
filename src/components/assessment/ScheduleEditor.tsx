@@ -15,10 +15,10 @@ import {
 } from '@/components/ui/alert-dialog';
 import { toast } from '@/hooks/use-toast';
 import { cn } from '@/lib/utils';
-import { useSavePeriod, type AssessmentPeriod } from '@/hooks/useAssessment';
+import { DEFAULT_SLOTS, useAssessmentSettings, useSavePeriod, type AssessmentPeriod, type DaySlot } from '@/hooks/useAssessment';
 import {
   EOTS_ROUND, downloadStored, roundOrder, roundTitle, shortDay, usePeriodRounds, usePublishSchedule, useSaveRounds,
-  useSetScheduleMemo, type Round,
+  useSetScheduleMemo, useSetSlots, type Round,
 } from '@/hooks/useFormativeSchedule';
 
 const errText = (e: unknown) => (e instanceof Error ? e.message : String(e));
@@ -139,6 +139,8 @@ export function ScheduleEditor({ p }: { p: SchedulePeriod }) {
         </div>
       </div>
 
+      <SlotsEditor />
+
       <div className="flex flex-col gap-2 rounded-md border bg-background p-2.5 text-sm sm:flex-row sm:items-center sm:justify-between">
         <span>
           <span className="font-medium">Approved schedule memo (PDF)</span>
@@ -190,6 +192,45 @@ export function ScheduleEditor({ p }: { p: SchedulePeriod }) {
           </AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>
+    </div>
+  );
+}
+
+/** The day's slots, for every department's day plan (the same each training session). */
+function SlotsEditor() {
+  const { data: settings } = useAssessmentSettings();
+  const saved = useMemo(() => settings?.slots?.length ? settings.slots : DEFAULT_SLOTS, [settings]);
+  const save = useSetSlots();
+  const [slots, setSlots] = useState<DaySlot[]>(saved);
+  useEffect(() => { setSlots(saved.map((x) => ({ ...x }))); }, [saved]);
+  const dirty = JSON.stringify(slots) !== JSON.stringify(saved);
+  const set = (i: number, patch: Partial<DaySlot>) => setSlots((ss) => ss.map((x, j) => (j === i ? { ...x, ...patch } : x)));
+  return (
+    <div className="space-y-2 rounded-md border bg-background p-2.5 text-sm">
+      <p><span className="font-medium">Slots in a day</span>
+        <span className="block text-muted-foreground">HODs give each paper a day and one of these slots. The same for every training session.</span></p>
+      <ul className="space-y-1.5">
+        {slots.map((x, i) => (
+          <li key={i} className="flex flex-wrap items-center gap-2">
+            <Input className="h-9 w-44" value={x.name} maxLength={30} onChange={(e) => set(i, { name: e.target.value })} aria-label={`Slot ${i + 1} name`} />
+            <Input type="time" className="h-9 w-32" value={x.starts} onChange={(e) => set(i, { starts: e.target.value })} aria-label={`Slot ${i + 1} starts`} />
+            {slots.length > 1 && (
+              <Button size="sm" variant="ghost" className="text-muted-foreground" aria-label={`Remove slot ${i + 1}`}
+                onClick={() => setSlots((ss) => ss.filter((_, j) => j !== i))}><X className="h-4 w-4" /></Button>
+            )}
+          </li>
+        ))}
+      </ul>
+      <div className="flex flex-wrap gap-2">
+        {slots.length < 6 && <Button size="sm" variant="outline" onClick={() => setSlots((ss) => [...ss, { name: '', starts: '' }])}><Plus className="mr-1 h-4 w-4" />Add a slot</Button>}
+        {dirty && (
+          <Button size="sm" disabled={save.isPending} onClick={async () => {
+            try { await save.mutateAsync(slots); toast({ title: 'Slots saved' }); }
+            catch (e) { toast({ title: 'Not saved', description: errText(e), variant: 'destructive' }); }
+          }}>{save.isPending ? <Loader2 className="mr-1 h-4 w-4 animate-spin" /> : <Save className="mr-1 h-4 w-4" />}Save slots</Button>
+        )}
+      </div>
+      {dirty && slots.length < saved.length && <p className="text-xs text-amber-800 dark:text-amber-300">Papers already planned in a removed slot keep it as "Slot {saved.length}" until replanned.</p>}
     </div>
   );
 }

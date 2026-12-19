@@ -4,6 +4,8 @@ import type { TimetableMode } from '@/hooks/useAssessment';
 import type { RoundTimetableRef } from '@/hooks/useEndorsement';
 import type { AssessmentCategory, PaperKind } from '@/lib/assessment';
 import { sendAssessmentMail } from '@/hooks/useSittings';
+import { getLabelsPerPage, printPdf, type LabelsPerPage } from '@/lib/printPdf';
+export type { LabelsPerPage };
 
 // The print-room functions are newer than the generated types, hence the cast.
 const db = supabase as unknown as { from: (t: string) => any; rpc: (f: string, a?: object) => any }; // eslint-disable-line @typescript-eslint/no-explicit-any
@@ -27,6 +29,10 @@ export interface PrintPaper {
   trainer_id: string;
   trainer: string | null;
   administer_on: string | null;
+  /** The day's slot (1 = the first), and its name with the time: "Morning (8:00)". */
+  administer_slot: number | null;
+  slot: string | null;
+  section: string | null;
   approved_at: string | null;
   last_review_id: string | null;
   correction_round?: number;
@@ -147,8 +153,13 @@ export async function logPaperDownload(toolId: string, fileName: string) {
   await db.rpc('log_paper_download', { p_tool_id: toolId, p_file: fileName });
 }
 
-/** The print list or the issue cards (PDF) for the chosen papers, saved to this computer. */
-export async function downloadPrintPdf(kind: 'list' | 'cards', ids: string[]) {
+/** Prints envelope labels in the browser's print window. */
+export async function printLabels(ids: string[], perPage: LabelsPerPage = getLabelsPerPage()) {
+  await printPdf(await fetchPrintPdf('labels', ids, perPage));
+}
+
+/** The print list or the envelope labels (PDF) for the chosen papers. */
+export async function fetchPrintPdf(kind: 'list' | 'labels', ids: string[], perPage: LabelsPerPage = 1): Promise<Blob> {
   const { data: s } = await supabase.auth.getSession();
   const res = await fetch(`${import.meta.env.VITE_SUPABASE_URL}/functions/v1/print-room`, {
     method: 'POST',
@@ -157,21 +168,50 @@ export async function downloadPrintPdf(kind: 'list' | 'cards', ids: string[]) {
       apikey: import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY,
       Authorization: `Bearer ${s.session?.access_token ?? ''}`,
     },
-    body: JSON.stringify({ kind, ids, origin: window.location.origin }),
+    body: JSON.stringify({ kind, ids, per_page: perPage, origin: window.location.origin }),
   });
   if (!res.ok) {
     const body = await res.json().catch(() => ({}));
-    throw new Error(body.error || `Could not make the ${kind === 'cards' ? 'issue cards' : 'print list'} (${res.status}).`);
+    throw new Error(body.error || `Could not make the ${kind === 'labels' ? 'envelope labels' : 'print list'} (${res.status}).`);
   }
-  const blob = await res.blob();
+  return res.blob();
+}
+
+/** Saves a PDF to this computer. */
+export function saveBlob(blob: Blob, name: string) {
   const url = URL.createObjectURL(blob);
   const a = document.createElement('a');
   a.href = url;
-  a.download = kind === 'cards' ? 'issue-cards.pdf' : 'print-list.pdf';
+  a.download = name;
   document.body.appendChild(a);
   a.click();
   a.remove();
   setTimeout(() => URL.revokeObjectURL(url), 30_000);
+}
+
+/** A paper's file from the vault, to print. */
+export async function fetchPaperFile(path: string): Promise<ArrayBuffer> {
+  const { data, error } = await supabase.storage.from('assessment-vault').download(path);
+  if (error || !data) throw new Error(error?.message || 'Could not get the file.');
+  return data.arrayBuffer();
+}
+
+/** Days and slots for papers ({ id, date, slot }; a null date clears both). */
+export interface DayPick { id: string; date: string | null; slot: number | null }
+export function usePlanDays() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: async (items: DayPick[]) => {
+      const { data, error } = await db.rpc('plan_paper_days', { p_items: items });
+      err(error);
+      return data as number;
+    },
+    onSuccess: () => {
+      for (const k of ['print-room', 'print-log', 'round-plan', 'timetables', 'formative-attention', 'assessment-tools']) {
+        void qc.invalidateQueries({ queryKey: [k] });
+      }
+    },
+  });
 }
 
 /** Papers issued to me (as trainer or stand-in), to confirm I received them. */

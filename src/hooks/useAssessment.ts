@@ -20,12 +20,24 @@ export interface AssessmentSettings {
   required_unit_docs: string[];
   /** The validation report template; null means the built-in CDACC one. */
   validation_template: ValidationTemplate | null;
+  /** The day's slots for formative papers, in order. */
+  slots: DaySlot[];
   updated_at: string;
 }
+export interface DaySlot { name: string; starts: string }
+export const DEFAULT_SLOTS: DaySlot[] = [
+  { name: 'Morning', starts: '08:00' }, { name: 'Mid-morning', starts: '11:00' }, { name: 'Afternoon', starts: '14:00' },
+];
+/** "Morning (8:00)"; "Slot 4" for a slot removed later. */
+export const slotLabel = (slots: DaySlot[], n: number | null | undefined, withTime = true) => {
+  if (!n) return '';
+  const s = slots[n - 1];
+  return s ? `${s.name}${withTime && s.starts ? ` (${s.starts.replace(/^0(\d)/, '$1')})` : ''}` : `Slot ${n}`;
+};
 export const DEFAULT_SETTINGS: AssessmentSettings = {
   dp_stage_enabled: true, spare_copies: 1,
   minimum_per_category: 3, minimum_committee_size: 3, levels: [4, 5, 6], checklist: [],
-  wording: {}, validation_template: null, required_unit_docs: ['Learning Plan', 'Course Outline'], updated_at: '',
+  wording: {}, validation_template: null, required_unit_docs: ['Learning Plan', 'Course Outline'], slots: DEFAULT_SLOTS, updated_at: '',
 };
 
 export interface UnitDetails {

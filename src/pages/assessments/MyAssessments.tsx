@@ -24,9 +24,9 @@ import { toast } from '@/hooks/use-toast';
 import { cn } from '@/lib/utils';
 import { useCurrentSession } from '@/hooks/useAcademicSession';
 import { useMyUnitConfigs, type UnitSessionConfigRow } from '@/hooks/useUnitSessionConfig';
-import { useAssessmentPeriods, useAssessmentSettings, useUnitDetails, useWording, type AssessmentPeriod } from '@/hooks/useAssessment';
+import { DEFAULT_SLOTS, slotLabel, useAssessmentPeriods, useAssessmentSettings, useUnitDetails, useWording, type AssessmentPeriod } from '@/hooks/useAssessment';
 import {
-  isPaperFile, isWordFile, paperPageCount, toolLabel, useDeleteDraftTool, vaultDownloadUrl, useMyAssessmentTools, useSaveAssessmentTool, vaultRef,
+  isPdfFile, isWordFile, paperPageCount, toolLabel, useDeleteDraftTool, vaultDownloadUrl, useMyAssessmentTools, useSaveAssessmentTool, vaultRef,
   useSubmitDrafts,
   type AssessmentTool, type PaperInput,
 } from '@/hooks/useAssessmentTools';
@@ -271,6 +271,8 @@ function UnitCard({ unit, details, tools, minimum, docsMissing, canAdd, canAddEo
   onOpen: (category: AssessmentCategory, tool: AssessmentTool | null, eots?: boolean) => void;
 }) {
   const { statusLabel: stageLabel, wording } = useWording();
+  const { data: settings } = useAssessmentSettings();
+  const slots = settings?.slots?.length ? settings.slots : DEFAULT_SLOTS;
   // Past approval, where the paper is in the print room.
   const statusLabel = (t: AssessmentTool) => printStateLabel(t, wording) ?? stageLabel(t.status);
   const hasEots = tools.some((t) => t.end_of_session);
@@ -336,7 +338,7 @@ function UnitCard({ unit, details, tools, minimum, docsMissing, canAdd, canAddEo
                     className="flex w-full flex-col gap-1 px-3 py-2 text-left text-sm hover:bg-muted/50 sm:flex-row sm:items-center sm:gap-3">
                     <span className="font-semibold sm:w-12">{toolLabel(t)}</span>
                     <span className="min-w-0 text-muted-foreground sm:flex-1 sm:truncate">
-                      {roundTitle(paperRound(t))} · {t.administer_on ? `${day(t.administer_on)} · ` : ''}{t.candidates} candidates{t.special_printing ? ' · special printing' : ''}{t.covers ? ` · ${t.covers}` : ''}
+                      {roundTitle(paperRound(t))} · {t.administer_on ? `${day(t.administer_on)}${t.administer_slot ? `, ${slotLabel(slots, t.administer_slot, false)}` : ''} · ` : ''}{t.candidates} candidates{t.special_printing ? ' · special printing' : ''}{t.covers ? ` · ${t.covers}` : ''}
                     </span>
                     <Badge variant="outline" className={cn('w-fit',
                       st.tone === 'info' && 'border-sky-300 text-sky-800 dark:text-sky-200',
@@ -432,10 +434,12 @@ function ToolDialog({ open, onOpenChange, unit, category, tool, nextNumber, canE
   const noPages = papers.filter((p) => attached(p.kind) && !state[p.kind]?.pages).map((p) => p.label);
 
   const pick = async (kind: PaperKind, file: File | null) => {
-    if (file && !isPaperFile(file.name)) {
+    if (file && !isPdfFile(file.name)) {
       toast({
-        title: 'PDF or Word only',
-        description: /\.doc$/i.test(file.name) ? 'Open it in Word, choose Save As, pick Word Document (.docx), then attach it again.' : 'Attach the paper as a PDF or Word (.docx) file.',
+        title: 'Attach the paper as a PDF',
+        description: /\.docx?$/i.test(file.name)
+          ? 'In Word: File, Save As, choose PDF as the type, then attach the PDF. Papers are printed from the PDF exactly as you see it.'
+          : 'Papers are attached as PDF files. In Word: File, Save As, then choose PDF.',
         variant: 'destructive',
       });
       return;
@@ -542,7 +546,7 @@ function ToolDialog({ open, onOpenChange, unit, category, tool, nextNumber, canE
           </div>
 
           <div className="space-y-2">
-            <p className="text-sm font-semibold">Papers <span className="font-normal text-muted-foreground">(PDF or Word)</span></p>
+            <p className="text-sm font-semibold">Papers <span className="font-normal text-muted-foreground">(PDF: in Word, File, Save As, PDF)</span></p>
             {papers.map(({ kind, label: paperLabel, hint }) => {
               const cur = current(kind);
               const st = state[kind];
@@ -575,7 +579,7 @@ function ToolDialog({ open, onOpenChange, unit, category, tool, nextNumber, canE
                     {canEdit && (
                       <label className="inline-flex cursor-pointer items-center gap-1 rounded-md border px-2.5 py-1 hover:bg-muted">
                         <Upload className="h-4 w-4" />{cur || st.file ? 'Replace' : 'Attach'}
-                        <input type="file" accept="application/pdf,.pdf,.docx,application/vnd.openxmlformats-officedocument.wordprocessingml.document" className="sr-only"
+                        <input type="file" accept="application/pdf,.pdf" className="sr-only"
                           onChange={(e) => { void pick(kind, e.target.files?.[0] ?? null); e.target.value = ''; }} />
                       </label>
                     )}

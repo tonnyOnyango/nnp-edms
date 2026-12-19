@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { CalendarRange, CheckCircle2, FileDown, Loader2, Search, Upload } from 'lucide-react';
+import { CalendarCheck, CalendarRange, CheckCircle2, FileDown, Loader2, Search, Upload } from 'lucide-react';
 import { PageHeader } from '@/components/common/PageHeader';
 import { Card, CardContent } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
@@ -9,6 +9,7 @@ import { toast } from '@/hooks/use-toast';
 import { cn } from '@/lib/utils';
 import { useCurrentSession } from '@/hooks/useAcademicSession';
 import { sessionLabel, type SessionTerm } from '@/lib/sessions';
+import { DayPlanner } from '@/components/assessment/DayPlanner';
 import {
   downloadStored, roundDates, shortDay, useTimetablesOverview, useUploadRoundTimetable,
   type Round, type RoundTimetable, type TimetablesOverview,
@@ -120,6 +121,7 @@ function DepartmentCard({ d, rounds, current, year, term }: {
 }) {
   const upload = useUploadRoundTimetable();
   const [busyRound, setBusyRound] = useState<number | null>(null);
+  const [planning, setPlanning] = useState<Round | null>(null);
   const byRound = new Map<number, RoundTimetable>(d.timetables.map((t) => [t.round_no, t]));
   const pick = async (round: number, file: File | undefined) => {
     if (!file) return;
@@ -156,6 +158,9 @@ function DepartmentCard({ d, rounds, current, year, term }: {
                   )}
                 </div>
                 <div className="flex shrink-0 flex-wrap gap-2">
+                  {d.can_upload && n > 0 && r.ends_on >= today() && (
+                    <Button size="sm" onClick={() => setPlanning(r)}><CalendarCheck className="mr-1 h-4 w-4" />Plan days</Button>
+                  )}
                   {t && (
                     <Button size="sm" variant="outline" onClick={() => void download(t.storage_path, t.file_name)}>
                       <FileDown className="mr-1 h-4 w-4" />Download
@@ -165,7 +170,7 @@ function DepartmentCard({ d, rounds, current, year, term }: {
                     <label className={cn('inline-flex cursor-pointer items-center gap-1 rounded-md border bg-background px-3 py-1.5 font-medium hover:bg-muted',
                       busyRound !== null && 'pointer-events-none opacity-60')}>
                       {busyRound === r.round_no ? <Loader2 className="h-4 w-4 animate-spin" /> : <Upload className="h-4 w-4" />}
-                      {t ? 'Replace' : 'Upload'}
+                      {t ? 'Replace' : 'Upload'}{n > 0 ? ' a file' : ''}
                       <input type="file" className="sr-only" disabled={busyRound !== null}
                         aria-label={`Upload the ${r.title} timetable for ${d.department}`}
                         accept=".pdf,.docx,.xlsx,application/pdf,application/vnd.openxmlformats-officedocument.wordprocessingml.document,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
@@ -177,6 +182,10 @@ function DepartmentCard({ d, rounds, current, year, term }: {
             );
           })}
         </ul>
+        {d.can_upload && (
+          <p className="text-sm text-muted-foreground">Plan days: pick a day and slot for each paper and the app makes the timetable. Or upload your own file.</p>
+        )}
+        {planning && <DayPlanner department={d.department} year={year} term={term} round={planning} onClose={() => setPlanning(null)} />}
       </CardContent>
     </Card>
   );
