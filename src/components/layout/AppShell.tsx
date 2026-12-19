@@ -8,6 +8,7 @@ import { NotificationPopups } from './NotificationPopups';
 import { WaitingReminder } from './WaitingReminder';
 import { DemoBanner } from '@/components/common/DemoBanner';
 import { ProfileGapBanner } from '@/components/common/ProfileGapBanner';
+import { SectionPrompt } from '@/components/common/SectionPrompt';
 
 /**
  * Layout:
@@ -34,6 +35,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
       <IdleLogout />
       <NotificationPopups />
       <WaitingReminder />
+      <SectionPrompt />
     </div>
   );
 }

@@ -55,11 +55,6 @@ export function GettingStarted() {
             Uploads are blocked until your profile is complete. Missing: <strong>{profile.missing.join(', ')}</strong>.
           </Notice>
         )}
-        {!profileBlocked && profile.sectionMissing && (
-          <Notice tone="info">
-            Choose your section in <Link to="/profile" className="underline font-medium">your profile</Link>, so your work is filed under it.
-          </Notice>
-        )}
         {progress.noSession && (
           <Notice tone="info">
             No training session is open yet. The system administrator opens it; you can complete your profile meanwhile.
