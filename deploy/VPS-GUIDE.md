@@ -19,28 +19,87 @@ approval) or **[to do]**.
 
 ### Addresses
 
+ADAMS needs two web addresses on the VPS: one for the portal and one for its
+data service (the Supabase API). They can come from the institution's own
+domain (option A) or from a separate domain (option B). Both are described
+below so the guide also serves other institutions.
+
+**In use at Nyamira (from 19 Dec 2026): option B, `nyamirapoly.cloud`.**
+The HostAfrica cPanel for `nyamirapoly.ac.ke` could not be reached (its
+password kept being reset), so ADAMS starts on the Hostinger domain. Moving
+to option A later is described at the end of this section.
+
 | Address | What | DNS |
 |---|---|---|
 | `https://lms.nyamirapoly.ac.ke` | Moodle (live) | A record at HostAfrica -> 191.215.44.237 |
-| `https://adams.nyamirapoly.ac.ke` | ADAMS portal | A record at HostAfrica -> 191.215.44.237 **[to do]** |
-| `https://adams-api.nyamirapoly.ac.ke` | ADAMS data service (Supabase API) | A record at HostAfrica -> 191.215.44.237 **[to do]** |
-| `nyamirapoly.cloud` | Hostinger domain; to redirect to the ADAMS portal | hPanel |
+| `https://adams.nyamirapoly.cloud` | ADAMS portal | A record in hPanel -> 191.215.44.237 **[to do]** |
+| `https://adams-api.nyamirapoly.cloud` | ADAMS data service (Supabase API) | A record in hPanel -> 191.215.44.237 **[to do]** |
+| `nyamirapoly.cloud`, `www.nyamirapoly.cloud` | redirect to the ADAMS portal | already point to 191.215.44.237 |
 | `http://127.0.0.1:8081` | Moodle test copy, reachable only from the VPS itself | none |
 
-### Adding the DNS records at HostAfrica **[to do]**
+The names follow one pattern, `adams.<domain>` and `adams-api.<domain>`, so
+changing the domain later touches only the DNS, the certificates and the
+portal's settings, not the data.
 
-1. Log in to the HostAfrica client area, open **Domains -> nyamirapoly.ac.ke -> Manage DNS** (or DNS Management / Zone Editor).
-2. Add two records:
+#### Option A: the institution's own domain (e.g. `adams.nyamirapoly.ac.ke`)
 
-   | Type | Host / Name | Value / Points to | TTL |
+Best for staff: the address carries the institution's name. It needs access
+to whoever runs that domain's DNS. Find out who with
+`nslookup -type=NS <domain>` (for `nyamirapoly.ac.ke` the answer is
+`ns1/ns2.host-ww.net`, i.e. HostAfrica, managed in its cPanel).
+
+In cPanel:
+
+1. **Domains -> Zone Editor**, then **Manage** on the domain's line (not the
+   "+ A Record" shortcut, which hides the TTL).
+2. **+ Add Record**, twice:
+
+   | Name | TTL | Type | Record |
+   |---|---|---|---|
+   | `adams` | 3600 | A | the VPS IP (`191.215.44.237`) |
+   | `adams-api` | 3600 | A | the VPS IP |
+
+   If cPanel adds the domain itself, type only `adams`; the saved name must
+   read `adams.<domain>.`, not the domain twice. Leave any proxy switch off.
+3. Leave existing records (such as `lms`) alone.
+
+At other DNS hosts the screen is usually **Manage DNS** or **DNS
+Management**: Type A, Host `adams` / `adams-api`, Points to the VPS IP.
+
+#### Option B: a separate domain (e.g. `nyamirapoly.cloud`)
+
+For when the institution's DNS cannot be reached, or to test before going
+live. Hostinger gives one free domain with the VPS plan (claimed in hPanel ->
+Domains); any bought domain works the same.
+
+In hPanel:
+
+1. **Domains -> nyamirapoly.cloud -> DNS / Nameservers** (the domain must use
+   Hostinger's name servers, `*.dns-parking.com`; it does by default).
+2. **Add record**, twice:
+
+   | Type | Name | Points to | TTL |
    |---|---|---|---|
    | A | `adams` | `191.215.44.237` | 3600 (or the default) |
    | A | `adams-api` | `191.215.44.237` | 3600 (or the default) |
 
-   Some panels want the full name (`adams.nyamirapoly.ac.ke.`); others only `adams`.
-3. Save. Changes usually show within minutes, at most a few hours. Check from any computer:
-   `nslookup adams.nyamirapoly.ac.ke` and `nslookup adams-api.nyamirapoly.ac.ke` must answer `191.215.44.237`.
-4. Do not change the existing `lms` record.
+3. Leave the existing records alone (the bare domain and `www` already point
+   to the VPS; the MX record is for mail).
+
+#### Checking either option
+
+Changes usually show within minutes, at most a few hours. From any computer:
+`nslookup adams.<domain>` and `nslookup adams-api.<domain>` must answer the
+VPS IP. Only then can the certificates (step 3 of section 4) be issued.
+
+#### Moving from option B to option A later
+
+1. Add the two option A records.
+2. On the VPS: add the new names to the two Apache sites and run certbot for them.
+3. Change the site address and allowed redirects in the backend's settings (`SITE_URL`, `API_EXTERNAL_URL`, `ADDITIONAL_REDIRECT_URLS`) and restart the auth service.
+4. Rebuild the portal with the new API address and copy it to `/var/www/adams`.
+5. Google sign-in (if used): add the new callback address in Google Cloud.
+6. Keep the old addresses redirecting to the new ones for a term.
 
 ## 2. What was on the VPS before (18 Dec 2026)
 
@@ -83,13 +142,13 @@ Plan, in order; each line is filled in as it is done.
    - Every port bound to `127.0.0.1` only (Docker would otherwise open ports past the ufw firewall).
    - All ADAMS containers in a systemd slice `adams.slice`: `CPUWeight=25` (Moodle 200), `MemoryHigh=1.5G`, `MemoryMax=2G`, `IOWeight=25`; containers marked to be stopped first if memory runs out.
    - New secret keys, generated on the VPS.
-3. Apache sites: `adams.nyamirapoly.ac.ke` (the built portal in `/var/www/adams`, single-page-app fallback) and `adams-api.nyamirapoly.ac.ke` (reverse proxy to `127.0.0.1:8000`, with websockets for live updates); Let's Encrypt certificates with certbot once the DNS records exist. `nyamirapoly.cloud` redirects to the portal.
+3. Apache sites: `adams.<domain>` (the built portal in `/var/www/adams`, single-page-app fallback) and `adams-api.<domain>` (reverse proxy to `127.0.0.1:8000`, with websockets for live updates); Let's Encrypt certificates with certbot once the DNS records exist. At Nyamira `<domain>` is `nyamirapoly.cloud` for now; the bare domain and `www` redirect to the portal.
 4. Night-time jobs only: backups, Google Drive offload, daily summaries.
 5. Exam mode: one command for Moodle exam windows that pauses ADAMS's background jobs and lowers its memory cap to 1 GB; ADAMS stays usable.
 6. Daily check: warn the administrator when memory use at peak passes about 75% (time to move to KVM 4).
 7. Moving the data from campus (planned separately, at a quiet time): database (accounts with their passwords, documents, assessments, settings), stored papers, and the functions' settings file (mail, Google Drive, AI keys), copied server to server.
 8. Nightly encrypted backup of the ADAMS database and papers, pulled to the campus server.
-9. Afterwards: Google sign-in redirect `https://adams-api.nyamirapoly.ac.ke/auth/v1/callback` in Google Cloud (if used); tell staff the new address; publishing updates from the campus server with one command.
+9. Afterwards: Google sign-in redirect `https://adams-api.<domain>/auth/v1/callback` in Google Cloud (if used); tell staff the new address; publishing updates from the campus server with one command.
 
 ## 5. Access
 
