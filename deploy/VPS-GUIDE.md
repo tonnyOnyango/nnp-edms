@@ -234,11 +234,27 @@ change). Steps 1-6 are **[done]**; 7-9 are **[to do]**.
    - Functions' settings (mail, Google Drive, AI keys) and the mail settings
      in `.env`: copied server to server, never displayed.
    - Then on campus: stop the scheduled jobs, so emails are not sent twice.
+   - Then turn on self sign-up (needs the mail settings, for the activation
+     email): `DISABLE_SIGNUP=false` in `/opt/supabase/.env`, then
+     `docker compose up -d auth`. Test with one new account: activation
+     email arrives, the person shows as waiting for approval.
+
+   **How staff get accounts (decided 19 Dec 2026): email sign-up with
+   approval.** The sign-up form asks for name, email, PF number, department
+   and (where the department has sections) section. The person clicks the
+   activation link in the email, then their HOD or the system administrator
+   approves the account. "Continue with Google" is off: staff signed in to
+   several Google accounts in Chrome would end up with duplicate accounts.
+   It can be turned on for another institution by building with
+   `VITE_GOOGLE_SIGNIN=true` and enabling Google in Supabase's `.env`.
+   The approval list warns when a new account has the same PF number or
+   name as an existing one. Activation and password emails are limited to
+   200 an hour (`GOTRUE_RATE_LIMIT_EMAIL_SENT` in `docker-compose.vps.yml`).
 8. **Backup off the VPS** **[to do]**: the nightly backup encrypted and
    pulled to the campus server.
-9. **Afterwards** **[to do]**: Google sign-in redirect
-   `https://adams-api.<domain>/auth/v1/callback` in Google Cloud (if used);
-   tell staff the new address.
+9. **Afterwards** **[to do]**: tell staff the new address. (Google sign-in
+   is off; if it is ever turned on, its redirect is
+   `https://adams-api.<domain>/auth/v1/callback` in Google Cloud.)
 
 ### Publishing a new version
 

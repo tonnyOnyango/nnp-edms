@@ -31,6 +31,10 @@ services:
       - 127.0.0.1:8000:8000/tcp
   auth:
     <<: *adams
+    environment:
+      # Sign-up activation and password emails: the default (30 an hour)
+      # is too low for a day when a whole department signs up.
+      GOTRUE_RATE_LIMIT_EMAIL_SENT: "200"
   rest:
     <<: *adams
   realtime:

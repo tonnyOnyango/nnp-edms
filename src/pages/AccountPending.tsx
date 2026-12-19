@@ -53,9 +53,9 @@ export function AccountPending() {
         {rejected && currentUser.accountReviewNote && (
           <p className="mt-3 text-sm italic">"{currentUser.accountReviewNote}"</p>
         )}
-        {!rejected && !profile.loading && !profile.complete && (
+        {!rejected && !profile.loading && (!profile.complete || profile.sectionMissing) && (
           <div className="mt-4 rounded-md border border-amber-500/50 bg-amber-500/10 p-3 text-sm text-left">
-            Meanwhile, complete your profile so your HOD can find you. Missing: <strong>{profile.missing.join(', ')}</strong>.
+            Meanwhile, complete your profile so your HOD can find you. Missing: <strong>{[...profile.missing, ...(profile.sectionMissing ? ['section'] : [])].join(', ')}</strong>.
           </div>
         )}
         <Button asChild variant="outline" className="mt-5 gap-2">

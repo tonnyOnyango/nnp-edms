@@ -43,6 +43,8 @@ export default function Auth() {
   const [pfNumber, setPfNumber] = useState('');
   const [department, setDepartment] = useState('');
   const [section, setSection] = useState('');
+  /** Email of the account just created: shows the next steps instead of the form. */
+  const [signedUp, setSignedUp] = useState<string | null>(null);
 
   const handleLogin = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -61,7 +63,7 @@ export default function Auth() {
 
   const handleSignup = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!fullName || !department || (sectionsOf(department).length > 0 && !section)) {
+    if (!fullName || !pfNumber.trim() || !department || (sectionsOf(department).length > 0 && !section)) {
       toast({ title: 'Missing fields', description: 'Please fill in all fields', variant: 'destructive' });
       return;
     }
@@ -70,6 +72,7 @@ export default function Auth() {
       email: signupEmail,
       password: signupPassword,
       options: {
+        emailRedirectTo: window.location.origin,
         data: {
           full_name: fullName,
           pf_number: pfNumber,
@@ -82,10 +85,8 @@ export default function Auth() {
     if (error) {
       toast({ title: 'Signup failed', description: error.message, variant: 'destructive' });
     } else {
-      toast({
-        title: 'Account created',
-        description: 'Confirm your email if asked. Your HOD or the system administrator then approves your account before you can submit documents.',
-      });
+      setSignedUp(signupEmail.trim());
+      setSignupPassword('');
     }
   };
 
@@ -103,6 +104,11 @@ export default function Auth() {
       setResetMode(false);
     }
   };
+
+  // "Continue with Google" is off unless the build sets VITE_GOOGLE_SIGNIN=true:
+  // staff signed in to several Google accounts in Chrome ended up with more
+  // than one account, so ADAMS uses email sign-up with approval.
+  const googleEnabled = import.meta.env.VITE_GOOGLE_SIGNIN === 'true';
 
   const handleGoogleSignIn = async () => {
     setGoogleLoading(true);
@@ -153,6 +159,7 @@ export default function Auth() {
               You were signed out after a period of inactivity. Please sign in again.
             </p>
           )}
+          {googleEnabled && (<>
           <Button
             variant="outline"
             className="w-full touch-target mb-4 gap-2"
@@ -178,6 +185,7 @@ export default function Auth() {
               or
             </span>
           </div>
+          </>)}
 
           <Tabs defaultValue="login">
             <TabsList className="w-full mb-4">
@@ -233,6 +241,19 @@ export default function Auth() {
             </TabsContent>
 
             <TabsContent value="signup">
+              {signedUp ? (
+                <div role="status" className="space-y-3 text-sm">
+                  <p className="font-semibold">Account created. Two steps left:</p>
+                  <ol className="list-decimal pl-5 space-y-1.5">
+                    <li>Open the email sent to <strong className="break-all">{signedUp}</strong> and click the activation link. Check Spam if it is not in the Inbox.</li>
+                    <li>Your HOD or the system administrator approves your account. You can sign in after step 1 to see its status.</li>
+                  </ol>
+                  <p className="rounded-md border border-amber-500/40 bg-amber-50 dark:bg-amber-950/20 px-3 py-2 text-amber-900 dark:text-amber-100">
+                    Please do not sign up again with another email. Forgot your password? Use <strong>Login → Forgot password?</strong> with this email.
+                  </p>
+                  <Button variant="outline" className="w-full touch-target" onClick={() => setSignedUp(null)}>Back</Button>
+                </div>
+              ) : (
               <form onSubmit={handleSignup} className="space-y-4">
                 <div>
                   <Label>Full name</Label>
@@ -244,7 +265,7 @@ export default function Auth() {
                 </div>
                 <div>
                   <Label>PF Number</Label>
-                  <Input value={pfNumber} onChange={e => setPfNumber(e.target.value)} onBlur={() => setPfNumber(toUnitCode(pfNumber))} placeholder="PF001" className="mt-1" />
+                  <Input value={pfNumber} onChange={e => setPfNumber(e.target.value)} onBlur={() => setPfNumber(toUnitCode(pfNumber))} placeholder="PF001" required className="mt-1" />
                 </div>
                 <div>
                   <Label>Department</Label>
@@ -274,6 +295,7 @@ export default function Auth() {
                   {loading && <Loader2 className="w-4 h-4 mr-2 animate-spin" />} Sign Up
                 </Button>
               </form>
+              )}
             </TabsContent>
           </Tabs>
         </CardContent>
