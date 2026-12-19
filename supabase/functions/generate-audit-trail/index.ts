@@ -3,6 +3,7 @@ import { createClient } from "npm:@supabase/supabase-js@2.95.0";
 import { PDFDocument, StandardFonts, rgb } from "npm:pdf-lib@1.17.1";
 import { sameDemoSide } from "../_shared/demo.ts";
 import { SYSTEM_NAME } from "../_shared/systemName.ts";
+import { drawBrandHeader, embedLogo } from "../_shared/pdfBrand.ts";
 
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: corsHeaders });
@@ -106,11 +107,11 @@ Deno.serve(async (req) => {
     };
     const sep = () => { y -= 6; page.drawLine({ start: { x: 50, y }, end: { x: width - 50, y }, thickness: 0.5, color: rgb(0.7, 0.7, 0.7) }); y -= 10; };
 
-    drawLine("The Nyamira National Polytechnic", { size: 14, bold: true, color: [0.09, 0.25, 0.48] });
-    drawLine(SYSTEM_NAME, { size: 9, color: [0.4, 0.4, 0.4] });
-    drawLine("DOCUMENT AUDIT TRAIL", { size: 18, bold: true });
-    drawLine(`Generated: ${new Date().toLocaleString()}`, { size: 9, color: [0.4, 0.4, 0.4] });
-    sep();
+    y = drawBrandHeader(page, {
+      logo: await embedLogo(pdfDoc), reg: font, bold: fontBold, x0: 50, x1: width - 50, top: height - 40,
+      institution: Deno.env.get("INSTITUTION_NAME") || "The Nyamira National Polytechnic",
+      title: "DOCUMENT AUDIT TRAIL", subtitle: `${SYSTEM_NAME} · generated ${new Date().toLocaleString("en-GB", { timeZone: "Africa/Nairobi" })}`,
+    }) - 6;
 
     drawLine("Document", { size: 12, bold: true });
     drawLine(`Type: ${doc.document_type}`);

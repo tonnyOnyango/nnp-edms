@@ -11,6 +11,7 @@ import { corsHeaders } from "npm:@supabase/supabase-js@2.95.0/cors";
 import { createClient } from "npm:@supabase/supabase-js@2.95.0";
 import { PDFDocument, StandardFonts, rgb, type PDFFont, type PDFPage } from "npm:pdf-lib@1.17.1";
 import { SYSTEM_SHORT } from "../_shared/systemName.ts";
+import { drawBrandHeader, embedLogo } from "../_shared/pdfBrand.ts";
 
 const INSTITUTION_NAME = Deno.env.get("INSTITUTION_NAME") || "The Nyamira National Polytechnic";
 const json = (p: unknown, s = 200) => new Response(JSON.stringify(p), { status: s, headers: { ...corsHeaders, "Content-Type": "application/json" } });
@@ -63,68 +64,148 @@ const slotText = (slots: Slot[], n: number | null) => {
   return s ? `${s.name}${s.starts ? ` (${s.starts.replace(/^0(\d)/, "$1")})` : ""}` : `Slot ${n}`;
 };
 
+/**
+ * The timetable as a grid: a row for each day of the round, a column for each
+ * slot of the day. Each cell lists that slot's papers (by section, then class,
+ * alphabetically): class and unit code, unit name, paper and trainer. Papers
+ * with a day but no slot get a column of their own; papers with no day are
+ * listed under the grid.
+ */
 export async function timetablePdf(plan: Plan, year: number, term: string, madeBy: string, officer = "Assessment Officer") {
   const pdf = await PDFDocument.create();
   const reg = await pdf.embedFont(StandardFonts.Helvetica), bold = await pdf.embedFont(StandardFonts.HelveticaBold);
-  const cols = [
-    { label: "Slot", w: 0.13 }, { label: "Section", w: 0.1 }, { label: "Class", w: 0.1 }, { label: "Unit code", w: 0.16 },
-    { label: "Unit", w: 0.24 }, { label: "Paper", w: 0.1 }, { label: "Trainer", w: 0.12 }, { label: "Cand.", w: 0.05 },
+  const logo = await embedLogo(pdf);
+  const FS = 8, LH = 9.6, PAD = 5, GAP = 6;
+  const BOTTOM = M + 14;
+
+  // Columns: the day, then each slot used (all the day's slots, plus "No slot" if needed).
+  const dated = plan.papers.filter((p) => p.administer_on);
+  const slotNos = plan.slots.map((_, i) => i + 1);
+  for (const p of dated) if (p.administer_slot && !slotNos.includes(p.administer_slot)) slotNos.push(p.administer_slot);
+  const cols: (number | null)[] = [...slotNos];
+  if (dated.some((p) => !p.administer_slot)) cols.push(null);
+  const dayW = 96, cellW = (W - 2 * M - dayW) / Math.max(1, cols.length);
+  const colX = (i: number) => M + dayW + i * cellW;
+  const textW = cellW - 2 * PAD;
+
+  const byName = (a: PlanPaper, b: PlanPaper) => (a.section ?? "~").localeCompare(b.section ?? "~")
+    || a.class_code.localeCompare(b.class_code) || a.unit_code.localeCompare(b.unit_code) || a.label.localeCompare(b.label);
+  // One paper in a cell: its lines, and their fonts.
+  type Line = { t: string; font: PDFFont; color: ReturnType<typeof rgb> };
+  const entry = (p: PlanPaper): Line[] => [
+    ...wrap(`${p.class_code} · ${p.unit_code}`, bold, FS, textW).map((t) => ({ t, font: bold, color: INK })),
+    ...(p.unit_name ? wrap(p.unit_name, reg, FS, textW).slice(0, 2).map((t) => ({ t, font: reg, color: INK })) : []),
+    { t: fit([p.section, `${p.label} ${CATEGORY[p.category] || ""}`.trim(), p.trainer].filter(Boolean).join(" · "), reg, FS - 0.5, textW), font: reg, color: MUTED },
   ];
-  const X = (i: number) => M + cols.slice(0, i).reduce((s, c) => s + c.w, 0) * (W - 2 * M);
-  const cw = (i: number) => cols[i].w * (W - 2 * M) - 6;
+  const entryH = (l: Line[]) => l.length * LH + GAP;
+
   let page!: PDFPage;
   let y = 0;
-  const header = () => {
-    page.drawRectangle({ x: M, y: y - 16, width: W - 2 * M, height: 16, color: SHADE });
-    cols.forEach((c, i) => page.drawText(c.label, { x: X(i) + 3, y: y - 11.5, size: 8, font: bold, color: INK }));
-    y -= 18;
+  const gridHeader = () => {
+    const h = 26;
+    page.drawRectangle({ x: M, y: y - h, width: W - 2 * M, height: h, color: SHADE });
+    page.drawText("Day", { x: M + PAD, y: y - 16, size: 9, font: bold, color: INK });
+    cols.forEach((n, i) => {
+      const name = n === null ? "No slot given" : plan.slots[n - 1]?.name ?? `Slot ${n}`;
+      const time = n === null ? "" : (plan.slots[n - 1]?.starts ?? "").replace(/^0(\d)/, "$1");
+      page.drawText(fit(name, bold, 9.5, cellW - 2 * PAD), { x: colX(i) + PAD, y: y - 11.5, size: 9.5, font: bold, color: HEAD });
+      if (time) page.drawText(`from ${time}`, { x: colX(i) + PAD, y: y - 21.5, size: 7.5, font: reg, color: MUTED });
+      page.drawLine({ start: { x: colX(i), y }, end: { x: colX(i), y: y - h }, thickness: 0.5, color: LINE });
+    });
+    y -= h;
   };
   const newPage = (first: boolean) => {
     page = pdf.addPage([W, H]);
     y = H - M;
-    const centre = (t: string, size: number, font = bold, color = INK) => {
-      const c = clean(t);
-      page.drawText(c, { x: (W - font.widthOfTextAtSize(c, size)) / 2, y: y - size, size, font, color });
-      y -= size + 5;
-    };
     if (first) {
-      centre(INSTITUTION_NAME.toUpperCase(), 13);
-      centre(`${plan.department.toUpperCase()}: ${plan.round.title.toUpperCase()} TIMETABLE`, 12, bold, HEAD);
-      centre(`Training session ${TERM[term] || term} ${year} · ${day(plan.round.starts_on, false)} to ${day(plan.round.ends_on, false)}`, 9, reg, MUTED);
-      y -= 6;
+      y = drawBrandHeader(page, {
+        logo, reg, bold, x0: M, x1: W - M, top: y, institution: INSTITUTION_NAME,
+        title: `${plan.department.toUpperCase()}: ${plan.round.title.toUpperCase()} TIMETABLE`,
+        subtitle: `Training session ${TERM[term] || term} ${year} · ${day(plan.round.starts_on, false)} to ${day(plan.round.ends_on, false)}`,
+      });
     } else {
       page.drawText(fit(`${plan.department} · ${plan.round.title} timetable (continued)`, reg, 8.5, W - 2 * M), { x: M, y: y - 9, size: 8.5, font: reg, color: MUTED });
       y -= 16;
     }
-    header();
   };
   newPage(true);
 
-  // Papers by day, then slot, section and class; papers with no day last.
-  const sorted = [...plan.papers].sort((a, b) =>
-    (a.administer_on ?? "9999").localeCompare(b.administer_on ?? "9999") || (a.administer_slot ?? 99) - (b.administer_slot ?? 99)
-    || (a.section ?? "~").localeCompare(b.section ?? "~") || a.class_code.localeCompare(b.class_code) || a.unit_code.localeCompare(b.unit_code));
-  let current: string | null | undefined;
-  for (const p of sorted) {
-    const cells = [
-      slotText(plan.slots, p.administer_slot), p.section || "", p.class_code, p.unit_code, p.unit_name || "",
-      `${p.label} ${CATEGORY[p.category] || ""}`.trim(), p.trainer || "", String(p.candidates ?? ""),
-    ];
-    const lines = cells.map((c, i) => (i === 4 || i === 6 || i === 5 ? wrap(c, reg, 8.5, cw(i)).slice(0, 3) : [fit(c, i === 3 ? bold : reg, 8.5, cw(i))]));
-    const h = Math.max(...lines.map((l) => l.length)) * 10.5 + 6;
-    const dayKey = p.administer_on ?? null;
-    if (dayKey !== current) {
-      if (y - 22 - h < M + 20) newPage(false);
-      current = dayKey;
-      page.drawText(clean(dayKey ? day(dayKey) : "No day given yet"), { x: M + 3, y: y - 13, size: 10, font: bold, color: dayKey ? HEAD : MUTED });
-      y -= 18;
-    } else if (y - h < M + 20) newPage(false);
-    lines.forEach((l, i) => l.forEach((t, j) =>
-      page.drawText(t, { x: X(i) + 3, y: y - 10 - j * 10.5, size: 8.5, font: i === 3 ? bold : reg, color: INK })));
-    y -= h;
-    page.drawLine({ start: { x: M, y }, end: { x: W - M, y }, thickness: 0.4, color: LINE });
+  // The grid's rows: every day of the round, and any planned day outside it.
+  const days = new Set<string>();
+  for (let d = new Date(`${plan.round.starts_on}T12:00:00Z`); d <= new Date(`${plan.round.ends_on}T12:00:00Z`) && days.size < 31; d.setUTCDate(d.getUTCDate() + 1)) {
+    days.add(d.toISOString().slice(0, 10));
   }
-  if (!sorted.length) page.drawText("No papers for this round yet.", { x: M + 3, y: y - 14, size: 10, font: reg, color: MUTED });
+  for (const p of dated) days.add(p.administer_on!.slice(0, 10));
+  const rows = [...days].sort().map((d) => ({
+    d, cells: cols.map((n) => dated.filter((p) => p.administer_on!.slice(0, 10) === d && (p.administer_slot ?? null) === n).sort(byName).map(entry)),
+  })).filter((r) => r.cells.some((c) => c.length) || new Date(`${r.d}T12:00:00Z`).getUTCDay() % 6 !== 0);
+
+  if (!dated.length) {
+    page.drawText("No paper has a day yet.", { x: M + 3, y: y - 14, size: 10, font: reg, color: MUTED });
+    y -= 26;
+  } else {
+    let headerDrawn = false;
+    for (const r of rows) {
+      // Draw the row, carrying on over pages when it is taller than what is left.
+      const left = r.cells.map((c) => [...c]);
+      let cont = false;
+      while (true) {
+        const need = Math.max(28, ...left.map((c) => (c.length ? entryH(c[0]) : 0) + 2 * PAD));
+        if (!headerDrawn || y - need < BOTTOM) {
+          if (headerDrawn) newPage(false);
+          gridHeader();
+          headerDrawn = true;
+        }
+        const room = y - BOTTOM - 2 * PAD;
+        const take = left.map((c) => {
+          let h = 0, n = 0;
+          while (n < c.length && h + entryH(c[n]) <= room) { h += entryH(c[n]); n++; }
+          return { n, h };
+        });
+        const rowH = Math.max(30, ...take.map((t) => t.h)) + 2 * PAD - GAP;
+        const top = y;
+        // The day.
+        const dt = new Date(`${r.d}T12:00:00Z`);
+        page.drawText(dt.toLocaleDateString("en-GB", { weekday: "long", timeZone: "UTC" }), { x: M + PAD, y: top - PAD - 9, size: 9.5, font: bold, color: HEAD });
+        page.drawText(clean(`${dt.toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric", timeZone: "UTC" })}${cont ? " (cont.)" : ""}`),
+          { x: M + PAD, y: top - PAD - 20, size: 8.5, font: reg, color: INK });
+        // The papers in each slot.
+        take.forEach((t, i) => {
+          let yy = top - PAD;
+          const chunk = left[i].splice(0, t.n);
+          chunk.forEach((e, j) => {
+            for (const l of e) { yy -= LH; page.drawText(l.t, { x: colX(i) + PAD, y: yy + 2, size: l.color === MUTED ? FS - 0.5 : FS, font: l.font, color: l.color }); }
+            yy -= GAP;
+            // A faint line between papers in the same slot.
+            if (j < chunk.length - 1) page.drawLine({ start: { x: colX(i) + PAD, y: yy + GAP / 2 }, end: { x: colX(i) + cellW - PAD, y: yy + GAP / 2 }, thickness: 0.3, color: LINE });
+          });
+        });
+        // Grid lines.
+        page.drawLine({ start: { x: M, y: top - rowH }, end: { x: W - M, y: top - rowH }, thickness: 0.6, color: LINE });
+        for (let i = 0; i <= cols.length; i++) page.drawLine({ start: { x: colX(i), y: top }, end: { x: colX(i), y: top - rowH }, thickness: 0.5, color: LINE });
+        page.drawLine({ start: { x: M, y: top }, end: { x: M, y: top - rowH }, thickness: 0.5, color: LINE });
+        page.drawLine({ start: { x: W - M, y: top }, end: { x: W - M, y: top - rowH }, thickness: 0.5, color: LINE });
+        y = top - rowH;
+        if (left.every((c) => !c.length)) break;
+        newPage(false); gridHeader(); cont = true;
+      }
+    }
+  }
+
+  // Papers with no day yet.
+  const undated = plan.papers.filter((p) => !p.administer_on).sort(byName);
+  if (undated.length) {
+    if (y - 40 < BOTTOM) newPage(false);
+    y -= 14;
+    page.drawText(`No day given yet (${undated.length})`, { x: M, y, size: 10, font: bold, color: MUTED });
+    y -= 6;
+    for (const p of undated) {
+      if (y - 12 < BOTTOM) newPage(false);
+      y -= 12;
+      page.drawText(fit(`${[p.section, p.class_code].filter(Boolean).join(" · ")} · ${p.unit_code}${p.unit_name ? ` ${p.unit_name}` : ""} · ${p.label} · ${p.trainer ?? ""}`, reg, 8.5, W - 2 * M),
+        { x: M + 6, y, size: 8.5, font: reg, color: INK });
+    }
+  }
 
   const pages = pdf.getPages();
   const made = new Date().toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric", timeZone: "Africa/Nairobi" });

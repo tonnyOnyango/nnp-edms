@@ -13,6 +13,7 @@ import { PDFDocument, StandardFonts, rgb, type PDFFont, type PDFPage } from "npm
 import qrcode from "npm:qrcode-generator@1.4.4";
 import { SYSTEM_SHORT } from "../_shared/systemName.ts";
 import { institutionLogoJpeg } from "../_shared/brandLogo.ts";
+import { drawBrandHeader, embedLogo } from "../_shared/pdfBrand.ts";
 
 const INSTITUTION_NAME = Deno.env.get("INSTITUTION_NAME") || "The Nyamira National Polytechnic";
 const json = (p: unknown, s = 200) => new Response(JSON.stringify(p), { status: s, headers: { ...corsHeaders, "Content-Type": "application/json" } });
@@ -189,17 +190,14 @@ async function list(papers: Paper[]) {
     cols.forEach((c, i) => page.drawText(c.label, { x: X(i) + 3, y: y - 11.5, size: 8, font: bold, color: INK }));
     y -= 18;
   };
-  const centre = (t: string, size: number, font = bold, color = INK) => {
-    const c = clean(t);
-    page.drawText(c, { x: (W - font.widthOfTextAtSize(c, size)) / 2, y: y - size, size, font, color });
-    y -= size + 5;
-  };
-  centre(INSTITUTION_NAME.toUpperCase(), 12);
-  centre("FORMATIVE ASSESSMENT PRINT LIST", 11, bold, HEAD);
+
   const total = papers.reduce((n, p) => n + (sheetsOf(p) ?? 0), 0);
   const unknown = papers.filter((p) => sheetsOf(p) === null).length;
-  centre(`${papers.length} paper${papers.length === 1 ? "" : "s"} · ${total} sheets (one-sided)${unknown ? ` · page count missing on ${unknown}` : ""} · made ${day(new Date().toISOString())}`, 8.5, reg, MUTED);
-  y -= 6;
+  y = drawBrandHeader(page, {
+    logo: await embedLogo(pdf), reg, bold, x0: M, x1: W - M, top: H - M, institution: INSTITUTION_NAME,
+    title: "FORMATIVE ASSESSMENT PRINT LIST",
+    subtitle: `${papers.length} paper${papers.length === 1 ? "" : "s"} · ${total} sheets (one-sided)${unknown ? ` · page count missing on ${unknown}` : ""} · made ${day(new Date().toISOString())}`,
+  });
 
   let dept = "";
   for (const p of papers) {
@@ -215,11 +213,12 @@ async function list(papers: Paper[]) {
     const paperLines = [`${p.label} ${p.unit_code}`, `Class ${p.class_code} · ${p.candidates} cand. · ${p.trainer || ""}`];
     const width = (i: number) => cols[i].w * (W - 2 * M) - 6;
     const wrapped = [paperLines.flatMap((l) => wrap(l, reg, 8, width(1))), fileLines.flatMap((l) => wrap(l, reg, 8, width(3)))];
-    const h = Math.max(wrapped[0].length, wrapped[1].length, 1) * 10.5 + 8;
+    const h = Math.max(wrapped[0].length, wrapped[1].length, p.administer_on && p.slot ? 2 : 1) * 10.5 + 8;
     need(h);
     page.drawRectangle({ x: X(0) + 4, y: y - 13, width: 8, height: 8, borderColor: INK, borderWidth: 0.7 });
     wrapped[0].forEach((l, j) => page.drawText(l, { x: X(1) + 3, y: y - 11 - j * 10.5, size: 8, font: j === 0 ? bold : reg, color: INK }));
-    page.drawText(fit(p.administer_on ? `${day(p.administer_on)}${p.slot ? ` ${p.slot.replace(/ \(.*\)$/, "")}` : ""}` : "Timetable", reg, 8, cols[2].w * (W - 2 * M) - 6), { x: X(2) + 3, y: y - 11, size: 8, font: reg, color: p.administer_on ? INK : MUTED });
+    page.drawText(clean(p.administer_on ? day(p.administer_on) : "Timetable"), { x: X(2) + 3, y: y - 11, size: 8, font: reg, color: p.administer_on ? INK : MUTED });
+    if (p.administer_on && p.slot) page.drawText(fit(p.slot, reg, 7.5, cols[2].w * (W - 2 * M) - 6), { x: X(2) + 3, y: y - 21.5, size: 7.5, font: reg, color: MUTED });
     wrapped[1].forEach((l, j) => page.drawText(l, { x: X(3) + 3, y: y - 11 - j * 10.5, size: 8, font: l.startsWith("Special") ? bold : reg, color: l.startsWith("Special") ? WARN : INK }));
     const s = sheetsOf(p);
     page.drawText(s === null ? "?" : String(s), { x: X(4) + 3, y: y - 11, size: 8, font: bold, color: INK });
