@@ -32,8 +32,8 @@ to option A later is described at the end of this section.
 | Address | What | DNS |
 |---|---|---|
 | `https://lms.nyamirapoly.ac.ke` | Moodle (live) | A record at HostAfrica -> 191.215.44.237 |
-| `https://adams.nyamirapoly.cloud` | ADAMS portal | A record in hPanel -> 191.215.44.237 **[to do]** |
-| `https://adams-api.nyamirapoly.cloud` | ADAMS data service (Supabase API) | A record in hPanel -> 191.215.44.237 **[to do]** |
+| `https://adams.nyamirapoly.cloud` | ADAMS portal | A record in hPanel -> 191.215.44.237 **[done 19 Dec 2026]** |
+| `https://adams-api.nyamirapoly.cloud` | ADAMS data service (Supabase API) | A record in hPanel -> 191.215.44.237 **[done 19 Dec 2026]** |
 | `nyamirapoly.cloud`, `www.nyamirapoly.cloud` | redirect to the ADAMS portal | already point to 191.215.44.237 |
 | `http://127.0.0.1:8081` | Moodle test copy, reachable only from the VPS itself | none |
 
