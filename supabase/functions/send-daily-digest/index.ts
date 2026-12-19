@@ -181,7 +181,7 @@ ${link ? `<p style="margin:18px 0 0"><a href="${esc(link)}" style="background:#0
   const docs = sections.filter((s) => !s.paper);
   const total = docs.reduce((n, s) => n + (Number(s.title.match(/^\d+/)?.[0]) || 0), 0);
   const subject = docs.length === sections.length
-    ? (total ? `${total} document${total === 1 ? "" : "s"} need your attention` : "Documents past their target time")
+    ? (total ? `${total} document${total === 1 ? " needs" : "s need"} your attention` : "Documents past their target time")
     : docs.length ? "What needs your attention today" : "Formative assessments: what needs your attention";
   return { subject, html, text };
 }

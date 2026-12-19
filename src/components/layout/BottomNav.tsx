@@ -34,6 +34,7 @@ export function BottomNav() {
   const needsMore = all.length > MAX_TABS || extra.length > 0;
   const tabs = needsMore ? all.slice(0, MAX_TABS - 1) : all;
   const overflow: NavItem[] = needsMore ? [...all.slice(MAX_TABS - 1), ...extra] : [];
+  const overflowCount = overflow.reduce((n, i) => n + (counts[i.to] || 0), 0);
   const moreActive = overflow.some(i => isNavActive(pathname, i.to));
 
   return (
@@ -70,7 +71,10 @@ export function BottomNav() {
             className={cn(tabClass, moreActive ? 'text-primary font-semibold' : 'text-muted-foreground')}
           >
             {moreActive && <span className="absolute top-0 inset-x-4 h-0.5 rounded-full bg-primary" />}
-            <MoreHorizontal className="w-5 h-5" />
+            <span className="relative">
+              <MoreHorizontal className="w-5 h-5" />
+              {overflowCount > 0 && <CountBadge n={overflowCount} className="absolute -top-2 -right-3" />}
+            </span>
             <span>More</span>
           </button>
         )}
@@ -95,7 +99,10 @@ export function BottomNav() {
                       active ? 'border-primary bg-primary/10 text-primary font-semibold' : 'hover:bg-muted'
                     )}
                   >
-                    <Icon className="w-5 h-5" />
+                    <span className="relative">
+                      <Icon className="w-5 h-5" />
+                      {!!counts[item.to] && <CountBadge n={counts[item.to]} className="absolute -top-2 -right-3" />}
+                    </span>
                     <span className="leading-tight">{item.label}</span>
                   </Link>
                 );

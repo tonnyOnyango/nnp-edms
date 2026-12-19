@@ -31,7 +31,7 @@ export function SideNav() {
     >
       <nav className="flex-1 p-3 space-y-6">
         <NavGroup items={items} pathname={pathname} counts={counts} />
-        {more.length > 0 && <NavGroup title="More" items={more} pathname={pathname} />}
+        {more.length > 0 && <NavGroup title="More" items={more} pathname={pathname} counts={counts} />}
         <NavGroup title="Account" items={account} pathname={pathname} />
       </nav>
     </aside>
