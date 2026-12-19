@@ -373,7 +373,9 @@ a summary every morning at 06:00 Nairobi. Mail goes out through the ADAMS
 mailbox. `server-watch status` shows the current state; `server-watch test`
 sends a test email. Recipients at Nyamira: `sysadmin@nyamirapoly.ac.ke`
 (the role's mailbox) and the Hostinger account holder's address as a backup
-channel on another mail system.
+channel on another mail system. The name shown in the emails is in
+`/etc/adams/server-name` ("Nyamira VPS (Moodle + ADAMS)"); the server's
+own hostname is left as Hostinger set it.
 
 | Check | Alert when |
 |---|---|

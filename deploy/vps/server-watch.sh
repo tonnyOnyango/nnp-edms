@@ -9,13 +9,15 @@
 #   server-watch status     show the current state, send nothing
 #   server-watch test       send a test email
 #
-# Recipients: /etc/adams/alert-to (one address per line). Mail goes out
+# Recipients: /etc/adams/alert-to (one address per line). Name shown in the
+# emails: /etc/adams/server-name. Mail goes out
 # through the ADAMS mailbox (SMTP settings in /opt/supabase/.env).
 set -u
 STATE=/var/lib/server-watch
 mkdir -p $STATE
 NOW=$STATE/now; PREV=$STATE/prev; HIST=$STATE/history.log
-HOST=$(hostname)
+# Name used in the emails: /etc/adams/server-name (falls back to the hostname).
+HOST=$(cat /etc/adams/server-name 2>/dev/null || hostname)
 : > $NOW
 
 # problem KEY "message": a problem found on this run
@@ -101,7 +103,9 @@ for line in open("/opt/supabase/.env"):
 to = [a.strip() for a in open("/etc/adams/alert-to") if a.strip() and not a.startswith("#")]
 msg = EmailMessage()
 msg["Subject"] = sys.argv[1]
-msg["From"] = f"Server monitor <{env.get('SMTP_ADMIN_EMAIL', '')}>"
+from email.utils import formataddr
+name = open('/etc/adams/server-name').read().strip() if os.path.exists('/etc/adams/server-name') else 'Server'
+msg["From"] = formataddr((f"{name} monitor", env.get('SMTP_ADMIN_EMAIL', '')))
 msg["To"] = ", ".join(to)
 msg.set_content(sys.stdin.read())
 host, port = env["SMTP_HOST"], int(env.get("SMTP_PORT") or 587)
@@ -161,5 +165,5 @@ case "${1:-check}" in
     } > $STATE/summary
     mail_admin "Daily server summary: $HOST" < $STATE/summary ;;
   test)
-    { echo "Test email from the server monitor on $HOST."; echo; check; numbers; } | mail_admin "Test: server monitor on $HOST" && echo sent ;;
+    { echo "Test email from the server monitor on $HOST."; echo; check; numbers; } | mail_admin "Test: server monitor for $HOST" && echo sent ;;
 esac
